@@ -106,6 +106,17 @@ function click(selector) {
 	return evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
 }
 
+// SVG elements have no click() method, so the canvas nodes get a dispatched click instead.
+function dispatchClick(selector) {
+	return evaluate(
+		`document.querySelector(${JSON.stringify(selector)}).dispatchEvent(new MouseEvent("click", { bubbles: true }))`,
+	);
+}
+
+function text(selector) {
+	return evaluate(`document.querySelector(${JSON.stringify(selector)}).textContent`);
+}
+
 async function badgeCounts() {
 	const badge = await evaluate(`document.getElementById("statsBadge").textContent`);
 	const [nodes, edges] = badge.match(/\d+/g).map(Number);
@@ -194,5 +205,62 @@ test("every step of every journey renders without errors", async () => {
 			await assertNoErrorsDuring(() => click("#focusStepBtn"));
 			if (step < stepTotal) await assertNoErrorsDuring(() => click("#nextStepBtn"));
 		}
+	}
+});
+
+test("clicking a node shows it in the inspector", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const node = `#nodesLayer .node-group[data-id="skill-blueprint"]`;
+	await assertNoErrorsDuring(() => dispatchClick(node));
+	assert.equal(await text("#inspTitle"), await text(`${node} .node-title`));
+});
+
+test("clicking a relation chip shows the node at its other end", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	await assertNoErrorsDuring(() => dispatchClick(`#nodesLayer .node-group[data-id="skill-blueprint"]`));
+	const target = await text("#inspBody .rel-chip .rel-chip-target");
+	await assertNoErrorsDuring(() => click("#inspBody .rel-chip"));
+	assert.equal(await text("#inspTitle"), target.replace(/^[→←] /, ""));
+});
+
+test("Escape restores the overview inspector", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const node = `#nodesLayer .node-group[data-id="skill-blueprint"]`;
+	await assertNoErrorsDuring(() => dispatchClick(node));
+	assert.equal(await text("#inspTitle"), await text(`${node} .node-title`), "the node click selected nothing");
+	await assertNoErrorsDuring(() =>
+		evaluate(`document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`),
+	);
+	assert.equal(await text("#inspTitle"), "claude-config Overview");
+});
+
+test("a matrix node button opens the full graph with that node selected", async () => {
+	await click(`.nav-tab[data-view="matrix"]`);
+	const nodeTitle = await text("#matrixBody .matrix-node-btn");
+	await assertNoErrorsDuring(() => click("#matrixBody .matrix-node-btn"));
+	assert.equal(await evaluate(`document.querySelector(".nav-tab.active").dataset.view`), "graph");
+	assert.equal(await text("#inspTitle"), nodeTitle);
+});
+
+// The edge inspector shows the full subtitle of both endpoints, so clicking every edge collects all of them.
+test("each node's canvas subtitle is the full subtitle, or a prefix of it ending in …", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const edgeIds = await evaluate(`[...document.querySelectorAll("#edgesLayer .edge-group")].map((g) => g.dataset.id)`);
+	const fullSubtitles = new Map();
+	for (const id of edgeIds) {
+		await assertNoErrorsDuring(() => dispatchClick(`#edgesLayer .edge-group[data-id="${id}"]`));
+		const chips = await evaluate(
+			`[...document.querySelectorAll("#inspBody .rel-chip")].map((c) => [c.dataset.jump, c.querySelector(".rel-chip-label").textContent])`,
+		);
+		for (const [nodeId, subtitle] of chips) fullSubtitles.set(nodeId, subtitle);
+	}
+	const canvasSubtitles = await evaluate(
+		`[...document.querySelectorAll("#nodesLayer .node-group")].map((g) => [g.dataset.id, [...g.querySelectorAll(".node-subtitle")].map((t) => t.textContent).join(" ")])`,
+	);
+	for (const [nodeId, shown] of canvasSubtitles) {
+		const full = fullSubtitles.get(nodeId);
+		assert.ok(full !== undefined, `no edge inspector showed the subtitle of ${nodeId}`);
+		if (shown === full) continue;
+		assert.ok(shown.endsWith("…") && full.startsWith(shown.slice(0, -1)), `${nodeId} shows "${shown}" for "${full}"`);
 	}
 });

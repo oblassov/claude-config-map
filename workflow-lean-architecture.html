@@ -321,6 +321,10 @@
 				border-color: var(--border-strong);
 			}
 
+			.btn:disabled {
+				opacity: 0.4;
+			}
+
 			.btn.active {
 				background: rgba(88, 166, 255, 0.14);
 				border-color: var(--c-utility);
@@ -3137,17 +3141,20 @@
 						zonesLayer.appendChild(g);
 					}
 
+					const pairKey = (e) => [e.from, e.to].sort().join("::");
 					const pairGroups = new Map();
+					const relCounts = new Map();
 					for (const e of EDGES) {
-						const key = [e.from, e.to].sort().join("::");
+						const key = pairKey(e);
 						if (!pairGroups.has(key)) pairGroups.set(key, []);
 						pairGroups.get(key).push(e.id);
+						relCounts.set(e.from, (relCounts.get(e.from) ?? 0) + 1);
+						if (e.to !== e.from) relCounts.set(e.to, (relCounts.get(e.to) ?? 0) + 1);
 					}
 
 					edgesLayer.innerHTML = "";
 					for (const e of EDGES) {
-						const key = [e.from, e.to].sort().join("::");
-						const group = pairGroups.get(key);
+						const group = pairGroups.get(pairKey(e));
 						const geom = computeEdgeGeometry(e, group.indexOf(e.id), group.length);
 						const color = EDGE_CATEGORIES[e.cat].color;
 
@@ -3155,8 +3162,6 @@
 							class: `edge-group cat-${e.cat}`,
 							"data-id": e.id,
 							"data-cat": e.cat,
-							"data-from": e.from,
-							"data-to": e.to,
 						});
 
 						const hit = svgEl("path", { class: "edge-hit", d: geom.d });
@@ -3261,7 +3266,7 @@
 						badgeTxt.textContent = n.badge;
 						g.appendChild(badgeTxt);
 
-						const relCount = EDGES.filter((e) => e.from === n.id || e.to === n.id).length;
+						const relCount = relCounts.get(n.id) ?? 0;
 						const cntTxt = svgEl("text", {
 							class: "node-meta",
 							x: n.w - 12,
@@ -3309,90 +3314,82 @@
 				}
 
 				function wrapLines(text, maxChars, maxLines) {
-					const words = text.split(/\s+/);
 					const lines = [];
 					let current = "";
-					for (const w of words) {
-						if ((current + " " + w).trim().length <= maxChars) {
-							current = (current + " " + w).trim();
+					for (const w of text.split(/\s+/)) {
+						const candidate = current ? `${current} ${w}` : w;
+						if (candidate.length <= maxChars || !current) {
+							current = candidate;
 						} else {
-							if (current) lines.push(current);
+							lines.push(current);
 							current = w;
-							if (lines.length === maxLines - 1) break;
 						}
 					}
 					if (current) lines.push(current);
-					if (lines.length > maxLines) lines.length = maxLines;
-					if (lines.length === maxLines) {
-						const joined = lines.join(" ");
-						if (joined.length < text.length) {
-							lines[maxLines - 1] = truncate(lines[maxLines - 1], maxChars);
-						}
-					}
-					return lines;
+					if (lines.length <= maxLines) return lines;
+
+					const kept = lines.slice(0, maxLines);
+					kept[maxLines - 1] = truncate(`${kept[maxLines - 1]} ${lines[maxLines]}`, maxChars);
+					return kept;
 				}
 
 				/* =======================================================================
 				7. Graph Visual State & Highlight Engine
 				======================================================================= */
+				function nodeNeighborhood(nodeId) {
+					const nodes = new Set([nodeId]);
+					const edges = new Set();
+					for (const e of EDGES) {
+						if (!state.activeCategories.has(e.cat)) continue;
+						if (e.from === nodeId || e.to === nodeId) {
+							edges.add(e.id);
+							nodes.add(e.from);
+							nodes.add(e.to);
+						}
+					}
+					return { nodes, edges };
+				}
+
+				function edgeEndpoints(edgeId) {
+					const e = edgeMap.get(edgeId);
+					return { nodes: new Set([e.from, e.to]), edges: new Set([e.id]) };
+				}
+
 				function updateGraphStyles() {
 					const isJourney = state.view === "journey";
 					const activeStep = isJourney ? JOURNEYS[state.journeyIdx].steps[state.stepIdx] : null;
 					const q = state.search.trim().toLowerCase();
 
-					let focusNodes = null;
-					let focusEdges = null;
+					let focus = null;
 
 					if (isJourney && activeStep) {
-						focusNodes = new Set(activeStep.nodes);
-						focusEdges = new Set(activeStep.edges);
+						focus = { nodes: new Set(activeStep.nodes), edges: new Set(activeStep.edges) };
 					} else if (state.hoveredNodeId) {
-						focusNodes = new Set([state.hoveredNodeId]);
-						focusEdges = new Set();
-						for (const e of EDGES) {
-							if (!state.activeCategories.has(e.cat)) continue;
-							if (e.from === state.hoveredNodeId || e.to === state.hoveredNodeId) {
-								focusEdges.add(e.id);
-								focusNodes.add(e.from);
-								focusNodes.add(e.to);
-							}
-						}
+						focus = nodeNeighborhood(state.hoveredNodeId);
 					} else if (state.hoveredEdgeId) {
-						const he = edgeMap.get(state.hoveredEdgeId);
-						focusEdges = new Set([he.id]);
-						focusNodes = new Set([he.from, he.to]);
+						focus = edgeEndpoints(state.hoveredEdgeId);
 					} else if (q) {
-						focusNodes = new Set();
-						focusEdges = new Set();
+						focus = { nodes: new Set(), edges: new Set() };
 						for (const n of NODES) {
 							const hay = `${n.title} ${n.subtitle} ${n.meta} ${n.path} ${n.summary}`.toLowerCase();
-							if (hay.includes(q)) focusNodes.add(n.id);
+							if (hay.includes(q)) focus.nodes.add(n.id);
 						}
 						for (const e of EDGES) {
 							if (!state.activeCategories.has(e.cat)) continue;
 							const hay = `${e.label} ${e.detail} ${e.cat}`.toLowerCase();
-							if (hay.includes(q) || focusNodes.has(e.from) || focusNodes.has(e.to)) {
-								focusEdges.add(e.id);
-								focusNodes.add(e.from);
-								focusNodes.add(e.to);
+							if (hay.includes(q) || focus.nodes.has(e.from) || focus.nodes.has(e.to)) {
+								focus.edges.add(e.id);
+								focus.nodes.add(e.from);
+								focus.nodes.add(e.to);
 							}
 						}
 					} else if (state.selectedNodeId) {
-						focusNodes = new Set([state.selectedNodeId]);
-						focusEdges = new Set();
-						for (const e of EDGES) {
-							if (!state.activeCategories.has(e.cat)) continue;
-							if (e.from === state.selectedNodeId || e.to === state.selectedNodeId) {
-								focusEdges.add(e.id);
-								focusNodes.add(e.from);
-								focusNodes.add(e.to);
-							}
-						}
+						focus = nodeNeighborhood(state.selectedNodeId);
 					} else if (state.selectedEdgeId) {
-						const se = edgeMap.get(state.selectedEdgeId);
-						focusEdges = new Set([se.id]);
-						focusNodes = new Set([se.from, se.to]);
+						focus = edgeEndpoints(state.selectedEdgeId);
 					}
+					const focusNodes = focus?.nodes;
+					const focusEdges = focus?.edges;
 
 					const edgeEls = edgesLayer.querySelectorAll(".edge-group");
 					const raiseEdges = [];
@@ -3494,12 +3491,33 @@
 					toggleInspectorBtn.classList.remove("active");
 				}
 
+				function setInspectorHeader(badge, color, title, path) {
+					inspBadge.textContent = badge;
+					inspBadge.style.background = `${color}28`;
+					inspBadge.style.color = color;
+					inspTitle.textContent = title;
+					inspPath.textContent = path;
+				}
+
+				// labelHtml is markup: callers escape the text they put in it.
+				function relChip({ jumpId, color, target, tag, labelHtml }) {
+					return `
+              <button type="button" class="rel-chip" data-jump="${jumpId}" style="--chip-color:${color};">
+                <div class="rel-chip-top">
+                  <span class="rel-chip-target">${escapeHtml(target)}</span>
+                  <span class="rel-chip-cat" style="color:${color};">${escapeHtml(tag)}</span>
+                </div>
+                <div class="rel-chip-label">${labelHtml}</div>
+              </button>`;
+				}
+
 				function renderOverviewInspector() {
-					inspBadge.textContent = "LEAN ARCHITECTURE";
-					inspBadge.style.background = "rgba(63, 185, 80, 0.16)";
-					inspBadge.style.color = "var(--c-workflow)";
-					inspTitle.textContent = "claude-config Overview";
-					inspPath.textContent = `${NODES.length} components · ${EDGES.length} explicit relations · 6 zones`;
+					setInspectorHeader(
+						"LEAN ARCHITECTURE",
+						NODE_COLORS.workflow,
+						"claude-config Overview",
+						`${NODES.length} components · ${EDGES.length} explicit relations · 6 zones`,
+					);
 
 					const catHtml = Object.entries(EDGE_CATEGORIES)
 						.map(([k, v]) => {
@@ -3546,12 +3564,7 @@
 					state.selectedEdgeId = null;
 					openInspector();
 
-					const color = NODE_COLORS[n.type];
-					inspBadge.textContent = n.badge;
-					inspBadge.style.background = `${color}28`;
-					inspBadge.style.color = color;
-					inspTitle.textContent = n.title;
-					inspPath.textContent = n.path;
+					setInspectorHeader(n.badge, NODE_COLORS[n.type], n.title, n.path);
 
 					const outgoing = EDGES.filter((e) => e.from === nodeId);
 					const incoming = EDGES.filter((e) => e.to === nodeId);
@@ -3564,14 +3577,13 @@
 								const other = nodeMap.get(dir === "out" ? e.to : e.from);
 								const cat = EDGE_CATEGORIES[e.cat];
 								const arrow = dir === "out" ? "→" : "←";
-								return `
-              <button type="button" class="rel-chip" data-jump="${other.id}" style="--chip-color:${cat.color};">
-                <div class="rel-chip-top">
-                  <span class="rel-chip-target">${arrow} ${escapeHtml(other.title)}</span>
-                  <span class="rel-chip-cat" style="color:${cat.color};">${cat.label}</span>
-                </div>
-                <div class="rel-chip-label"><strong style="color:var(--text-primary); font-family:var(--font-mono); font-size:11px;">${escapeHtml(e.label)}</strong> — ${escapeHtml(e.detail)}</div>
-              </button>`;
+								return relChip({
+									jumpId: other.id,
+									color: cat.color,
+									target: `${arrow} ${other.title}`,
+									tag: cat.label,
+									labelHtml: `<strong style="color:var(--text-primary); font-family:var(--font-mono); font-size:11px;">${escapeHtml(e.label)}</strong> — ${escapeHtml(e.detail)}`,
+								});
 							})
 							.join("");
 					};
@@ -3593,10 +3605,6 @@
           </div>
         `;
 
-					inspBody.querySelectorAll("[data-jump]").forEach((btn) => {
-						btn.addEventListener("click", () => selectNode(btn.dataset.jump, true));
-					});
-
 					if (panToNode) centerOnNodes([nodeId]);
 					updateGraphStyles();
 				}
@@ -3612,11 +3620,22 @@
 					const dst = nodeMap.get(e.to);
 					const cat = EDGE_CATEGORIES[e.cat];
 
-					inspBadge.textContent = `RELATION // ${cat.label}`;
-					inspBadge.style.background = `${cat.color}28`;
-					inspBadge.style.color = cat.color;
-					inspTitle.textContent = e.label;
-					inspPath.textContent = `${src.title}  →  ${dst.title}`;
+					setInspectorHeader(`RELATION // ${cat.label}`, cat.color, e.label, `${src.title}  →  ${dst.title}`);
+
+					const endpointChips = [
+						["Source", src],
+						["Target", dst],
+					]
+						.map(([role, n]) =>
+							relChip({
+								jumpId: n.id,
+								color: NODE_COLORS[n.type],
+								target: `${role}: ${n.title}`,
+								tag: n.badge,
+								labelHtml: escapeHtml(n.subtitle),
+							}),
+						)
+						.join("");
 
 					inspBody.innerHTML = `
           <div class="insp-section">
@@ -3625,35 +3644,28 @@
           </div>
           <div class="insp-section">
             <h3 class="insp-section-title">Connected Components</h3>
-            <button type="button" class="rel-chip" data-jump="${src.id}" style="--chip-color:${NODE_COLORS[src.type]};">
-              <div class="rel-chip-top">
-                <span class="rel-chip-target">Source: ${escapeHtml(src.title)}</span>
-                <span class="rel-chip-cat" style="color:${NODE_COLORS[src.type]};">${src.badge}</span>
-              </div>
-              <div class="rel-chip-label">${escapeHtml(src.subtitle)}</div>
-            </button>
-            <button type="button" class="rel-chip" data-jump="${dst.id}" style="--chip-color:${NODE_COLORS[dst.type]};">
-              <div class="rel-chip-top">
-                <span class="rel-chip-target">Target: ${escapeHtml(dst.title)}</span>
-                <span class="rel-chip-cat" style="color:${NODE_COLORS[dst.type]};">${dst.badge}</span>
-              </div>
-              <div class="rel-chip-label">${escapeHtml(dst.subtitle)}</div>
-            </button>
+            ${endpointChips}
           </div>
         `;
-
-					inspBody.querySelectorAll("[data-jump]").forEach((btn) => {
-						btn.addEventListener("click", () => selectNode(btn.dataset.jump, true));
-					});
 
 					updateGraphStyles();
 				}
 
+				function clearSelection() {
+					state.selectedNodeId = null;
+					state.selectedEdgeId = null;
+					renderOverviewInspector();
+					updateGraphStyles();
+				}
+
+				inspBody.addEventListener("click", (ev) => {
+					const chip = ev.target.closest("[data-jump]");
+					if (chip) selectNode(chip.dataset.jump, true);
+				});
+
 				/* =======================================================================
 				10. Pan & Zoom Engine (Mouse Wheel, Drag, Touch, Buttons, Focus)
 				======================================================================= */
-				const GRAPH_W = 2200;
-				const GRAPH_H = 1450;
 
 				function applyTransform() {
 					viewport.setAttribute(
@@ -3664,8 +3676,6 @@
 				}
 
 				function fitView() {
-					const rect = canvasWrap.getBoundingClientRect();
-					if (!rect.width || !rect.height) return;
 					state.scale = 1;
 					state.tx = 0;
 					state.ty = 0;
@@ -3686,14 +3696,15 @@
 						maxX = Math.max(maxX, n.x + n.w);
 						maxY = Math.max(maxY, n.y + n.h);
 					}
+					const { width, height } = svg.viewBox.baseVal;
 					const bw = maxX - minX + 260;
 					const bh = maxY - minY + 260;
-					const targetScale = Math.min(1.85, Math.max(0.85, Math.min(GRAPH_W / bw, GRAPH_H / bh)));
+					const targetScale = Math.min(1.85, Math.max(0.85, Math.min(width / bw, height / bh)));
 					const cx = (minX + maxX) / 2;
 					const cy = (minY + maxY) / 2;
 					state.scale = targetScale;
-					state.tx = GRAPH_W / 2 - cx * targetScale;
-					state.ty = GRAPH_H / 2 - cy * targetScale;
+					state.tx = width / 2 - cx * targetScale;
+					state.ty = height / 2 - cy * targetScale;
 					applyTransform();
 				}
 
@@ -3738,12 +3749,7 @@
 					if (!dragging) return;
 					dragging = false;
 					canvasWrap.classList.remove("dragging");
-					if (Math.hypot(ev.clientX - dragStart.x, ev.clientY - dragStart.y) < 4) {
-						state.selectedNodeId = null;
-						state.selectedEdgeId = null;
-						renderOverviewInspector();
-						updateGraphStyles();
-					}
+					if (Math.hypot(ev.clientX - dragStart.x, ev.clientY - dragStart.y) < 4) clearSelection();
 				});
 
 				canvasWrap.addEventListener(
@@ -3896,7 +3902,6 @@
 					journeyStepGuardrail.textContent = step.guardrail;
 
 					prevStepBtn.disabled = state.stepIdx === 0;
-					prevStepBtn.style.opacity = state.stepIdx === 0 ? "0.4" : "1";
 					nextStepBtn.textContent = state.stepIdx === j.steps.length - 1 ? "Restart ↺" : "Next →";
 
 					stepDots.innerHTML = "";
@@ -3940,12 +3945,7 @@
 						if (ev.key === "ArrowRight") nextStepBtn.click();
 						if (ev.key === "ArrowLeft") prevStepBtn.click();
 					}
-					if (ev.key === "Escape") {
-						state.selectedNodeId = null;
-						state.selectedEdgeId = null;
-						renderOverviewInspector();
-						updateGraphStyles();
-					}
+					if (ev.key === "Escape") clearSelection();
 				});
 
 				/* =======================================================================
@@ -3979,14 +3979,14 @@
             </tr>`;
 						})
 						.join("");
-
-					matrixBody.querySelectorAll("[data-goto]").forEach((btn) => {
-						btn.addEventListener("click", () => {
-							setView("graph");
-							selectNode(btn.dataset.goto, true);
-						});
-					});
 				}
+
+				matrixBody.addEventListener("click", (ev) => {
+					const btn = ev.target.closest("[data-goto]");
+					if (!btn) return;
+					setView("graph");
+					selectNode(btn.dataset.goto, true);
+				});
 
 				matrixSearch.addEventListener("input", () => {
 					state.matrixSearch = matrixSearch.value;
