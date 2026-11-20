@@ -1598,7 +1598,7 @@
 						rules: [
 							'<code>defaultMode: "auto"</code> reduces routine prompts while explicit <code>ask</code> rules still enforce hard stops.',
 							"<code>sandbox.allowUnsandboxedCommands: true</code> lets a blocked command retry unsandboxed only after auto-mode classifier or prompt approval.",
-							"Loads global <code>CLAUDE.md</code> (80 lines) plus project <code>CLAUDE.md</code>, <code>.claude/rules/</code>, and <code>.claude/contract</code>.",
+							"Loads global <code>CLAUDE.md</code> (76 lines) plus project <code>CLAUDE.md</code>, <code>.claude/rules/</code>, and <code>.claude/contract</code>.",
 						],
 					},
 					{
@@ -1737,19 +1737,18 @@
 						type: "gate",
 						badge: "BUILT-IN REVIEW",
 						title: "Review (/code-review, /simplify)",
-						subtitle: "git diff + built-in review vs. 11 Code Shape criteria",
-						meta: "11 active orders in CLAUDE.global.md § Code shape",
+						subtitle: "git diff + built-in review vs. 7 Code Shape criteria",
+						meta: "7 active orders in CLAUDE.global.md § Code shape",
 						path: "CLAUDE.global.md § Code shape",
 						x: 925,
 						y: 446,
 						w: 265,
 						h: 118,
 						summary:
-							"Human diff review and built-in /code-review & /simplify against the 11 Code Shape criteria in CLAUDE.global.md (also followed while writing code), plus the handoff-vs-commit decision.",
+							"Human diff review and built-in /code-review & /simplify against the 7 Code Shape criteria in CLAUDE.global.md (also followed while writing code), plus the handoff-vs-commit decision.",
 						rules: [
 							"1–4: One job per function (one pass); abstractions only when needed now + delete pass-through wrappers; handle/propagate errors with context; no dead/debug/out-of-scope edits.",
-							"5–8: Use <code>GLOSSARY.md</code> names (one name per thing); reuse existing project helpers; expose only what callers need; follow neighbouring patterns (new pattern needs brief reason).",
-							"9–11: Validate external input once at edge and trust inside; keep secrets/sensitive data out of logs and error messages; comment only reason, constraint, or non-obvious invariant.",
+							"5–7: Reuse the existing project helper; follow neighbouring patterns (a new pattern needs a reason in the brief); validate external input once where it enters and trust it inside.",
 							"After review: either ask Claude to write the handoff (<code>[x]</code> + <code>## Handoff</code>) then <code>/commit</code> + <code>/clear</code>, or run <code>/commit</code> directly.",
 						],
 					},
@@ -1806,18 +1805,18 @@
 						badge: "DIRECT MODE",
 						title: "Ad-hoc Request",
 						subtitle: "Direct prompts without slash commands",
-						meta: "Governed by 80-line CLAUDE.global.md",
+						meta: "Governed by 76-line CLAUDE.global.md",
 						path: "CLAUDE.global.md",
 						x: 1862,
 						y: 286,
 						w: 268,
 						h: 124,
 						summary:
-							"Everyday questions or direct edits without a slash command, governed by the always-loaded 80-line global CLAUDE.md.",
+							"Everyday questions or direct edits without a slash command, governed by the always-loaded 76-line global CLAUDE.md.",
 						rules: [
 							"Shows a pre-edit brief (goal, files, simplest approach, test cases or why none) and waits unless the request names the exact edit or was agreed earlier.",
 							"Reads commands from <code>.claude/contract</code> (proposes one if missing; skips named verbs if human declines).",
-							"Follows vertical TDD rules, 11 Code Shape criteria, explicit-path git staging, and the 10-rule Communication standard.",
+							"Follows vertical TDD rules, 7 Code Shape criteria, explicit-path git staging, and the 10-rule Communication standard.",
 						],
 					},
 					{
@@ -1921,7 +1920,7 @@
 						summary:
 							"Project domain vocabulary defining exact meanings and disallowed synonyms (e.g., Brief, Chunk, Contract, Seam, Verb, Vertical slice).",
 						rules: [
-							"Read by <code>/blueprint</code> and <code>/implement</code>; enforced by Code Shape #5 and Project knowledge.",
+							'Read by <code>/blueprint</code> and <code>/implement</code>; enforced by Project knowledge ("use them exactly as defined").',
 							"Preserved verbatim by <code>/say-what-again</code>.",
 							"When a project term is missing from it or has two senses, Claude asks what it means—whether the human used it or Claude is about to introduce it.",
 						],
@@ -2100,7 +2099,7 @@
 						badge: "SOURCE REPO",
 						title: "claude-config Repo",
 						subtitle: "CLAUDE.global.md · 6 skills · commit-scan · snippet",
-						meta: "80-line global doc · tests/run.sh + lib.sh + commit-scan.test.sh",
+						meta: "76-line global doc · tests/run.sh + lib.sh + commit-scan.test.sh",
 						path: "~/claude_projects/claude-config",
 						x: 1330,
 						y: 1004,
@@ -2109,7 +2108,7 @@
 						summary:
 							"Version-controlled source of the global layer, also governed by that same global layer, .claude/contract, and isolated POSIX shell tests.",
 						rules: [
-							"Ships: <code>CLAUDE.global.md</code> (80 lines), 6 single-file skills, <code>hooks/commit-scan</code>, <code>settings.snippet.json</code>.",
+							"Ships: <code>CLAUDE.global.md</code> (76 lines), 6 single-file skills, <code>hooks/commit-scan</code>, <code>settings.snippet.json</code>.",
 							"<code>install.sh</code> and <code>hooks/commit-scan</code> call only <code>git</code> and <code>jq</code> (+ <code>gitleaks</code> in <code>commit-scan</code>); ask before adding another. <code>shellcheck -s sh</code> and <code>shfmt -d</code> run in <code>lint</code>.",
 							"Every test sources <code>tests/lib.sh</code> first to isolate <code>HOME</code>, <code>CLAUDE_CONFIG_DIR</code>, and <code>TMPDIR</code>.",
 						],
@@ -2151,7 +2150,7 @@
 						summary:
 							"Live user-level Claude Code configuration directory shared across every repository. Preserves personal skills and extra user settings keys alongside synced defaults.",
 						rules: [
-							"<code>CLAUDE.md</code> (80 lines): Precedence first, Steering, Contract verbs, Tests, 11 Code Shape criteria, Project knowledge, Git, and 10-rule Communication.",
+							"<code>CLAUDE.md</code> (76 lines): the precedence paragraph first, Steering, Commands come from the contract, Tests, 7 Code shape criteria, Project knowledge, Git, 10-rule Communication.",
 							"Merged <code>settings.json</code>: privacy env, empty commit/PR <code>attribution</code>, <code>defaultMode: auto</code>, deny/ask, OS sandbox, <code>commit-scan</code> hook, <code>skillOverrides</code>, <code>idleCompaction: true</code>, <code>autoCompact/autoMemory/awaySummary/switchModelsOnFlag/autoContinueAtUsageLimit: false</code>.",
 							"Never edited, installed into, or tested against from inside a session because settings and hooks hot-reload mid-session.",
 						],
@@ -2377,14 +2376,6 @@
 						cat: "io",
 						label: "keeps verbatim",
 						detail: "Preserves GLOSSARY.md terms exactly as defined and explains every other label on first use.",
-					},
-					{
-						id: "e27",
-						from: "review",
-						to: "art-glossary",
-						cat: "io",
-						label: "Code Shape #5",
-						detail: "Checks Code Shape #5: name things with the terms in GLOSSARY.md, one name for one thing.",
 					},
 					{
 						id: "e28",
@@ -2681,7 +2672,7 @@
 						cat: "install",
 						label: "ships global layer",
 						detail:
-							"Feeds CLAUDE.global.md (80 lines), 6 skills, hooks/commit-scan, and settings.snippet.json into install.sh.",
+							"Feeds CLAUDE.global.md (76 lines), 6 skills, hooks/commit-scan, and settings.snippet.json into install.sh.",
 					},
 					{
 						id: "e59",
@@ -2699,7 +2690,7 @@
 						cat: "install",
 						label: "loads global layer",
 						detail:
-							"Hot-reloads 80-line CLAUDE.md, 6 skills, commit-scan hook, auto mode, privacy flags, and skillOverrides.",
+							"Hot-reloads 76-line CLAUDE.md, 6 skills, commit-scan hook, auto mode, privacy flags, and skillOverrides.",
 					},
 					{
 						id: "e61",
@@ -2714,9 +2705,9 @@
 						from: "global-layer",
 						to: "review",
 						cat: "install",
-						label: "11 Code Shape criteria",
+						label: "7 Code Shape criteria",
 						detail:
-							"CLAUDE.global.md defines the 11 active Code Shape orders used when writing code and reviewed by /code-review and /simplify.",
+							"CLAUDE.global.md defines the 7 active Code Shape orders used when writing code and reviewed by /code-review and /simplify.",
 					},
 					{
 						id: "e63",
@@ -2814,12 +2805,12 @@
 							},
 							{
 								tag: "REVIEW & HANDOFF",
-								title: "Review vs. 11 Code Shape rules & decide handoff",
-								desc: "Human reviews the uncommitted diff and runs built-in /code-review and /simplify against the 11 Code Shape criteria in CLAUDE.global.md and GLOSSARY.md (#5). Then chooses: ask Claude to mark [x] and rewrite ## Handoff in .scratch/work.md, or go straight to /commit.",
+								title: "Review vs. 7 Code Shape rules & decide handoff",
+								desc: "Human reviews the uncommitted diff and runs built-in /code-review and /simplify against the 7 Code Shape criteria in CLAUDE.global.md. Then chooses: ask Claude to mark [x] and rewrite ## Handoff in .scratch/work.md, or go straight to /commit.",
 								guardrail:
 									"Guardrail: .scratch/work.md is updated only when the human explicitly asks to write the handoff.",
-								nodes: ["skill-implement", "review", "human", "global-layer", "art-glossary", "art-work"],
-								edges: ["e10", "e43", "e62", "e27", "e20"],
+								nodes: ["skill-implement", "review", "human", "global-layer", "art-work"],
+								edges: ["e10", "e43", "e62", "e20"],
 							},
 							{
 								tag: "SAFE COMMIT",
@@ -2875,7 +2866,7 @@
 							{
 								tag: "SLICE LOOP",
 								title: "Red -> Green -> Refactor -> test_all & lint",
-								desc: "Builds one behaviour at a time at the confirmed public seam via test_one, writing code to the 11 Code Shape criteria without mocking owned modules or weakening failing tests, then verifies with test_all and lint.",
+								desc: "Builds one behaviour at a time at the confirmed public seam via test_one, writing code to the 7 Code Shape criteria without mocking owned modules or weakening failing tests, then verifies with test_all and lint.",
 								guardrail: "Guardrail: Changes remain uncommitted until reviewed.",
 								nodes: ["skill-implement", "art-contract", "review"],
 								edges: ["e35", "e10"],
@@ -3003,7 +2994,7 @@
 							{
 								tag: "SOURCE TREE",
 								title: "Lean claude-config repository",
-								desc: "Holds CLAUDE.global.md (80 lines), 6 single-file skills, hooks/commit-scan, settings.snippet.json, shell/claude-aliases.sh, and isolated POSIX shell tests (tests/run.sh, tests/lib.sh, tests/commit-scan.test.sh).",
+								desc: "Holds CLAUDE.global.md (76 lines), 6 single-file skills, hooks/commit-scan, settings.snippet.json, shell/claude-aliases.sh, and isolated POSIX shell tests (tests/run.sh, tests/lib.sh, tests/commit-scan.test.sh).",
 								guardrail:
 									"Guardrail: install.sh and hooks/commit-scan call only git and jq (+ gitleaks in commit-scan); shipped files name no stack-specific tool.",
 								nodes: ["repo-source", "install-sh"],
@@ -3029,7 +3020,7 @@
 							{
 								tag: "GLOBAL ACTIVATION",
 								title: "~/.claude/ wires hooks, denies, asks & defaults",
-								desc: "Live ~/.claude/ activates 80-line CLAUDE.md (11 Code Shape criteria), defaultMode: auto, commit-scan hook, permissions.deny/ask, OS sandbox denyRead, privacy env, attribution strip, skillOverrides, and idleCompaction.",
+								desc: "Live ~/.claude/ activates 76-line CLAUDE.md (7 Code Shape criteria), defaultMode: auto, commit-scan hook, permissions.deny/ask, OS sandbox denyRead, privacy env, attribution strip, skillOverrides, and idleCompaction.",
 								guardrail: "Guardrail: Global layer stays 100% stack-agnostic and speaks only in contract verbs.",
 								nodes: ["global-layer", "profile-trusted", "hook-commitscan", "perm-deny", "sandbox-bwrap", "perm-ask"],
 								edges: ["e60", "e64", "e65", "e66", "e67"],
@@ -3648,8 +3639,8 @@
 					inspBody.innerHTML = `
           <div class="insp-section">
             <p class="insp-summary">
-              Stack-agnostic, human-steered Claude Code configuration: an 80-line <code>CLAUDE.global.md</code>
-              (precedence first, 11 Code Shape criteria, 10-rule Communication), 6 single-file skills, one
+              Stack-agnostic, human-steered Claude Code configuration: an 76-line <code>CLAUDE.global.md</code>
+              (precedence first, 7 Code Shape criteria, 10-rule Communication), 6 single-file skills, one
               <code>gitleaks</code> staged commit hook, <code>.scratch/work.md</code> handoffs, and OS sandbox isolation.
             </p>
           </div>
@@ -4163,7 +4154,7 @@
 					lines.push("# claude-config — Workflow & Architecture Relations");
 					lines.push("");
 					lines.push(
-						"Stack-agnostic, human-steered Claude Code configuration: 80-line `CLAUDE.global.md` (11 Code Shape criteria,",
+						"Stack-agnostic, human-steered Claude Code configuration: 76-line `CLAUDE.global.md` (7 Code Shape criteria,",
 					);
 					lines.push(
 						"precedence first), 6 single-file skills, 1 staged-only `gitleaks` hook (`hooks/commit-scan`), `.scratch/work.md`",
@@ -4193,14 +4184,14 @@
 					lines.push('    bp["/blueprint<br/>Uncapped Qs/rounds · no code"]');
 					lines.push('    clr["/clear<br/>autoCompact: false · idleCompaction: true · autoMemory: false"]');
 					lines.push('    imp["/implement<br/>Brief -> Vertical TDD -> uncommitted (handoff on ask)"]');
-					lines.push('    rev["Review<br/>git diff · /code-review · /simplify · 11 Code Shape criteria"]');
+					lines.push('    rev["Review<br/>git diff · /code-review · /simplify · 7 Code Shape criteria"]');
 					lines.push('    cmt["/commit<br/>format -> check (skip if missing) -> add -- paths -> commit"]');
 					lines.push("  end");
 					lines.push("");
 					lines.push("  %% Zone 3: Side Loops & Utilities");
 					lines.push('  subgraph Z3["3. Side Loops & Utilities"]');
 					lines.push('    diag["diagnose (ONLY model-invoked)<br/>loop -> minimise -> ≤5 hypotheses -> fix"]');
-					lines.push('    adhoc["Ad-hoc Request<br/>80-line CLAUDE.global.md Steering brief"]');
+					lines.push('    adhoc["Ad-hoc Request<br/>76-line CLAUDE.global.md Steering brief"]');
 					lines.push('    swa["/say-what-again<br/>0 tools · ASD-STE100 plain English"]');
 					lines.push('    aw["/agent-writing<br/>skills · CLAUDE.md · .claude/rules"]');
 					lines.push("  end");
@@ -4232,7 +4223,7 @@
 					lines.push("");
 					lines.push("  %% Zone 6: Source Repo & Install Pipeline");
 					lines.push('  subgraph Z6["6. Source Repo & Install Pipeline"]');
-					lines.push('    repo["claude-config Repo<br/>80-line CLAUDE.global.md · 6 skills · commit-scan · snippet"]');
+					lines.push('    repo["claude-config Repo<br/>76-line CLAUDE.global.md · 6 skills · commit-scan · snippet"]');
 					lines.push('    inst["install.sh<br/>POSIX sh + jq deep-merge & array union"]');
 					lines.push('    global["~/.claude/ (Live Global Layer)<br/>Hot-reloads · never edited in-session"]');
 					lines.push("  end");
