@@ -1,0 +1,15 @@
+{
+	"html": {
+		"command": "vscode-html-language-server",
+		"args": ["--stdio"],
+		"extensionToLanguage": {
+			".html": "html"
+		},
+		"initializationOptions": {
+			"embeddedLanguages": {
+				"css": true,
+				"javascript": true
+			}
+		}
+	}
+}

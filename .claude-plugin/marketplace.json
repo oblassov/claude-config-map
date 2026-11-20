@@ -1,0 +1,13 @@
+{
+	"name": "workflow-diagram",
+	"owner": {
+		"name": "Artemiy Oblassov"
+	},
+	"plugins": [
+		{
+			"name": "html-lsp",
+			"source": "./plugins/html-lsp",
+			"description": "HTML language server with checks of inline CSS and JavaScript"
+		}
+	]
+}

@@ -11,9 +11,21 @@ holds inline CSS, inline SVG markup and one inline script in an IIFE (immediatel
 
 ## Commands
 
-There is no build or test suite. `.claude/contract` binds `check` to a Node syntax check of the embedded script,
-binds `lint` and `format` to the system Prettier (`/usr/bin/prettier`) in check and write mode, and binds `test_all`
-and `test_one` to `none`.
+There is no build step. `.claude/contract` binds the verbs:
+
+- `check`: a Node syntax check of the embedded script.
+- `test_all` and `test_one`: the smoke tests in `tests/smoke.test.mjs`, run with `node --test`. They start
+  headless Chromium and drive the page through its tabs and buttons over the Chrome DevTools Protocol, with no npm
+  packages. Chromium needs sockets that the sandbox blocks, so run them outside the sandbox.
+- `lint` and `format`: the system Prettier (`/usr/bin/prettier`) in check and write mode, with options from
+  `.prettierrc`.
+
+The smoke tests catch an edge whose `from` or `to` names a missing node, because drawing it throws. They cannot
+catch a mistyped node id or edge id in a journey step, because the page skips unknown ids without an error.
+
+`plugins/html-lsp` is a local Claude Code plugin, listed in `.claude-plugin/marketplace.json`. It runs
+`vscode-html-language-server` on `.html` files. After each edit it reports syntax errors in the inline CSS and
+JavaScript. It does not report undefined names, because it checks the script without type checking.
 
 - View: open the file in a browser, for example `xdg-open workflow-lean-architecture.html`.
 
