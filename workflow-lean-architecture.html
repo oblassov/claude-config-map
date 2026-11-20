@@ -1685,6 +1685,7 @@
 							"Reads touched code, tests, <code>GLOSSARY.md</code>, <code>docs/adr/</code>, and any existing <code>.scratch/work.md</code> (asks replace vs. extend).",
 							'Asks every open question whose prerequisites are settled, with no cap on questions or rounds; worded so "yes" accepts the recommendation.',
 							"Preparatory refactor is chunk 1; each chunk keeps <code>test_all</code> passing and specifies <code>Approach</code>, <code>Seam</code>, and <code>Verify</code>.",
+							"When the human reopens a decision or asks for analysis, it answers and shows the changed part of the plan; it asks for approval once, when no question is open.",
 							"Writes <code>.scratch/work.md</code> (even for a 1-chunk change) only after approval; writes zero production or test code.",
 						],
 					},
@@ -1727,7 +1728,8 @@
 						rules: [
 							"Reads touched files, tests, <code>GLOSSARY.md</code>, <code>docs/adr/</code>, runs <code>check</code>, then shows the Brief (adding what not to abstract and the seam) and waits.",
 							"Vertical slice loop per test case: Red -> Green -> Refactor via <code>test_one</code> (or runs <code>Verify</code> when brief justifies no tests). Stops to propose a new seam if testing at the seam fails.",
-							"Ends with <code>test_all</code> and <code>lint</code> (stops on out-of-chunk failures), leaves tree uncommitted, and does NOT edit <code>.scratch/work.md</code>.",
+							"Reports and stops when <code>.scratch/work.md</code> is missing or every chunk is <code>[x]</code>; reports a failing <code>check</code> before any edit as a fact about the tree; a declined contract skips the verbs and names them.",
+							"Ends with <code>test_all</code> and <code>lint</code> (reports a failure outside the chunk and stops), leaves tree uncommitted, and does NOT edit <code>.scratch/work.md</code>.",
 							"Only when the human asks to write the handoff does it mark the chunk <code>[x]</code> and rewrite <code>## Handoff</code> (skipped for 1-sentence tasks).",
 						],
 					},
@@ -1771,6 +1773,7 @@
 							"Runs <code>format</code> then <code>check</code>; skips missing contract or <code>none</code> verb and names it (never proposes a contract here); stops when <code>check</code> fails.",
 							"Selects files changed in session + uncommitted files in handoff + formatted/new files; shows file list, left-out files, and message; asks if unexpected files are already staged.",
 							"Stages strictly via <code>git add -- &lt;paths&gt;</code> (verifies <code>git diff --cached --name-only</code>), then commits in a separate Bash call (<code>git commit -F -</code>) and checks <code>git log -1 --stat</code>.",
+							"Stops and reports when the staged files differ from the list, when the hook blocks (it reports the hook output and changes nothing), when the human declines the prompt (files stay staged), and when <code>git log -1 --stat</code> differs from the list.",
 							"Never edits <code>.scratch/work.md</code>, never stages <code>.scratch/</code>, never references <code>.scratch/</code> in messages.",
 						],
 					},
@@ -1793,9 +1796,9 @@
 							"The sole model-invoked skill. Frontmatter lists trigger situations only (no method summary) so the model loads and follows the full root-cause procedure.",
 						rules: [
 							"Triggers: unknown bug/test failure/unexpected behaviour, flaky test/build, regression, fix without reproduction, or function about to gain one more special case.",
-							"States 1 bug sentence; builds deterministic <code>test_one</code> / <code>check</code> loop (20+ runs for flakiness; <code>git bisect run</code> for regressions) and minimises.",
+							"States 1 bug sentence; builds a <code>test_one</code> / <code>check</code> loop and minimises. Fails every run: the loop is ready. Fails sometimes: 20 or more runs. Used to work: <code>git bisect run</code>.",
 							"Shows ≤5 ranked hypotheses; uses <code>DIAGNOSE:</code> tagged logs; reverts ALL experiments before showing root cause + smallest fix and waiting.",
-							"Keeps named regression test, verifies zero <code>DIAGNOSE:</code> lines remain, runs <code>test_all</code>. Stops if hypotheses run out—never guess-edits production code.",
+							"Keeps named regression test, verifies zero <code>DIAGNOSE:</code> lines remain, runs <code>test_all</code>. Stops when the hypotheses run out and reports what was ruled out and the next experiment—never guess-edits production code.",
 						],
 					},
 					{
@@ -2141,7 +2144,7 @@
 						badge: "LIVE CONFIG DIR",
 						title: "~/.claude/ (Live Global Layer)",
 						subtitle: "CLAUDE.md · skills/ · hooks/commit-scan · settings.json",
-						meta: "Hot-reloads in active sessions · NEVER edited from a session",
+						meta: "Settings and hooks hot-reload in active sessions · NEVER edited from a session",
 						path: "${CLAUDE_CONFIG_DIR:-$HOME/.claude}",
 						x: 1330,
 						y: 1210,
@@ -2693,7 +2696,7 @@
 						from: "sandbox-bwrap",
 						to: "global-layer",
 						cat: "safety",
-						label: "blocks live dir write",
+						label: "denies live dir write",
 						detail:
 							"Claude Code's default sandbox denies in-session writes to the live configuration directory (~/.claude/ or $CLAUDE_CONFIG_DIR).",
 					},
@@ -2817,7 +2820,7 @@
 								title: "Ask in uncapped rounds & confirm the plan",
 								desc: 'Treats the change as a decision tree: asks every open question whose prerequisites are settled, with no cap on questions or rounds, worded so "yes" accepts the recommendation. Shows the chunked plan and waits for approval.',
 								guardrail:
-									"Guardrail: Preparatory refactor is chunk 1; every chunk leaves test_all passing and defines Approach, Seam, and Verify.",
+									"Guardrail: Preparatory refactor is chunk 1; every chunk leaves test_all passing and defines Approach, Seam, and Verify. A reopened decision is answered and the changed part of the plan is shown.",
 								nodes: ["skill-blueprint", "human"],
 								edges: ["e39"],
 							},
@@ -2841,7 +2844,7 @@
 							{
 								tag: "VERTICAL TDD",
 								title: "/implement builds one chunk test-first",
-								desc: "Reads the next [ ] chunk, GLOSSARY.md, and docs/adr/, runs check, shows the Brief (adding non-abstractions & seam) and waits, then loops Red -> Green -> Refactor via test_one. Finishes with test_all + lint and stops WITHOUT editing .scratch/work.md.",
+								desc: "Reads the next [ ] chunk, GLOSSARY.md, and docs/adr/, runs check, shows the Brief (adding non-abstractions & seam) and waits, then loops Red -> Green -> Refactor via test_one. Reports and stops when the work file is missing or every chunk is [x]; reports a failing check before any edit as a fact about the tree. Finishes with test_all + lint, reports a failure outside the chunk and stops, and never edits .scratch/work.md.",
 								guardrail:
 									"Guardrail: Never weaken a failing test; if a test cannot be written at the seam, stop and propose another seam.",
 								nodes: ["skill-implement", "human", "art-work", "art-contract", "art-glossary", "art-adr"],
@@ -2861,7 +2864,7 @@
 								title: "/commit formats, checks, stages & scans",
 								desc: "Runs format and check (skipping missing contract or none verbs), selects session + handoff uncommitted files, shows file list/left-out/message, stages via git add -- <paths>, then commits in a separate Bash call. hooks/commit-scan runs redacted gitleaks and permissions.ask prompts the human.",
 								guardrail:
-									"Guardrail: Never uses -a/-A/., never edits .scratch/work.md, never references .scratch/ in commit messages.",
+									"Guardrail: Never uses -a/-A/., never edits .scratch/work.md, never references .scratch/ in commit messages. It stops and reports when the staged files differ from the list, when the hook blocks, when the human declines the prompt (files stay staged), and when git log -1 --stat differs from the list.",
 								nodes: [
 									"review",
 									"skill-commit",
@@ -2873,6 +2876,8 @@
 									"perm-ask",
 									"human",
 									"clear",
+									"skill-blueprint",
+									"skill-implement",
 								],
 								edges: ["e11", "e36", "e23", "e68", "e30", "e47", "e48", "e49", "e50", "e44", "e12", "e70", "e71"],
 							},
@@ -2911,7 +2916,8 @@
 								tag: "SLICE LOOP",
 								title: "Red -> Green -> Refactor -> test_all & lint",
 								desc: "Builds one behaviour at a time at the confirmed public seam via test_one, writing code to the 7 Code Shape criteria without mocking owned modules or weakening failing tests, then verifies with test_all and lint.",
-								guardrail: "Guardrail: Changes remain uncommitted until reviewed.",
+								guardrail:
+									"Guardrail: Changes remain uncommitted until reviewed; a failure outside the chunk is reported and stops the run.",
 								nodes: ["skill-implement", "art-contract", "review"],
 								edges: ["e35", "e10"],
 							},
@@ -2920,7 +2926,7 @@
 								title: "Review & commit through staged secret scan",
 								desc: "Human reviews diff, runs /commit -> format & check -> shows file list & message -> separate git add -- <paths> and git commit -F - -> gitleaks staged scan -> harness commit prompt.",
 								guardrail:
-									"Guardrail: If .claude/contract is missing at commit time, /commit skips format/check and names them (never proposes a contract); stops when check fails.",
+									"Guardrail: If .claude/contract is missing at commit time, /commit skips format/check and names them (never proposes a contract); stops when check fails. It stops and reports when the staged files differ from the list, when the hook blocks, when the human declines the prompt (files stay staged), and when git log -1 --stat differs from the list.",
 								nodes: [
 									"review",
 									"human",
@@ -2951,7 +2957,7 @@
 							{
 								tag: "FEEDBACK LOOP",
 								title: "State 1-sentence bug & build deterministic loop",
-								desc: "Picks one bug if several are reported, writes an automated test at a public seam via test_one (or check for build failures). Flaky bugs run 20+ times; regressions use git bisect run.",
+								desc: "Picks one bug if several are reported, writes an automated test at a public seam via test_one (or check for build failures). Fails every run: the loop is ready. Fails sometimes: 20 or more runs. Used to work: git bisect run.",
 								guardrail: "Guardrail: Never attempt a fix without a repeatable automated reproduction.",
 								nodes: ["skill-diagnose", "art-contract", "art-git"],
 								edges: ["e37", "e31"],
@@ -3683,7 +3689,7 @@
 					inspBody.innerHTML = `
           <div class="insp-section">
             <p class="insp-summary">
-              Stack-agnostic, human-steered Claude Code configuration: an 76-line <code>CLAUDE.global.md</code>
+              Stack-agnostic, human-steered Claude Code configuration: a 76-line <code>CLAUDE.global.md</code>
               (precedence first, 7 Code Shape criteria, 10-rule Communication), 6 single-file skills, one
               <code>gitleaks</code> staged commit hook, <code>.scratch/work.md</code> handoffs, and OS sandbox isolation.
             </p>
@@ -4269,7 +4275,9 @@
 					lines.push('  subgraph Z6["6. Source Repo & Install Pipeline"]');
 					lines.push('    repo["claude-config Repo<br/>76-line CLAUDE.global.md · 6 skills · commit-scan · snippet"]');
 					lines.push('    inst["install.sh<br/>POSIX sh + jq deep-merge & array union"]');
-					lines.push('    global["~/.claude/ (Live Global Layer)<br/>Hot-reloads · never edited in-session"]');
+					lines.push(
+						'    global["~/.claude/ (Live Global Layer)<br/>Settings and hooks hot-reload · never edited in-session"]',
+					);
 					lines.push("  end");
 					lines.push("");
 					for (const e of EDGES) {
