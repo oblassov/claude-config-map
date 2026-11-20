@@ -1,0 +1,4236 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>claude-config // workflow &amp; relations</title>
+		<style>
+			/* =========================================================================
+			Design Tokens — UNIX / Terminal-Native Dark Palette (Zero External Deps)
+			========================================================================= */
+			:root {
+				--bg-canvas: #0d1117;
+				--bg-surface: #161b22;
+				--bg-elevated: #1c2128;
+				--bg-hover: #21262d;
+				--border: #30363d;
+				--border-strong: #484f58;
+				--text-primary: #e6edf3;
+				--text-secondary: #8b949e;
+				--text-muted: #6e7681;
+
+				/* Domain Color Coding */
+				--c-workflow: #3fb950;
+				/* User-invoked workflow skills & flow */
+				--c-utility: #58a6ff;
+				/* Model-invoked / utility skills & contract verbs */
+				--c-gate: #d29922;
+				/* Human gates, briefs, review & asks */
+				--c-artifact: #bc8cff;
+				/* Artifacts, state files, git & I/O */
+				--c-safety: #f85149;
+				/* Hooks, gitleaks, OS sandbox, deny, untrusted profiles */
+				--c-config: #79c0ff;
+				/* Source repo, install.sh, global layer & precedence */
+
+				--font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+				--font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+
+				--radius-sm: 6px;
+				--radius-md: 8px;
+				--radius-lg: 10px;
+				--shadow-float: 0 12px 32px rgba(0, 0, 0, 0.55);
+			}
+
+			*,
+			*::before,
+			*::after {
+				box-sizing: border-box;
+			}
+
+			html,
+			body {
+				margin: 0;
+				padding: 0;
+				width: 100%;
+				height: 100%;
+				background: var(--bg-canvas);
+				color: var(--text-primary);
+				font-family: var(--font-sans);
+				font-size: 13px;
+				line-height: 1.45;
+				overflow: hidden;
+				-webkit-font-smoothing: antialiased;
+			}
+
+			/* =========================================================================
+			App Shell Layout
+			========================================================================= */
+			.app {
+				display: flex;
+				flex-direction: column;
+				width: 100%;
+				height: 100vh;
+				height: 100dvh;
+			}
+
+			/* Header Bar */
+			.topbar {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 12px;
+				padding: 10px 16px;
+				background: var(--bg-surface);
+				border-bottom: 1px solid var(--border);
+				flex-shrink: 0;
+				flex-wrap: wrap;
+				z-index: 30;
+			}
+
+			.brand {
+				display: flex;
+				align-items: center;
+				gap: 10px;
+				min-width: 0;
+			}
+
+			.brand-dot {
+				width: 10px;
+				height: 10px;
+				border-radius: 50%;
+				background: var(--c-workflow);
+				box-shadow: 0 0 10px rgba(63, 185, 80, 0.65);
+				flex-shrink: 0;
+			}
+
+			.brand-title {
+				font-family: var(--font-mono);
+				font-size: 14px;
+				font-weight: 700;
+				letter-spacing: -0.01em;
+				color: var(--text-primary);
+				white-space: nowrap;
+			}
+
+			.brand-title span {
+				color: var(--text-secondary);
+				font-weight: 400;
+			}
+
+			.brand-stats {
+				font-family: var(--font-mono);
+				font-size: 11px;
+				color: var(--text-muted);
+				background: var(--bg-canvas);
+				border: 1px solid var(--border);
+				padding: 2px 8px;
+				border-radius: 999px;
+				white-space: nowrap;
+			}
+
+			/* Navigation Tabs */
+			.nav-tabs {
+				display: flex;
+				align-items: center;
+				gap: 4px;
+				background: var(--bg-canvas);
+				border: 1px solid var(--border);
+				border-radius: var(--radius-md);
+				padding: 3px;
+				overflow-x: auto;
+				max-width: 100%;
+			}
+
+			.nav-tab {
+				appearance: none;
+				border: 1px solid transparent;
+				background: transparent;
+				color: var(--text-secondary);
+				font-family: var(--font-mono);
+				font-size: 12px;
+				font-weight: 500;
+				padding: 6px 12px;
+				border-radius: var(--radius-sm);
+				cursor: pointer;
+				white-space: nowrap;
+				transition:
+					background 0.15s,
+					color 0.15s,
+					border-color 0.15s;
+			}
+
+			.nav-tab:hover {
+				color: var(--text-primary);
+				background: var(--bg-hover);
+			}
+
+			.nav-tab.active {
+				background: var(--bg-elevated);
+				color: var(--text-primary);
+				border-color: var(--border-strong);
+				box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+			}
+
+			/* =========================================================================
+			Filter / Control Bar (Graph & Journey Views)
+			========================================================================= */
+			.toolbar {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 10px;
+				padding: 8px 16px;
+				background: #11161d;
+				border-bottom: 1px solid var(--border);
+				flex-shrink: 0;
+				flex-wrap: wrap;
+				z-index: 25;
+			}
+
+			.toolbar.hidden {
+				display: none;
+			}
+
+			.filter-group {
+				display: flex;
+				align-items: center;
+				gap: 6px;
+				flex-wrap: wrap;
+			}
+
+			.filter-label {
+				font-family: var(--font-mono);
+				font-size: 11px;
+				color: var(--text-muted);
+				text-transform: uppercase;
+				letter-spacing: 0.05em;
+				margin-right: 4px;
+			}
+
+			.pill {
+				appearance: none;
+				display: inline-flex;
+				align-items: center;
+				gap: 6px;
+				padding: 4px 10px;
+				border-radius: 999px;
+				border: 1px solid var(--border);
+				background: var(--bg-surface);
+				color: var(--text-secondary);
+				font-family: var(--font-mono);
+				font-size: 11px;
+				cursor: pointer;
+				transition: all 0.15s ease;
+				user-select: none;
+			}
+
+			.pill .swatch {
+				width: 8px;
+				height: 8px;
+				border-radius: 50%;
+				flex-shrink: 0;
+			}
+
+			.pill.active {
+				color: var(--text-primary);
+				background: var(--bg-elevated);
+				border-color: var(--pill-color, var(--border-strong));
+				box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+			}
+
+			.pill:not(.active) {
+				opacity: 0.45;
+			}
+
+			.pill:hover {
+				opacity: 1;
+				border-color: var(--pill-color, var(--border-strong));
+			}
+
+			.toolbar-right {
+				display: flex;
+				align-items: center;
+				gap: 8px;
+				flex-wrap: wrap;
+			}
+
+			.search-box {
+				position: relative;
+				display: flex;
+				align-items: center;
+			}
+
+			.search-input {
+				width: 220px;
+				max-width: 100%;
+				background: var(--bg-canvas);
+				border: 1px solid var(--border);
+				border-radius: var(--radius-sm);
+				color: var(--text-primary);
+				font-family: var(--font-mono);
+				font-size: 12px;
+				padding: 5px 26px 5px 10px;
+				outline: none;
+				transition: border-color 0.15s;
+			}
+
+			.search-input:focus {
+				border-color: var(--c-utility);
+			}
+
+			.search-clear {
+				position: absolute;
+				right: 6px;
+				background: none;
+				border: none;
+				color: var(--text-muted);
+				cursor: pointer;
+				font-family: var(--font-mono);
+				font-size: 12px;
+				padding: 2px 4px;
+				display: none;
+			}
+
+			.search-clear.visible {
+				display: block;
+			}
+
+			.btn {
+				appearance: none;
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				gap: 5px;
+				padding: 5px 10px;
+				border-radius: var(--radius-sm);
+				border: 1px solid var(--border);
+				background: var(--bg-surface);
+				color: var(--text-primary);
+				font-family: var(--font-mono);
+				font-size: 11px;
+				cursor: pointer;
+				transition:
+					background 0.15s,
+					border-color 0.15s;
+				white-space: nowrap;
+			}
+
+			.btn:hover {
+				background: var(--bg-hover);
+				border-color: var(--border-strong);
+			}
+
+			.btn.active {
+				background: rgba(88, 166, 255, 0.14);
+				border-color: var(--c-utility);
+				color: var(--c-utility);
+			}
+
+			.btn-primary {
+				background: rgba(63, 185, 80, 0.14);
+				border-color: var(--c-workflow);
+				color: var(--c-workflow);
+			}
+
+			.btn-primary:hover {
+				background: rgba(63, 185, 80, 0.24);
+			}
+
+			/* =========================================================================
+			Main Workspace Container
+			========================================================================= */
+			.workspace {
+				position: relative;
+				flex: 1;
+				display: flex;
+				min-height: 0;
+				overflow: hidden;
+			}
+
+			/* =========================================================================
+			Interactive SVG Canvas Area
+			========================================================================= */
+			.canvas-wrap {
+				position: relative;
+				flex: 1;
+				min-width: 0;
+				height: 100%;
+				background-color: var(--bg-canvas);
+				background-image: radial-gradient(rgba(139, 148, 158, 0.18) 1px, transparent 1px);
+				background-size: 24px 24px;
+				overflow: hidden;
+				cursor: grab;
+				touch-action: none;
+			}
+
+			.canvas-wrap.dragging {
+				cursor: grabbing;
+			}
+
+			.canvas-wrap.hidden {
+				display: none;
+			}
+
+			#graphSvg {
+				width: 100%;
+				height: 100%;
+				display: block;
+				user-select: none;
+			}
+
+			/* SVG Elements Styling */
+			.zone-rect {
+				fill: rgba(22, 27, 34, 0.52);
+				stroke: #262c36;
+				stroke-width: 1.25;
+				rx: 12;
+				ry: 12;
+			}
+
+			.zone-title {
+				font-family: var(--font-mono);
+				font-size: 11px;
+				font-weight: 700;
+				letter-spacing: 0.08em;
+				text-transform: uppercase;
+				fill: #8b949e;
+			}
+
+			.zone-sub {
+				font-family: var(--font-sans);
+				font-size: 11px;
+				fill: #6e7681;
+			}
+
+			.edge-group {
+				cursor: pointer;
+				transition: opacity 0.18s ease;
+			}
+
+			.edge-hit {
+				fill: none;
+				stroke: transparent;
+				stroke-width: 14;
+			}
+
+			.edge-path {
+				fill: none;
+				stroke-width: 1.65;
+				opacity: 0.44;
+				transition:
+					opacity 0.18s ease,
+					stroke-width 0.18s ease;
+			}
+
+			.edge-group.cat-io .edge-path {
+				stroke-dasharray: 6 4;
+			}
+
+			.edge-group.cat-gate .edge-path {
+				stroke-dasharray: 3 3;
+			}
+
+			.edge-group.cat-install .edge-path {
+				stroke-dasharray: 8 3 2 3;
+			}
+
+			.edge-group.dimmed {
+				opacity: 0.06 !important;
+				pointer-events: none;
+			}
+
+			.edge-group.highlighted .edge-path,
+			.edge-group:hover .edge-path {
+				opacity: 1 !important;
+				stroke-width: 2.55;
+			}
+
+			.edge-group.journey-active .edge-path {
+				opacity: 1 !important;
+				stroke-width: 3;
+				stroke-dasharray: 9 5;
+				animation: march 0.85s linear infinite;
+			}
+
+			@keyframes march {
+				to {
+					stroke-dashoffset: -14;
+				}
+			}
+
+			.edge-label-group {
+				pointer-events: none;
+				opacity: 0;
+				transition: opacity 0.16s ease;
+			}
+
+			.edge-group.show-label .edge-label-group,
+			.edge-group.highlighted .edge-label-group,
+			.edge-group.journey-active .edge-label-group,
+			.edge-group:hover .edge-label-group {
+				opacity: 1;
+			}
+
+			.edge-label-bg {
+				fill: #0d1117;
+				stroke-width: 1;
+				rx: 4;
+				ry: 4;
+				opacity: 0.94;
+			}
+
+			.edge-label-text {
+				font-family: var(--font-mono);
+				font-size: 10px;
+				font-weight: 600;
+				fill: #e6edf3;
+				text-anchor: middle;
+				dominant-baseline: central;
+			}
+
+			.node-group {
+				cursor: pointer;
+				transition: opacity 0.18s ease;
+			}
+
+			.node-group.dimmed {
+				opacity: 0.17;
+			}
+
+			.node-card {
+				fill: #161b22;
+				stroke: #30363d;
+				stroke-width: 1.25;
+				rx: 8;
+				ry: 8;
+				transition:
+					stroke 0.15s,
+					fill 0.15s,
+					stroke-width 0.15s;
+			}
+
+			.node-group:hover .node-card {
+				fill: #1c222b;
+				stroke-width: 2;
+			}
+
+			.node-group.selected .node-card {
+				fill: #1d2531;
+				stroke-width: 2.4;
+			}
+
+			.node-group.journey-active .node-card {
+				fill: #1c2430;
+				stroke-width: 2.8;
+			}
+
+			.node-accent {
+				rx: 2;
+				ry: 2;
+			}
+
+			.node-badge-bg {
+				rx: 4;
+				ry: 4;
+				opacity: 0.16;
+			}
+
+			.node-badge-text {
+				font-family: var(--font-mono);
+				font-size: 9.5px;
+				font-weight: 700;
+				letter-spacing: 0.03em;
+				text-transform: uppercase;
+			}
+
+			.node-title {
+				font-family: var(--font-mono);
+				font-size: 13px;
+				font-weight: 700;
+				fill: #e6edf3;
+			}
+
+			.node-subtitle {
+				font-family: var(--font-sans);
+				font-size: 11px;
+				fill: #8b949e;
+			}
+
+			.node-meta {
+				font-family: var(--font-mono);
+				font-size: 10px;
+				fill: #6e7681;
+			}
+
+			/* Floating Zoom Controls */
+			.canvas-controls {
+				position: absolute;
+				bottom: 16px;
+				left: 16px;
+				display: flex;
+				align-items: center;
+				gap: 4px;
+				background: rgba(22, 27, 34, 0.92);
+				border: 1px solid var(--border);
+				border-radius: var(--radius-md);
+				padding: 4px;
+				backdrop-filter: blur(6px);
+				z-index: 15;
+			}
+
+			.zoom-readout {
+				font-family: var(--font-mono);
+				font-size: 11px;
+				color: var(--text-secondary);
+				padding: 0 6px;
+				min-width: 44px;
+				text-align: center;
+			}
+
+			/* Floating Hint / Legend */
+			.canvas-hint {
+				position: absolute;
+				bottom: 16px;
+				left: 220px;
+				font-family: var(--font-mono);
+				font-size: 11px;
+				color: var(--text-muted);
+				background: rgba(13, 17, 23, 0.85);
+				border: 1px solid var(--border);
+				border-radius: var(--radius-sm);
+				padding: 5px 10px;
+				pointer-events: none;
+				z-index: 12;
+			}
+
+			@media (max-width: 960px) {
+				.canvas-hint {
+					display: none;
+				}
+			}
+
+			/* =========================================================================
+			Journey Walkthrough Dock
+			========================================================================= */
+			.journey-dock {
+				position: absolute;
+				top: 14px;
+				left: 14px;
+				width: 420px;
+				max-width: calc(100% - 28px);
+				background: rgba(22, 27, 34, 0.96);
+				border: 1px solid var(--border-strong);
+				border-radius: var(--radius-lg);
+				box-shadow: var(--shadow-float);
+				z-index: 20;
+				display: none;
+				flex-direction: column;
+				overflow: hidden;
+				backdrop-filter: blur(8px);
+			}
+
+			.journey-dock.visible {
+				display: flex;
+			}
+
+			.journey-header {
+				padding: 12px 14px;
+				border-bottom: 1px solid var(--border);
+				background: var(--bg-elevated);
+			}
+
+			.journey-tabs {
+				display: flex;
+				gap: 4px;
+				flex-wrap: wrap;
+				margin-top: 8px;
+			}
+
+			.journey-pill {
+				appearance: none;
+				border: 1px solid var(--border);
+				background: var(--bg-canvas);
+				color: var(--text-secondary);
+				font-family: var(--font-mono);
+				font-size: 11px;
+				padding: 4px 8px;
+				border-radius: var(--radius-sm);
+				cursor: pointer;
+			}
+
+			.journey-pill.active {
+				border-color: var(--c-workflow);
+				color: var(--c-workflow);
+				background: rgba(63, 185, 80, 0.12);
+			}
+
+			.journey-body {
+				padding: 14px;
+			}
+
+			.journey-step-counter {
+				font-family: var(--font-mono);
+				font-size: 11px;
+				color: var(--c-gate);
+				margin-bottom: 4px;
+				display: flex;
+				justify-content: space-between;
+				align-items: center;
+			}
+
+			.journey-step-title {
+				font-family: var(--font-mono);
+				font-size: 13.5px;
+				font-weight: 700;
+				color: var(--text-primary);
+				margin: 0 0 6px 0;
+			}
+
+			.journey-step-desc {
+				color: var(--text-secondary);
+				font-size: 12.5px;
+				margin: 0 0 10px 0;
+			}
+
+			.journey-guardrail {
+				font-family: var(--font-mono);
+				font-size: 11px;
+				color: var(--text-primary);
+				background: var(--bg-canvas);
+				border: 1px solid var(--border);
+				border-left: 3px solid var(--c-gate);
+				border-radius: var(--radius-sm);
+				padding: 7px 10px;
+				margin-bottom: 10px;
+			}
+
+			.journey-footer {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 8px;
+				padding: 10px 14px;
+				border-top: 1px solid var(--border);
+				background: var(--bg-elevated);
+			}
+
+			.step-dots {
+				display: flex;
+				gap: 5px;
+				align-items: center;
+			}
+
+			.step-dot {
+				width: 7px;
+				height: 7px;
+				border-radius: 50%;
+				background: var(--border-strong);
+				cursor: pointer;
+				border: none;
+				padding: 0;
+			}
+
+			.step-dot.active {
+				background: var(--c-workflow);
+				transform: scale(1.25);
+			}
+
+			/* =========================================================================
+			Right Inspector Drawer
+			========================================================================= */
+			.inspector {
+				width: 370px;
+				max-width: 90vw;
+				background: var(--bg-surface);
+				border-left: 1px solid var(--border);
+				display: flex;
+				flex-direction: column;
+				flex-shrink: 0;
+				z-index: 22;
+				transition:
+					transform 0.2s ease,
+					width 0.2s ease;
+			}
+
+			.inspector.collapsed {
+				width: 0;
+				border-left: none;
+				overflow: hidden;
+			}
+
+			@media (max-width: 900px) {
+				.inspector {
+					position: absolute;
+					top: 0;
+					right: 0;
+					bottom: 0;
+					box-shadow: var(--shadow-float);
+				}
+
+				.inspector.collapsed {
+					transform: translateX(100%);
+				}
+			}
+
+			.inspector-header {
+				display: flex;
+				align-items: flex-start;
+				justify-content: space-between;
+				gap: 8px;
+				padding: 14px 16px;
+				border-bottom: 1px solid var(--border);
+				background: var(--bg-elevated);
+			}
+
+			.inspector-badge {
+				display: inline-block;
+				font-family: var(--font-mono);
+				font-size: 10px;
+				font-weight: 700;
+				text-transform: uppercase;
+				letter-spacing: 0.05em;
+				padding: 2px 7px;
+				border-radius: 4px;
+				margin-bottom: 6px;
+			}
+
+			.inspector-title {
+				font-family: var(--font-mono);
+				font-size: 14px;
+				font-weight: 700;
+				margin: 0;
+				color: var(--text-primary);
+				word-break: break-word;
+			}
+
+			.inspector-path {
+				font-family: var(--font-mono);
+				font-size: 11px;
+				color: var(--text-secondary);
+				margin-top: 3px;
+				word-break: break-all;
+			}
+
+			.inspector-body {
+				flex: 1;
+				overflow-y: auto;
+				padding: 14px 16px;
+			}
+
+			.insp-section {
+				margin-bottom: 16px;
+			}
+
+			.insp-section-title {
+				font-family: var(--font-mono);
+				font-size: 10.5px;
+				font-weight: 700;
+				text-transform: uppercase;
+				letter-spacing: 0.06em;
+				color: var(--text-muted);
+				margin: 0 0 8px 0;
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+			}
+
+			.insp-summary {
+				color: var(--text-primary);
+				font-size: 12.5px;
+				margin: 0 0 10px 0;
+			}
+
+			.rule-list {
+				list-style: none;
+				margin: 0;
+				padding: 0;
+				display: flex;
+				flex-direction: column;
+				gap: 6px;
+			}
+
+			.rule-list li {
+				position: relative;
+				padding-left: 14px;
+				color: var(--text-secondary);
+				font-size: 12px;
+			}
+
+			.rule-list li::before {
+				content: "›";
+				position: absolute;
+				left: 2px;
+				color: var(--c-utility);
+				font-family: var(--font-mono);
+				font-weight: 700;
+			}
+
+			.rule-list code,
+			.insp-summary code,
+			.matrix-table code {
+				font-family: var(--font-mono);
+				font-size: 11px;
+				background: var(--bg-canvas);
+				border: 1px solid var(--border);
+				padding: 1px 4px;
+				border-radius: 4px;
+				color: var(--text-primary);
+			}
+
+			.rel-chip {
+				display: flex;
+				flex-direction: column;
+				gap: 3px;
+				width: 100%;
+				text-align: left;
+				background: var(--bg-canvas);
+				border: 1px solid var(--border);
+				border-left: 3px solid var(--chip-color, var(--border-strong));
+				border-radius: var(--radius-sm);
+				padding: 8px 10px;
+				margin-bottom: 6px;
+				cursor: pointer;
+				transition:
+					background 0.14s,
+					border-color 0.14s;
+			}
+
+			.rel-chip:hover {
+				background: var(--bg-hover);
+				border-color: var(--chip-color, var(--border-strong));
+			}
+
+			.rel-chip-top {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 6px;
+			}
+
+			.rel-chip-target {
+				font-family: var(--font-mono);
+				font-size: 11.5px;
+				font-weight: 700;
+				color: var(--text-primary);
+			}
+
+			.rel-chip-cat {
+				font-family: var(--font-mono);
+				font-size: 9.5px;
+				text-transform: uppercase;
+				padding: 1px 5px;
+				border-radius: 3px;
+				background: rgba(255, 255, 255, 0.06);
+			}
+
+			.rel-chip-label {
+				font-size: 11.5px;
+				color: var(--text-secondary);
+			}
+
+			/* =========================================================================
+			Relation Matrix View
+			========================================================================= */
+			.panel-view {
+				flex: 1;
+				display: none;
+				flex-direction: column;
+				min-height: 0;
+				overflow: hidden;
+				background: var(--bg-canvas);
+			}
+
+			.panel-view.visible {
+				display: flex;
+			}
+
+			.matrix-controls {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 10px;
+				padding: 12px 16px;
+				background: var(--bg-surface);
+				border-bottom: 1px solid var(--border);
+				flex-wrap: wrap;
+			}
+
+			.matrix-scroll {
+				flex: 1;
+				overflow: auto;
+				padding: 16px;
+			}
+
+			.matrix-table {
+				width: 100%;
+				border-collapse: collapse;
+				font-size: 12px;
+				background: var(--bg-surface);
+				border: 1px solid var(--border);
+				border-radius: var(--radius-md);
+				overflow: hidden;
+			}
+
+			.matrix-table th {
+				position: sticky;
+				top: 0;
+				background: var(--bg-elevated);
+				color: var(--text-secondary);
+				font-family: var(--font-mono);
+				font-size: 11px;
+				text-transform: uppercase;
+				letter-spacing: 0.04em;
+				text-align: left;
+				padding: 10px 12px;
+				border-bottom: 1px solid var(--border);
+				z-index: 2;
+			}
+
+			.matrix-table td {
+				padding: 9px 12px;
+				border-bottom: 1px solid #21262d;
+				vertical-align: top;
+				color: var(--text-secondary);
+			}
+
+			.matrix-table tr:hover td {
+				background: rgba(88, 166, 255, 0.05);
+			}
+
+			.matrix-node-btn {
+				appearance: none;
+				background: none;
+				border: none;
+				padding: 0;
+				font-family: var(--font-mono);
+				font-size: 12px;
+				font-weight: 600;
+				color: var(--text-primary);
+				cursor: pointer;
+				text-align: left;
+			}
+
+			.matrix-node-btn:hover {
+				color: var(--c-utility);
+				text-decoration: underline;
+			}
+
+			.cat-tag {
+				display: inline-block;
+				font-family: var(--font-mono);
+				font-size: 10.5px;
+				font-weight: 600;
+				padding: 2px 7px;
+				border-radius: 999px;
+				border: 1px solid currentColor;
+				white-space: nowrap;
+			}
+
+			/* =========================================================================
+			workflow.md Export View
+			========================================================================= */
+			.md-scroll {
+				flex: 1;
+				overflow: auto;
+				padding: 16px;
+			}
+
+			.md-card {
+				max-width: 1020px;
+				margin: 0 auto;
+				background: var(--bg-surface);
+				border: 1px solid var(--border);
+				border-radius: var(--radius-md);
+				overflow: hidden;
+			}
+
+			.md-card-header {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 10px;
+				padding: 10px 14px;
+				background: var(--bg-elevated);
+				border-bottom: 1px solid var(--border);
+				flex-wrap: wrap;
+			}
+
+			.md-pre {
+				margin: 0;
+				padding: 16px;
+				font-family: var(--font-mono);
+				font-size: 12px;
+				line-height: 1.55;
+				color: #d0d7de;
+				background: #0d1117;
+				overflow-x: auto;
+				white-space: pre;
+			}
+
+			/* =========================================================================
+			Floating Edge Tooltip & Toast Notification
+			========================================================================= */
+			.edge-tooltip {
+				position: fixed;
+				pointer-events: none;
+				z-index: 50;
+				max-width: 340px;
+				background: rgba(22, 27, 34, 0.98);
+				border: 1px solid var(--border-strong);
+				border-radius: var(--radius-md);
+				padding: 10px 12px;
+				box-shadow: var(--shadow-float);
+				opacity: 0;
+				transform: translateY(4px);
+				transition:
+					opacity 0.12s ease,
+					transform 0.12s ease;
+			}
+
+			.edge-tooltip.visible {
+				opacity: 1;
+				transform: translateY(0);
+			}
+
+			.tt-route {
+				font-family: var(--font-mono);
+				font-size: 11px;
+				font-weight: 700;
+				color: var(--text-primary);
+				margin-bottom: 4px;
+			}
+
+			.tt-label {
+				font-family: var(--font-mono);
+				font-size: 11px;
+				margin-bottom: 5px;
+			}
+
+			.tt-detail {
+				font-size: 11.5px;
+				color: var(--text-secondary);
+				line-height: 1.4;
+			}
+
+			.toast {
+				position: fixed;
+				bottom: 20px;
+				right: 20px;
+				background: var(--bg-elevated);
+				color: var(--c-workflow);
+				border: 1px solid var(--c-workflow);
+				border-radius: var(--radius-md);
+				padding: 8px 14px;
+				font-family: var(--font-mono);
+				font-size: 12px;
+				box-shadow: var(--shadow-float);
+				z-index: 60;
+				opacity: 0;
+				transform: translateY(10px);
+				pointer-events: none;
+				transition:
+					opacity 0.18s ease,
+					transform 0.18s ease;
+			}
+
+			.toast.visible {
+				opacity: 1;
+				transform: translateY(0);
+			}
+		</style>
+	</head>
+
+	<body>
+		<div class="app">
+			<!-- Top Navigation Bar -->
+			<header class="topbar">
+				<div class="brand">
+					<span class="brand-dot" aria-hidden="true"></span>
+					<div class="brand-title">claude-config <span>// workflow &amp; relations</span></div>
+					<span class="brand-stats" id="statsBadge">28 nodes · 69 relations</span>
+				</div>
+
+				<nav class="nav-tabs" role="tablist" aria-label="Explorer views">
+					<button class="nav-tab active" data-view="graph" role="tab" aria-selected="true">Full Graph</button>
+					<button class="nav-tab" data-view="journey" role="tab" aria-selected="false">Journey Walkthrough</button>
+					<button class="nav-tab" data-view="matrix" role="tab" aria-selected="false">Relation Matrix</button>
+					<button class="nav-tab" data-view="markdown" role="tab" aria-selected="false">workflow.md</button>
+				</nav>
+			</header>
+
+			<!-- Graph Filter & Search Toolbar -->
+			<div class="toolbar" id="graphToolbar">
+				<div class="filter-group" id="layerPills" role="group" aria-label="Relation layer filters">
+					<span class="filter-label">Layers:</span>
+				</div>
+
+				<div class="toolbar-right">
+					<div class="search-box">
+						<input
+							type="text"
+							id="graphSearch"
+							class="search-input"
+							placeholder="Search node, verb, path..."
+							aria-label="Search graph"
+						/>
+						<button type="button" id="graphSearchClear" class="search-clear" title="Clear search">×</button>
+					</div>
+					<button type="button" class="btn" id="toggleLabelsBtn" title="Show labels on all visible edges">
+						Labels
+					</button>
+					<button type="button" class="btn" id="toggleInspectorBtn" title="Toggle right inspector drawer">
+						Inspector
+					</button>
+				</div>
+			</div>
+
+			<!-- Main Workspace -->
+			<main class="workspace">
+				<!-- Interactive SVG Canvas (shared by Full Graph & Journey Walkthrough) -->
+				<section class="canvas-wrap" id="canvasWrap" aria-label="Interactive architecture diagram">
+					<svg id="graphSvg" viewBox="0 0 2200 1450" preserveAspectRatio="xMidYMid meet">
+						<defs id="svgDefs"></defs>
+						<g id="viewport">
+							<g id="zonesLayer"></g>
+							<g id="edgesLayer"></g>
+							<g id="nodesLayer"></g>
+						</g>
+					</svg>
+
+					<!-- Journey Walkthrough Dock -->
+					<aside class="journey-dock" id="journeyDock" aria-label="Journey walkthrough controls">
+						<div class="journey-header">
+							<div style="display: flex; justify-content: space-between; align-items: center">
+								<span
+									style="
+										font-family: var(--font-mono);
+										font-size: 11px;
+										color: var(--text-muted);
+										text-transform: uppercase;
+										letter-spacing: 0.06em;
+									"
+									>Interactive Flow Tracer</span
+								>
+								<button type="button" class="btn" id="focusStepBtn" style="padding: 2px 7px">Focus Step</button>
+							</div>
+							<div class="journey-tabs" id="journeyTabs"></div>
+						</div>
+						<div class="journey-body">
+							<div class="journey-step-counter">
+								<span id="journeyStepNum">STEP 1 / 7</span>
+								<span id="journeyStepTag" style="color: var(--c-utility)"></span>
+							</div>
+							<h3 class="journey-step-title" id="journeyStepTitle"></h3>
+							<p class="journey-step-desc" id="journeyStepDesc"></p>
+							<div class="journey-guardrail" id="journeyStepGuardrail"></div>
+						</div>
+						<div class="journey-footer">
+							<button type="button" class="btn" id="prevStepBtn">← Prev</button>
+							<div class="step-dots" id="stepDots"></div>
+							<button type="button" class="btn btn-primary" id="nextStepBtn">Next →</button>
+						</div>
+					</aside>
+
+					<!-- Zoom & Fit Controls -->
+					<div class="canvas-controls">
+						<button type="button" class="btn" id="zoomOutBtn" title="Zoom out">−</button>
+						<span class="zoom-readout" id="zoomReadout">100%</span>
+						<button type="button" class="btn" id="zoomInBtn" title="Zoom in">+</button>
+						<button type="button" class="btn" id="fitBtn" title="Fit entire architecture in view">Fit</button>
+					</div>
+
+					<div class="canvas-hint">
+						Drag canvas to pan · Scroll to zoom · Hover node for 1-hop neighborhood · Click node/edge to inspect
+					</div>
+				</section>
+
+				<!-- Right Inspector Drawer -->
+				<aside class="inspector" id="inspector" aria-label="Node and relation inspector">
+					<div class="inspector-header">
+						<div style="min-width: 0">
+							<span
+								class="inspector-badge"
+								id="inspBadge"
+								style="background: rgba(121, 192, 255, 0.16); color: var(--c-config)"
+								>OVERVIEW</span
+							>
+							<h2 class="inspector-title" id="inspTitle">claude-config Architecture</h2>
+							<div class="inspector-path" id="inspPath">Click any node or edge to inspect relations</div>
+						</div>
+						<button type="button" class="btn" id="closeInspectorBtn" title="Collapse inspector">×</button>
+					</div>
+					<div class="inspector-body" id="inspBody"></div>
+				</aside>
+
+				<!-- Relation Matrix View -->
+				<section class="panel-view" id="matrixView" aria-label="Searchable relation matrix">
+					<div class="matrix-controls">
+						<div class="filter-group" id="matrixPills">
+							<span class="filter-label">Filter:</span>
+						</div>
+						<div class="toolbar-right">
+							<input
+								type="text"
+								id="matrixSearch"
+								class="search-input"
+								placeholder="Filter source, target, guardrail..."
+								aria-label="Filter relation matrix"
+							/>
+							<span class="brand-stats" id="matrixCount">69 shown</span>
+						</div>
+					</div>
+					<div class="matrix-scroll">
+						<table class="matrix-table">
+							<thead>
+								<tr>
+									<th style="width: 18%">Source</th>
+									<th style="width: 13%">Layer</th>
+									<th style="width: 18%">Target</th>
+									<th style="width: 19%">Relation</th>
+									<th style="width: 32%">Condition / Guardrail</th>
+								</tr>
+							</thead>
+							<tbody id="matrixBody"></tbody>
+						</table>
+					</div>
+				</section>
+
+				<!-- workflow.md (Mermaid) Export View -->
+				<section class="panel-view" id="markdownView" aria-label="workflow.md Mermaid source">
+					<div class="md-scroll">
+						<div class="md-card">
+							<div class="md-card-header">
+								<div>
+									<span style="font-family: var(--font-mono); font-weight: 700; color: var(--text-primary)"
+										>workflow.md</span
+									>
+									<span
+										style="
+											font-family: var(--font-mono);
+											font-size: 11px;
+											color: var(--text-secondary);
+											margin-left: 8px;
+										"
+										>Complete lean architecture Mermaid diagram &amp; relation table</span
+									>
+								</div>
+								<div style="display: flex; gap: 8px">
+									<button type="button" class="btn btn-primary" id="copyMdBtn">Copy workflow.md</button>
+									<button type="button" class="btn" id="downloadMdBtn">Download .md</button>
+								</div>
+							</div>
+							<pre class="md-pre" id="mdContent"></pre>
+						</div>
+					</div>
+				</section>
+			</main>
+		</div>
+
+		<!-- Floating Tooltip for SVG Edges -->
+		<div class="edge-tooltip" id="edgeTooltip" role="tooltip">
+			<div class="tt-route" id="ttRoute"></div>
+			<div class="tt-label" id="ttLabel"></div>
+			<div class="tt-detail" id="ttDetail"></div>
+		</div>
+
+		<!-- Toast Notification (replaces alert/confirm) -->
+		<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+		<script>
+			(function () {
+				"use strict";
+
+				/* =======================================================================
+				1. Domain Metadata: Categories, Zones, Nodes (28), Relations (69)
+				======================================================================= */
+
+				const NODE_COLORS = {
+					workflow: "#3fb950",
+					utility: "#58a6ff",
+					gate: "#d29922",
+					artifact: "#bc8cff",
+					safety: "#f85149",
+					config: "#79c0ff",
+				};
+
+				const EDGE_CATEGORIES = {
+					flow: { label: "Flow", color: "#3fb950", desc: "Workflow transitions, invocation & /clear resets" },
+					io: {
+						label: "Reads / Writes",
+						color: "#bc8cff",
+						desc: "File I/O to .scratch/work.md, GLOSSARY.md, docs/adr/ & git",
+					},
+					contract: {
+						label: "Contract Verbs",
+						color: "#58a6ff",
+						desc: "check, test_one, test_all, lint, format via .claude/contract",
+					},
+					gate: {
+						label: "Human Gates",
+						color: "#d29922",
+						desc: "Briefs, approval waits, reviews, handoff choice & permissions.ask",
+					},
+					safety: {
+						label: "Safety & Hooks",
+						color: "#f85149",
+						desc: "commit-scan, gitleaks, OS sandbox denyRead, permissions.deny & untrusted isolation",
+					},
+					install: {
+						label: "Install & Precedence",
+						color: "#79c0ff",
+						desc: "install.sh jq merge, live ~/.claude/ load & project overrides",
+					},
+				};
+
+				const ZONES = [
+					{
+						id: "z1",
+						title: "ZONE 1 // ENTRY PROFILES & TRUST BOUNDARIES",
+						sub: "How sessions launch for trusted vs. untrusted repositories",
+						x: 40,
+						y: 24,
+						w: 2120,
+						h: 176,
+					},
+					{
+						id: "z2",
+						title: "ZONE 2 // MAIN HUMAN-STEERED WORKFLOW",
+						sub: "Human steers every edit · Brief -> Vertical TDD -> Review & Optional Handoff -> Explicit Commit",
+						x: 40,
+						y: 236,
+						w: 1450,
+						h: 358,
+					},
+					{
+						id: "z3",
+						title: "ZONE 3 // SIDE LOOPS & UTILITIES",
+						sub: "Model-invoked diagnosis, ad-hoc steering & read-only utilities",
+						x: 1530,
+						y: 236,
+						w: 630,
+						h: 358,
+					},
+					{
+						id: "z4",
+						title: "ZONE 4 // PROJECT LAYER & STATE ARTIFACTS",
+						sub: "Repository-local files & git state (only .scratch/work.md + git survive /clear)",
+						x: 40,
+						y: 644,
+						w: 2120,
+						h: 244,
+					},
+					{
+						id: "z5",
+						title: "ZONE 5 // SAFETY, HOOKS & SANDBOX BOUNDARY",
+						sub: "Defense-in-depth: PreToolUse gitleaks + ask prompts + Read denies + OS sandbox denyRead",
+						x: 40,
+						y: 940,
+						w: 1210,
+						h: 468,
+					},
+					{
+						id: "z6",
+						title: "ZONE 6 // SOURCE REPO & INSTALL PIPELINE",
+						sub: "POSIX sh + jq deep-merge from claude-config into live config dir (never edited in-session)",
+						x: 1290,
+						y: 940,
+						w: 870,
+						h: 468,
+					},
+				];
+
+				const NODES = [
+					// --- ZONE 1: Entry Profiles ---
+					{
+						id: "aliases",
+						zone: "z1",
+						type: "safety",
+						badge: "SHELL",
+						title: "shell/claude-aliases.sh",
+						subtitle: "Sourced by shell startup file for untrusted repos",
+						meta: "POSIX sh · defines claude-ro & claude-sandbox",
+						path: "shell/claude-aliases.sh",
+						x: 75,
+						y: 74,
+						w: 335,
+						h: 102,
+						summary:
+							"POSIX shell startup snippet sourced via `. /path/to/claude-config/shell/claude-aliases.sh`. Defines two hardened entry points for untrusted repositories.",
+						rules: [
+							"Sourced live from your shell startup file — changes take effect in new shells without running <code>install.sh</code>.",
+							"Checked by <code>.claude/contract</code> via <code>sh -n</code>, <code>shellcheck -s sh</code>, and <code>shfmt -d</code>.",
+							"Uses <code>_claude_sandbox()</code> subshell + <code>exec</code> to keep POSIX function-name compatibility.",
+						],
+					},
+					{
+						id: "profile-trusted",
+						zone: "z1",
+						type: "config",
+						badge: "TRUSTED",
+						title: "claude (Default Profile)",
+						subtitle: "auto mode · OS sandbox · unsandboxed retry prompt",
+						meta: "allowUnsandboxed: true · idleCompaction: true · autoCompact: false",
+						path: "~/.claude/settings.json",
+						x: 505,
+						y: 74,
+						w: 465,
+						h: 102,
+						summary:
+							"Everyday trusted-repository profile. Uses auto mode classifier to approve benign calls while confining Bash inside the OS sandbox and enforcing explicit asks.",
+						rules: [
+							'<code>defaultMode: "auto"</code> reduces routine prompts while explicit <code>ask</code> rules still enforce hard stops.',
+							"<code>sandbox.allowUnsandboxedCommands: true</code> lets a blocked command retry unsandboxed only after auto-mode classifier or prompt approval.",
+							"Loads global <code>CLAUDE.md</code> (80 lines) plus project <code>CLAUDE.md</code>, <code>.claude/rules/</code>, and <code>.claude/contract</code>.",
+						],
+					},
+					{
+						id: "profile-ro",
+						zone: "z1",
+						type: "safety",
+						badge: "UNTRUSTED RO",
+						title: "claude-ro",
+						subtitle: "Read & plan only · no commands, settings or MCP",
+						meta: "--restricted --strict-mcp-config --permission-mode plan",
+						path: "shell/claude-aliases.sh",
+						x: 1065,
+						y: 74,
+						w: 465,
+						h: 102,
+						summary:
+							"Strict read-only inspection profile for untrusted codebases. Disables command execution, loads no settings file or MCP server, and starts in plan mode.",
+						rules: [
+							"<code>--restricted</code> removes command-running tools and prevents loading settings files.",
+							"<code>--permission-mode plan</code> keeps the session read-only so edits are blocked.",
+							"<code>--strict-mcp-config</code> prevents loading untrusted project MCP servers.",
+						],
+					},
+					{
+						id: "profile-sandbox",
+						zone: "z1",
+						type: "safety",
+						badge: "UNTRUSTED EXEC",
+						title: "claude-sandbox",
+						subtitle: "User settings only · strict sandbox · scrubbed env",
+						meta: "--setting-sources user · allowUnsandboxed: false",
+						path: "shell/claude-aliases.sh",
+						x: 1625,
+						y: 74,
+						w: 495,
+						h: 102,
+						summary:
+							"Hardened command-execution profile for untrusted repos when you need builds or tests to run inside the OS sandbox.",
+						rules: [
+							"<code>--setting-sources user --strict-mcp-config</code> loads user settings only and skips project <code>CLAUDE.md</code>, MCP servers, and project settings.",
+							"Overrides <code>allowUnsandboxedCommands: false</code> and <code>disableSkillShellExecution: true</code> via inline <code>--settings</code> JSON.",
+							"Sets <code>CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1</code> and unsets <code>GH_TOKEN</code> and <code>GITHUB_TOKEN</code>.",
+						],
+					},
+
+					// --- ZONE 2: Main Human-Steered Workflow ---
+					{
+						id: "human",
+						zone: "z2",
+						type: "gate",
+						badge: "DRIVER",
+						title: "Human",
+						subtitle: "Steers every edit · approves briefs, fixes, handoffs & commits",
+						meta: "Chooses model/effort per session · runs ./install.sh",
+						path: "CLAUDE.global.md § Steering",
+						x: 560,
+						y: 282,
+						w: 410,
+						h: 90,
+						summary:
+							"The central steering authority. Approves plans, pre-edit briefs, diagnosis fixes, handoff writes, contract edits, commits, pushes, and offline installs.",
+						rules: [
+							"Chooses model and effort per session (no skill sets <code>model</code> or <code>effort</code> frontmatter).",
+							"Approves plans, briefs (unless exact edit or agreed earlier in session), diagnosis fixes, and optional handoff updates.",
+							"Runs <code>./install.sh</code> from a normal terminal with no Claude Code session open.",
+						],
+					},
+					{
+						id: "skill-blueprint",
+						zone: "z2",
+						type: "workflow",
+						badge: "USER-INVOKED",
+						title: "/blueprint",
+						subtitle: "Uncapped Qs/rounds -> chunks in .scratch/work.md",
+						meta: "disable-model-invocation: true · writes no code/tests",
+						path: "skills/blueprint/SKILL.md",
+						x: 70,
+						y: 446,
+						w: 245,
+						h: 118,
+						summary:
+							"Turns a request into an agreed, self-contained plan in .scratch/work.md so later sessions can build each chunk after /clear.",
+						rules: [
+							"Reads touched code, tests, <code>GLOSSARY.md</code>, <code>docs/adr/</code>, and any existing <code>.scratch/work.md</code> (asks replace vs. extend).",
+							'Asks every open question whose prerequisites are settled, with no cap on questions or rounds; worded so "yes" accepts the recommendation.',
+							"Preparatory refactor is chunk 1; each chunk keeps <code>test_all</code> passing and specifies <code>Approach</code>, <code>Seam</code>, and <code>Verify</code>.",
+							"Writes <code>.scratch/work.md</code> (even for a 1-chunk change) only after approval; writes zero production or test code.",
+						],
+					},
+					{
+						id: "clear",
+						zone: "z2",
+						type: "gate",
+						badge: "CONTEXT RESET",
+						title: "/clear",
+						subtitle: "Manual context reset between phases & chunks",
+						meta: "autoCompact: false · idleCompaction: true · autoMemory: false",
+						path: "settings.snippet.json",
+						x: 355,
+						y: 454,
+						w: 225,
+						h: 102,
+						summary:
+							"Clean context boundary between planning and chunks. Prevents context rot while avoiding surprise mid-task compactions.",
+						rules: [
+							"<code>.scratch/work.md</code> and <code>git</code> are the ONLY state that survives <code>/clear</code>.",
+							"<code>autoCompactEnabled: false</code> and <code>autoMemoryEnabled: false</code> prevent silent mid-edit compaction and hidden memory drift (<code>idleCompaction: true</code> compacts only when idle).",
+							"Recommended after <code>/blueprint</code> and optionally after <code>/commit</code> (with handoff written).",
+						],
+					},
+					{
+						id: "skill-implement",
+						zone: "z2",
+						type: "workflow",
+						badge: "USER-INVOKED",
+						title: "/implement",
+						subtitle: "Brief -> Vertical TDD -> uncommitted (handoff on ask)",
+						meta: "disable-model-invocation: true · red/green/refactor",
+						path: "skills/implement/SKILL.md",
+						x: 620,
+						y: 446,
+						w: 265,
+						h: 118,
+						summary:
+							"Builds one chunk from .scratch/work.md (or a one-sentence task) test-first in vertical slices and leaves changes uncommitted without touching .scratch/work.md until asked.",
+						rules: [
+							"Reads touched files, tests, <code>GLOSSARY.md</code>, <code>docs/adr/</code>, runs <code>check</code>, then shows the Brief (adding what not to abstract and the seam) and waits.",
+							"Vertical slice loop per test case: Red -> Green -> Refactor via <code>test_one</code> (or runs <code>Verify</code> when brief justifies no tests). Stops to propose a new seam if testing at the seam fails.",
+							"Ends with <code>test_all</code> and <code>lint</code> (stops on out-of-chunk failures), leaves tree uncommitted, and does NOT edit <code>.scratch/work.md</code>.",
+							"Only when the human asks to write the handoff does it mark the chunk <code>[x]</code> and rewrite <code>## Handoff</code> (skipped for 1-sentence tasks).",
+						],
+					},
+					{
+						id: "review",
+						zone: "z2",
+						type: "gate",
+						badge: "BUILT-IN REVIEW",
+						title: "Review (/code-review, /simplify)",
+						subtitle: "git diff + built-in review vs. 11 Code Shape criteria",
+						meta: "11 active orders in CLAUDE.global.md § Code shape",
+						path: "CLAUDE.global.md § Code shape",
+						x: 925,
+						y: 446,
+						w: 265,
+						h: 118,
+						summary:
+							"Human diff review and built-in /code-review & /simplify against the 11 Code Shape criteria in CLAUDE.global.md (also followed while writing code), plus the handoff-vs-commit decision.",
+						rules: [
+							"1–4: One job per function (one pass); abstractions only when needed now + delete pass-through wrappers; handle/propagate errors with context; no dead/debug/out-of-scope edits.",
+							"5–8: Use <code>GLOSSARY.md</code> names (one name per thing); reuse existing project helpers; expose only what callers need; follow neighbouring patterns (new pattern needs brief reason).",
+							"9–11: Validate external input once at edge and trust inside; keep secrets/sensitive data out of logs and error messages; comment only reason, constraint, or non-obvious invariant.",
+							"After review: either ask Claude to write the handoff (<code>[x]</code> + <code>## Handoff</code>) then <code>/commit</code> + <code>/clear</code>, or run <code>/commit</code> directly.",
+						],
+					},
+					{
+						id: "skill-commit",
+						zone: "z2",
+						type: "workflow",
+						badge: "USER-INVOKED",
+						title: "/commit",
+						subtitle: "format -> check -> add -- <paths> -> commit",
+						meta: "disable-model-invocation: true · skips missing contract",
+						path: "skills/commit/SKILL.md",
+						x: 1230,
+						y: 446,
+						w: 230,
+						h: 118,
+						summary:
+							"Turns the reviewed change into one clean commit explaining why, using separate staging and commit Bash calls.",
+						rules: [
+							"Runs <code>format</code> then <code>check</code>; skips missing contract or <code>none</code> verb and names it (never proposes a contract here); stops only if <code>check</code> fails.",
+							"Selects files changed in session + uncommitted files in handoff + formatted/new files; shows file list, left-out files, and message; asks if unexpected files are already staged.",
+							"Stages strictly via <code>git add -- &lt;paths&gt;</code> (verifies <code>git diff --cached --name-only</code>), then commits in a separate Bash call (<code>git commit -F -</code>) and checks <code>git log -1 --stat</code>.",
+							"Never edits <code>.scratch/work.md</code>, never stages <code>.scratch/</code>, never references <code>.scratch/</code> in messages.",
+						],
+					},
+
+					// --- ZONE 3: Side Loops & Utilities ---
+					{
+						id: "skill-diagnose",
+						zone: "z3",
+						type: "utility",
+						badge: "MODEL-INVOKED",
+						title: "diagnose",
+						subtitle: "Feedback loop -> minimise -> ≤5 hypotheses -> fix",
+						meta: "ONLY model-invoked skill · trigger-only description",
+						path: "skills/diagnose/SKILL.md",
+						x: 1560,
+						y: 286,
+						w: 278,
+						h: 124,
+						summary:
+							"The sole model-invoked skill. Frontmatter lists trigger situations only (no method summary) so the model loads and follows the full root-cause procedure.",
+						rules: [
+							"Triggers: unknown bug/test failure/unexpected behaviour, flaky test/build, regression, fix without reproduction, or function about to gain one more special case.",
+							"States 1 bug sentence; builds deterministic <code>test_one</code> / <code>check</code> loop (20+ runs for flakiness; <code>git bisect run</code> for regressions) and minimises.",
+							"Shows ≤5 ranked hypotheses; uses <code>DIAGNOSE:</code> tagged logs; reverts ALL experiments before showing root cause + smallest fix and waiting.",
+							"Keeps named regression test, verifies zero <code>DIAGNOSE:</code> lines remain, runs <code>test_all</code>. Stops if hypotheses run out—never guess-edits production code.",
+						],
+					},
+					{
+						id: "adhoc",
+						zone: "z3",
+						type: "utility",
+						badge: "DIRECT MODE",
+						title: "Ad-hoc Request",
+						subtitle: "Direct prompts without slash commands",
+						meta: "Governed by 80-line CLAUDE.global.md",
+						path: "CLAUDE.global.md",
+						x: 1862,
+						y: 286,
+						w: 268,
+						h: 124,
+						summary:
+							"Everyday questions or direct edits without a slash command, governed by the always-loaded 80-line global CLAUDE.md.",
+						rules: [
+							"Shows a pre-edit brief (goal, files, simplest approach, test cases or why none) and waits unless the request names the exact edit or was agreed earlier.",
+							"Reads commands from <code>.claude/contract</code> (proposes one if missing; skips named verbs if human declines).",
+							"Follows vertical TDD rules, 11 Code Shape criteria, explicit-path git staging, and the 10-rule Communication standard.",
+						],
+					},
+					{
+						id: "skill-saywhat",
+						zone: "z3",
+						type: "utility",
+						badge: "USER-INVOKED",
+						title: "/say-what-again",
+						subtitle: "Restates last reply in ASD-STE100 plain English",
+						meta: "0 tools · read-only · keeps GLOSSARY.md & Next:",
+						path: "skills/say-what-again/SKILL.md",
+						x: 1560,
+						y: 446,
+						w: 278,
+						h: 118,
+						summary:
+							"Plain-language restatement tool for dense technical replies. Runs zero tools and changes no file.",
+						rules: [
+							"Opens with 1–2 sentences of context: what is being done and where the work stands.",
+							"Applies ASD-STE100 Simplified Technical English writing rules without limiting text to its dictionary.",
+							"Keeps every <code>GLOSSARY.md</code> term verbatim, explains other labels on first use, adds/drops nothing, and keeps any closing question or <code>Next:</code> line.",
+						],
+					},
+					{
+						id: "skill-agentwriting",
+						zone: "z3",
+						type: "utility",
+						badge: "USER-INVOKED",
+						title: "/agent-writing",
+						subtitle: "Guides writing skills, CLAUDE.md & rules",
+						meta: "Single-file · 8-item pre-save checklist · no model/effort",
+						path: "skills/agent-writing/SKILL.md",
+						x: 1862,
+						y: 446,
+						w: 268,
+						h: 118,
+						summary:
+							"Authoring guide for agent-loaded instruction files, triggered automatically inside claude-config by .claude/rules/agent-writing.md.",
+						rules: [
+							"Write orders with targets, lead with deciding words, point to sources instead of copying, and cut anything the agent already follows untold.",
+							'Keep a "done" line only when listing all checkable end conditions; handle missing prerequisites via partial work + named skip.',
+							"Keep each skill in one <code>SKILL.md</code>; main use first in <code>description</code> (1,536-char cut); never set <code>model</code>/<code>effort</code> or load-time commands.",
+						],
+					},
+
+					// --- ZONE 4: Project Layer & State Artifacts ---
+					{
+						id: "art-work",
+						zone: "z4",
+						type: "artifact",
+						badge: "STATE FILE",
+						title: ".scratch/work.md",
+						subtitle: "Goal & Decisions · Plan [ ]/[x] · Handoff",
+						meta: "Gitignored · sole cross-/clear plan state",
+						path: ".scratch/work.md",
+						x: 70,
+						y: 710,
+						w: 300,
+						h: 140,
+						summary: "The single ephemeral working file for a planned change. Survives /clear alongside git.",
+						rules: [
+							"<code>.scratch/</code> is in <code>.gitignore</code> and never staged or cited in commit messages.",
+							"Written by <code>/blueprint</code> after approval; read by <code>/implement</code>, which marks <code>[x]</code> and rewrites <code>## Handoff</code> ONLY when the human asks after review.",
+							"Read-only to <code>/commit</code> (for uncommitted file list and commit-body rationale); never edited by <code>/commit</code>.",
+						],
+					},
+					{
+						id: "art-contract",
+						zone: "z4",
+						type: "artifact",
+						badge: "VERB BINDING",
+						title: ".claude/contract",
+						subtitle: "check · test_all · test_one {target} · lint · format",
+						meta: "contract=1 · stack-agnostic command map",
+						path: ".claude/contract",
+						x: 410,
+						y: 710,
+						w: 330,
+						h: 140,
+						summary:
+							"Single source of truth binding the 5 universal verbs to one repository’s concrete commands (or none). Keeps the global layer 100% stack-agnostic.",
+						rules: [
+							"Read from the file each time a verb is needed; never duplicated into <code>CLAUDE.md</code>.",
+							"If missing: global rule proposes one and asks (if declined, work continues naming skipped verbs); <code>/commit</code> skips verbs and never proposes one.",
+							"Guarded globally by <code>Edit(.claude/contract)</code> in <code>permissions.ask</code> because it defines what passing means.",
+						],
+					},
+					{
+						id: "art-glossary",
+						zone: "z4",
+						type: "artifact",
+						badge: "VOCABULARY",
+						title: "GLOSSARY.md",
+						subtitle: "Exact domain terms & avoid-lists",
+						meta: "One name for one thing across code & prose",
+						path: "GLOSSARY.md",
+						x: 780,
+						y: 710,
+						w: 270,
+						h: 140,
+						summary:
+							"Project domain vocabulary defining exact meanings and disallowed synonyms (e.g., Brief, Chunk, Contract, Seam, Verb, Vertical slice).",
+						rules: [
+							"Read by <code>/blueprint</code> and <code>/implement</code>; enforced by Code Shape #5 and Project knowledge.",
+							"Preserved verbatim by <code>/say-what-again</code>.",
+							"When a project term is missing from it or has two senses, Claude asks what it means—whether the human used it or Claude is about to introduce it.",
+						],
+					},
+					{
+						id: "art-adr",
+						zone: "z4",
+						type: "artifact",
+						badge: "DECISIONS",
+						title: "docs/adr/",
+						subtitle: "Optional hard-to-reverse decision records",
+						meta: "Read before changing decided behaviour · write only when asked",
+						path: "docs/adr/",
+						x: 1090,
+						y: 710,
+						w: 265,
+						h: 140,
+						summary: "Optional directory in repositories recording hard-to-reverse decisions and their reasons.",
+						rules: [
+							"Read by <code>/blueprint</code>, <code>/implement</code>, and before changing anything a record decided.",
+							"Written or changed only when the human explicitly asks.",
+						],
+					},
+					{
+						id: "art-projrules",
+						zone: "z4",
+						type: "artifact",
+						badge: "PROJECT LAYER",
+						title: "Project CLAUDE.md & .claude/rules/",
+						subtitle: "Repo constraints, rules & local settings.json",
+						meta: "Overrides Global CLAUDE.md · settings merge",
+						path: "CLAUDE.md · .claude/rules/agent-writing.md · .claude/settings.json",
+						x: 1395,
+						y: 710,
+						w: 345,
+						h: 140,
+						summary:
+							"Repository-specific constraints, path-scoped rules, and local .claude/settings.json. Its CLAUDE.md, rules, and contract override Global CLAUDE.md.",
+						rules: [
+							"In <code>claude-config</code>, <code>.claude/rules/agent-writing.md</code> activates on <code>skills/**</code>, <code>CLAUDE*.md</code>, <code>.claude/rules/**</code>.",
+							"<code>CLAUDE.md</code> orders: never touch live config dir; source <code>tests/lib.sh</code>; only <code>git</code>/<code>jq</code> (+<code>gitleaks</code>) in shipped scripts; reread shipped files for tool names; edit <code>ask</code>-guarded files via file tools only.",
+							"Sandbox denies in-session writes to <code>.claude/settings.json</code> (show exact edit to human); skipped by <code>claude-sandbox</code>.",
+						],
+					},
+					{
+						id: "art-git",
+						zone: "z4",
+						type: "artifact",
+						badge: "VERSION CONTROL",
+						title: "Git Working Tree, Index & History",
+						subtitle: "Explicit staging, commits, bisect & push",
+						meta: "Survives /clear · diff is ground truth",
+						path: ".git/",
+						x: 1780,
+						y: 710,
+						w: 345,
+						h: 140,
+						summary:
+							"Repository working tree, staging index, and commit history. Together with .scratch/work.md, carries state across /clear.",
+						rules: [
+							"Staged strictly with <code>git add -- &lt;path&gt;</code>; never <code>-A</code>, <code>.</code>, <code>-a</code>, or globs.",
+							"<code>git log --oneline -20</code> sets message style; <code>git bisect run</code> finds regressions in <code>diagnose</code>.",
+							"<code>git push</code> always triggers <code>permissions.ask</code>.",
+						],
+					},
+
+					// --- ZONE 5: Safety, Hooks & Sandbox ---
+					{
+						id: "hook-commitscan",
+						zone: "z5",
+						type: "safety",
+						badge: "PRETOOLUSE HOOK",
+						title: "hooks/commit-scan",
+						subtitle: "POSIX sh · PreToolUse on Bash(git commit *)",
+						meta: 'if: "Bash(git commit *)" · onFailure: block',
+						path: "hooks/commit-scan",
+						x: 75,
+						y: 1004,
+						w: 340,
+						h: 132,
+						summary: "Fail-closed PreToolUse hook that scans staged changes before any agent git commit command runs.",
+						rules: [
+							"Resolves repo root via <code>jq -r '.cwd // empty'</code> + <code>git rev-parse --show-toplevel</code>.",
+							"Exits <code>0</code> outside a git repo; exits <code>2</code> (blocking commit) on secret finding, scanner error, or missing <code>gitleaks</code>.",
+							"Scans staged changes only—relies on separate stage and commit Bash calls (<code>git commit -a</code> or chained <code>git add</code> not covered).",
+						],
+					},
+					{
+						id: "tool-gitleaks",
+						zone: "z5",
+						type: "safety",
+						badge: "SECRET SCANNER",
+						title: "gitleaks",
+						subtitle: "Staged-only redacted scan from repo root",
+						meta: "--pre-commit --staged --redact --no-color -l warn -v",
+						path: "tests/commit-scan.test.sh (12 assertions)",
+						x: 475,
+						y: 1004,
+						w: 350,
+						h: 132,
+						summary:
+							"External secret scanner executed from repository root so per-project .gitleaks.toml allowlists work automatically.",
+						rules: [
+							"Passes <code>--redact</code> so secret values are never echoed back into model context.",
+							"Verified by <code>tests/commit-scan.test.sh</code> (12 assertions across clean staged, secret leak, subdir cwd, untracked/unstaged pass, empty repo, <code>.gitleaks.toml</code> allowlist, non-repo, missing binary).",
+						],
+					},
+					{
+						id: "perm-ask",
+						zone: "z5",
+						type: "gate",
+						badge: "PERMISSION ASK",
+						title: "permissions.ask",
+						subtitle: "Mandatory prompts for high-impact actions",
+						meta: "git commit · git push · Edit(.claude/contract)",
+						path: "settings.snippet.json · .claude/settings.json",
+						x: 880,
+						y: 1004,
+						w: 335,
+						h: 132,
+						summary: "Mechanical approval prompts enforced by Claude Code even under auto mode.",
+						rules: [
+							"Global asks: <code>Bash(git commit *)</code>, <code>Bash(git push *)</code>, <code>Edit(.claude/contract)</code>.",
+							"Repo-local <code>.claude/settings.json</code> adds Edit asks for <code>.shellcheckrc</code>, <code>.editorconfig</code>, <code>hooks/**</code>, <code>shell/**</code>, <code>tests/**</code>, <code>settings.snippet.json</code>, <code>install.sh</code>.",
+							"<code>CLAUDE.md</code> forbids shell writes to guarded files so prompts cannot be bypassed; diff review before <code>/commit</code> is the backstop.",
+						],
+					},
+					{
+						id: "perm-deny",
+						zone: "z5",
+						type: "safety",
+						badge: "READ TOOL DENY",
+						title: "permissions.deny (Built-in Read)",
+						subtitle: "Blocks credentials, .env*, keys & certs with carve-outs",
+						meta: "21 Read(...) rules · carve-outs for !.env.example/sample/template/dist",
+						path: "settings.snippet.json § permissions.deny",
+						x: 75,
+						y: 1200,
+						w: 525,
+						h: 162,
+						summary:
+							"Protects machine-wide credential stores and project secret files from Claude’s built-in Read tools.",
+						rules: [
+							"Machine credentials: <code>~/.ssh/**</code>, <code>~/.gnupg/**</code>, <code>~/.aws/**</code>, <code>~/.azure/**</code>, <code>~/.config/gcloud/**</code>, <code>~/.kube/**</code>, <code>~/.config/gh/**</code>, <code>~/.docker/config.json</code>, <code>~/.netrc</code>, <code>~/.git-credentials</code>.",
+							"Project secrets: <code>.env</code>, <code>.env.*</code>, <code>.envrc</code>, <code>*.pem</code>, <code>*.key</code>, <code>*.p12</code>, <code>*.pfx</code>.",
+							"Carve-outs allow reading <code>!.env.example</code>, <code>!.env.sample</code>, <code>!.env.template</code>, <code>!.env.dist</code>.",
+						],
+					},
+					{
+						id: "sandbox-bwrap",
+						zone: "z5",
+						type: "safety",
+						badge: "OS SANDBOX",
+						title: "sandbox.filesystem.denyRead (OS Sandbox)",
+						subtitle: "Concrete OS-level read masks & write confinement for Bash",
+						meta: "enabled: true · failIfUnavailable: true · 10 concrete paths",
+						path: "settings.snippet.json § sandbox",
+						x: 650,
+						y: 1200,
+						w: 565,
+						h: 162,
+						summary:
+							"OS-level containment for Bash and all subprocesses. Uses 10 concrete glob-free credential paths and blocks session writes to live config and project settings.",
+						rules: [
+							"Masks <code>~/.ssh</code>, <code>~/.gnupg</code>, <code>~/.aws</code>, <code>~/.azure</code>, <code>~/.config/gcloud</code>, <code>~/.kube</code>, <code>~/.config/gh</code>, <code>~/.docker/config.json</code>, <code>~/.netrc</code>, <code>~/.git-credentials</code>.",
+							"Blocks in-session writes to live <code>~/.claude/</code> and project <code>.claude/settings.json</code>.",
+							"<code>failIfUnavailable: true</code> refuses to start unsandboxed; <code>claude-sandbox</code> locks <code>allowUnsandboxedCommands: false</code>.",
+						],
+					},
+
+					// --- ZONE 6: Source Repo & Install Pipeline ---
+					{
+						id: "repo-source",
+						zone: "z6",
+						type: "config",
+						badge: "SOURCE REPO",
+						title: "claude-config Repo",
+						subtitle: "CLAUDE.global.md · 6 skills · commit-scan · snippet",
+						meta: "80-line global doc · tests/run.sh + lib.sh + commit-scan.test.sh",
+						path: "~/claude_projects/claude-config",
+						x: 1330,
+						y: 1004,
+						w: 375,
+						h: 140,
+						summary:
+							"Version-controlled source of the global layer, also governed by that same global layer, .claude/contract, and isolated POSIX shell tests.",
+						rules: [
+							"Ships: <code>CLAUDE.global.md</code> (80 lines), 6 single-file skills, <code>hooks/commit-scan</code>, <code>settings.snippet.json</code>.",
+							"<code>install.sh</code> and <code>hooks/commit-scan</code> call only <code>git</code> and <code>jq</code> (+ <code>gitleaks</code> in <code>commit-scan</code>); ask before adding another. <code>shellcheck -s sh</code> and <code>shfmt -d</code> run in <code>lint</code>.",
+							"Every test sources <code>tests/lib.sh</code> first to isolate <code>HOME</code>, <code>CLAUDE_CONFIG_DIR</code>, and <code>TMPDIR</code>.",
+						],
+					},
+					{
+						id: "install-sh",
+						zone: "z6",
+						type: "config",
+						badge: "INSTALLER",
+						title: "install.sh",
+						subtitle: "POSIX sh copy + jq deep-merge & array union",
+						meta: "Idempotent · backs up CLAUDE.md.bak · warns if gitleaks missing",
+						path: "install.sh",
+						x: 1750,
+						y: 1004,
+						w: 375,
+						h: 140,
+						summary:
+							"Idempotent POSIX sh installer run by the human from a normal terminal with no Claude Code session open.",
+						rules: [
+							"Merges <code>settings.snippet.json</code> into <code>settings.json</code> via <code>jq</code>: objects merge key-by-key, arrays union via <code>index([$x])</code>, other values replace.",
+							"Copies <code>skills/*/SKILL.md</code> dirs and <code>hooks/commit-scan</code> (<code>chmod 755</code>); backs up differing <code>CLAUDE.md</code> as <code>CLAUDE.md.bak</code>; removes nothing.",
+							"Tested safely by pointing <code>CLAUDE_CONFIG_DIR</code> at a temporary directory.",
+						],
+					},
+					{
+						id: "global-layer",
+						zone: "z6",
+						type: "config",
+						badge: "LIVE CONFIG DIR",
+						title: "~/.claude/ (Live Global Layer)",
+						subtitle: "CLAUDE.md · skills/ · hooks/commit-scan · settings.json",
+						meta: "Hot-reloads in active sessions · NEVER edited from a session",
+						path: "${CLAUDE_CONFIG_DIR:-$HOME/.claude}",
+						x: 1330,
+						y: 1210,
+						w: 795,
+						h: 152,
+						summary:
+							"Live user-level Claude Code configuration directory shared across every repository. Preserves personal skills and extra user settings keys alongside synced defaults.",
+						rules: [
+							"<code>CLAUDE.md</code> (80 lines): Precedence first, Steering, Contract verbs, Tests, 11 Code Shape criteria, Project knowledge, Git, and 10-rule Communication.",
+							"Merged <code>settings.json</code>: privacy env, empty commit/PR <code>attribution</code>, <code>defaultMode: auto</code>, deny/ask, OS sandbox, <code>commit-scan</code> hook, <code>skillOverrides</code>, <code>idleCompaction: true</code>, <code>autoCompact/autoMemory/awaySummary/switchModelsOnFlag/autoContinueAtUsageLimit: false</code>.",
+							"Never edited, installed into, or tested against from inside a session because settings and hooks hot-reload mid-session.",
+						],
+					},
+				];
+
+				/* Every Relation Across the Entire Architecture (69 Relations) */
+				const EDGES = [
+					// --- FLOW (18) ---
+					{
+						id: "e01",
+						from: "aliases",
+						to: "profile-ro",
+						cat: "flow",
+						label: "defines alias",
+						detail: "Defines claude-ro for zero-execution, read-only plan inspection of untrusted repos.",
+					},
+					{
+						id: "e02",
+						from: "aliases",
+						to: "profile-sandbox",
+						cat: "flow",
+						label: "defines _claude_sandbox",
+						detail:
+							"Defines claude-sandbox subshell function with scrubbed env, unset GH tokens, and strict sandbox JSON.",
+					},
+					{
+						id: "e03",
+						from: "human",
+						to: "profile-trusted",
+						cat: "flow",
+						label: "launches claude",
+						detail: "Starts normal auto-mode + OS-sandboxed session inside a trusted repository.",
+					},
+					{
+						id: "e04",
+						from: "human",
+						to: "profile-ro",
+						cat: "flow",
+						label: "launches claude-ro",
+						detail: "Opens an untrusted repo in read-only plan mode with no commands, settings file, or MCP server.",
+					},
+					{
+						id: "e05",
+						from: "human",
+						to: "profile-sandbox",
+						cat: "flow",
+						label: "launches claude-sandbox",
+						detail: "Opens an untrusted repo when commands must run inside strict OS sandbox containment.",
+					},
+					{
+						id: "e06",
+						from: "human",
+						to: "skill-blueprint",
+						cat: "flow",
+						label: "/blueprint <change>",
+						detail: "Starts planning through numbered decision-tree discovery rounds before writing any code.",
+					},
+					{
+						id: "e07",
+						from: "skill-blueprint",
+						to: "clear",
+						cat: "flow",
+						label: "Next: /clear",
+						detail: "Ends planning with Next: /clear, then /implement.",
+					},
+					{
+						id: "e08",
+						from: "clear",
+						to: "skill-implement",
+						cat: "flow",
+						label: "fresh /implement",
+						detail: "Fresh session reads .scratch/work.md and takes the named chunk or first unchecked [ ] chunk.",
+					},
+					{
+						id: "e09",
+						from: "human",
+						to: "skill-implement",
+						cat: "flow",
+						label: "1-sentence task",
+						detail:
+							"Small changes skip /blueprint and invoke /implement <one-sentence task> directly (no .scratch/work.md).",
+					},
+					{
+						id: "e10",
+						from: "skill-implement",
+						to: "review",
+						cat: "flow",
+						label: "uncommitted diff",
+						detail: "Stops after test_all + lint with uncommitted changes and untouched .scratch/work.md for review.",
+					},
+					{
+						id: "e11",
+						from: "review",
+						to: "skill-commit",
+						cat: "flow",
+						label: "ready -> /commit",
+						detail: "After diff review (and optional handoff update), human invokes /commit.",
+					},
+					{
+						id: "e12",
+						from: "skill-commit",
+						to: "clear",
+						cat: "flow",
+						label: "Next: /clear or next",
+						detail: "Ends with Next: /implement the next chunk, /blueprint for a new change, or /clear to start fresh.",
+					},
+					{
+						id: "e13",
+						from: "human",
+						to: "adhoc",
+						cat: "flow",
+						label: "direct request",
+						detail: "Questions or ad-hoc edits made without typing a slash command.",
+					},
+					{
+						id: "e14",
+						from: "human",
+						to: "skill-saywhat",
+						cat: "flow",
+						label: "/say-what-again",
+						detail: "User-invoked request to restate the previous reply in ASD-STE100 plain technical English.",
+					},
+					{
+						id: "e15",
+						from: "human",
+						to: "skill-agentwriting",
+						cat: "flow",
+						label: "/agent-writing",
+						detail: "User-invoked authoring guide when writing or revising skills, CLAUDE.md, or rules.",
+					},
+					{
+						id: "e16",
+						from: "adhoc",
+						to: "skill-diagnose",
+						cat: "flow",
+						label: "auto-triggers",
+						detail:
+							"Model auto-loads diagnose on unknown bug/failure, flakiness, regression, unverified fix, or special-case creep.",
+					},
+					{
+						id: "e17",
+						from: "skill-implement",
+						to: "skill-diagnose",
+						cat: "flow",
+						label: "unknown failure",
+						detail:
+							"Model auto-loads diagnose if a test fails for an unknown reason or a function is about to gain a special case.",
+					},
+					{
+						id: "e18",
+						from: "skill-diagnose",
+						to: "review",
+						cat: "flow",
+						label: "fix + regression test",
+						detail: "After approved root-cause fix passes test_all and DIAGNOSE: logs are removed, proceeds to review.",
+					},
+
+					// --- READS / WRITES (16) ---
+					{
+						id: "e19",
+						from: "skill-blueprint",
+						to: "art-work",
+						cat: "io",
+						label: "reads / writes plan",
+						detail:
+							"Checks existing .scratch/work.md (asks replace vs. extend); writes Goal & Decisions, Plan ([ ] chunks), and Handoff only after approval.",
+					},
+					{
+						id: "e20",
+						from: "skill-implement",
+						to: "art-work",
+						cat: "io",
+						label: "reads; [x] on ask",
+						detail:
+							"Reads next [ ] chunk; does NOT edit .scratch/work.md until human asks to write the handoff (then marks [x] and rewrites ## Handoff).",
+					},
+					{
+						id: "e21",
+						from: "clear",
+						to: "art-work",
+						cat: "io",
+						label: "survives /clear",
+						detail: "Only persistent plan & handoff file across /clear resets.",
+					},
+					{
+						id: "e22",
+						from: "clear",
+						to: "art-git",
+						cat: "io",
+						label: "survives /clear",
+						detail: "Git history and working tree serve as ground truth across /clear.",
+					},
+					{
+						id: "e23",
+						from: "skill-commit",
+						to: "art-work",
+						cat: "io",
+						label: "reads files & why (RO)",
+						detail:
+							"Reads uncommitted file list from handoff and rationale for commit body; NEVER edits, stages, or cites .scratch/.",
+					},
+					{
+						id: "e24",
+						from: "skill-blueprint",
+						to: "art-glossary",
+						cat: "io",
+						label: "reads terms",
+						detail: "Reads GLOSSARY.md before asking; asks whenever a project term is missing or has two senses.",
+					},
+					{
+						id: "e25",
+						from: "skill-implement",
+						to: "art-glossary",
+						cat: "io",
+						label: "uses terms",
+						detail: "Uses GLOSSARY.md terms verbatim in code, test names, and briefs.",
+					},
+					{
+						id: "e26",
+						from: "skill-saywhat",
+						to: "art-glossary",
+						cat: "io",
+						label: "keeps verbatim",
+						detail: "Preserves GLOSSARY.md terms exactly as defined and explains every other label on first use.",
+					},
+					{
+						id: "e27",
+						from: "review",
+						to: "art-glossary",
+						cat: "io",
+						label: "Code Shape #5",
+						detail: "Checks Code Shape #5: name things with the terms in GLOSSARY.md, one name for one thing.",
+					},
+					{
+						id: "e28",
+						from: "skill-blueprint",
+						to: "art-adr",
+						cat: "io",
+						label: "reads constraints",
+						detail: "Reads docs/adr/ when present before cutting chunks.",
+					},
+					{
+						id: "e29",
+						from: "skill-implement",
+						to: "art-adr",
+						cat: "io",
+						label: "checks decisions",
+						detail:
+							"Reads relevant docs/adr/ record before changing what it decided; writes/edits ADRs only when asked.",
+					},
+					{
+						id: "e30",
+						from: "skill-commit",
+						to: "art-git",
+						cat: "io",
+						label: "add -- <paths> / commit",
+						detail:
+							"Stages via git add -- <paths> (checks cached diff), commits in a separate Bash call (git commit -F -), verifies git log -1 --stat.",
+					},
+					{
+						id: "e31",
+						from: "skill-diagnose",
+						to: "art-git",
+						cat: "io",
+						label: "git bisect run",
+						detail: "Uses git bisect run with the reproduction test when something that used to work stopped working.",
+					},
+					{
+						id: "e32",
+						from: "art-projrules",
+						to: "skill-agentwriting",
+						cat: "io",
+						label: "path-scoped rule",
+						detail:
+							".claude/rules/agent-writing.md requires reading and following skills/agent-writing/SKILL.md before editing skills/**, CLAUDE*.md, or .claude/rules/**.",
+					},
+					{
+						id: "e33",
+						from: "skill-saywhat",
+						to: "human",
+						cat: "io",
+						label: "plain restatement",
+						detail:
+							"Zero-tool, read-only ASD-STE100 restatement adding/dropping nothing and keeping closing question or Next: line.",
+					},
+					{
+						id: "e34",
+						from: "skill-blueprint",
+						to: "art-git",
+						cat: "io",
+						label: "reads code & tests",
+						detail: "Reads touched files and tests before asking so questions ask only for decisions, not code facts.",
+					},
+
+					// --- CONTRACT VERBS (4) ---
+					{
+						id: "e35",
+						from: "skill-implement",
+						to: "art-contract",
+						cat: "contract",
+						label: "check/test_one/all/lint",
+						detail:
+							"Runs check -> vertical test_one {target} -> test_all -> lint. Proposes contract if missing; if declined, skips and names verbs.",
+					},
+					{
+						id: "e36",
+						from: "skill-commit",
+						to: "art-contract",
+						cat: "contract",
+						label: "format -> check (skip if missing)",
+						detail:
+							"Runs format then check; skips missing contract or none verb and names it (never proposes a contract); stops only if check fails.",
+					},
+					{
+						id: "e37",
+						from: "skill-diagnose",
+						to: "art-contract",
+						cat: "contract",
+						label: "test_one / check / all",
+						detail:
+							"Builds feedback loop with test_one (or check for build failures) and finishes with test_all (proposes contract per global rule if missing).",
+					},
+					{
+						id: "e38",
+						from: "adhoc",
+						to: "art-contract",
+						cat: "contract",
+						label: "reads 5 verbs",
+						detail:
+							"Reads commands from .claude/contract each time; proposes starter contract if missing; skips named verbs if declined.",
+					},
+
+					// --- HUMAN GATES (9) ---
+					{
+						id: "e39",
+						from: "skill-blueprint",
+						to: "human",
+						cat: "gate",
+						label: "Uncapped Qs & plan approval",
+						detail:
+							"Asks numbered decision-tree rounds (yes accepts recommendation) with no cap, then shows full plan and waits for approval.",
+					},
+					{
+						id: "e40",
+						from: "skill-implement",
+						to: "human",
+						cat: "gate",
+						label: "Brief & handoff gates",
+						detail:
+							"Shows Brief (with non-abstractions & seam) before first edit; stops if brief/seam is wrong; after review, writes handoff only if asked.",
+					},
+					{
+						id: "e41",
+						from: "adhoc",
+						to: "human",
+						cat: "gate",
+						label: "pre-edit Brief gate",
+						detail:
+							"CLAUDE.global.md Steering requires a brief before first edit unless exact edit was named or agreed earlier in session.",
+					},
+					{
+						id: "e42",
+						from: "skill-diagnose",
+						to: "human",
+						cat: "gate",
+						label: "hypotheses & fix wait",
+						detail:
+							"Shows ≤5 ranked hypotheses; reverts experiments, shows root cause + smallest fix, and waits before changing production code.",
+					},
+					{
+						id: "e43",
+						from: "review",
+						to: "human",
+						cat: "gate",
+						label: "diff & handoff choice",
+						detail:
+							"Human inspects diff + /code-review + /simplify, chooses handoff-then-commit or direct /commit, and serves as backstop for guarded files.",
+					},
+					{
+						id: "e44",
+						from: "perm-ask",
+						to: "human",
+						cat: "gate",
+						label: "harness prompt",
+						detail:
+							"Mechanical permission prompt for git commit, git push, Edit(.claude/contract), and repo-local guarded files, enforced even in auto mode.",
+					},
+					{
+						id: "e45",
+						from: "art-contract",
+						to: "perm-ask",
+						cat: "gate",
+						label: "Edit(.claude/contract)",
+						detail: "Every edit to .claude/contract prompts the human because the contract defines what passing means.",
+					},
+					{
+						id: "e46",
+						from: "human",
+						to: "install-sh",
+						cat: "gate",
+						label: "runs in terminal",
+						detail: "Human runs ./install.sh from a normal terminal with no Claude Code session open.",
+					},
+					{
+						id: "e68",
+						from: "skill-commit",
+						to: "human",
+						cat: "gate",
+						label: "file list & message",
+						detail:
+							"Shows chosen files, left-out files, and commit message; asks before proceeding if unexpected files are staged or a file’s place is unclear.",
+					},
+
+					// --- SAFETY & HOOKS (12) ---
+					{
+						id: "e47",
+						from: "skill-commit",
+						to: "hook-commitscan",
+						cat: "safety",
+						label: "PreToolUse trigger",
+						detail: "Issuing Bash(git commit *) fires hooks/commit-scan with onFailure: block before commit executes.",
+					},
+					{
+						id: "e48",
+						from: "hook-commitscan",
+						to: "tool-gitleaks",
+						cat: "safety",
+						label: "invokes --staged",
+						detail:
+							"cd to repo root and runs gitleaks git --pre-commit --staged --redact; exits 2 if gitleaks is missing.",
+					},
+					{
+						id: "e49",
+						from: "tool-gitleaks",
+						to: "art-git",
+						cat: "safety",
+						label: "scans staged index",
+						detail:
+							"Scans staged diff only (honoring .gitleaks.toml); exit 2 blocks commit without echoing secret values.",
+					},
+					{
+						id: "e50",
+						from: "skill-commit",
+						to: "perm-ask",
+						cat: "safety",
+						label: "Bash(git commit *)",
+						detail: "Harness permission prompt serves as the mechanical approval gate for the exact commit command.",
+					},
+					{
+						id: "e51",
+						from: "art-git",
+						to: "perm-ask",
+						cat: "safety",
+						label: "Bash(git push *)",
+						detail: "Pushing history always triggers an explicit permission prompt; /commit never pushes.",
+					},
+					{
+						id: "e52",
+						from: "profile-trusted",
+						to: "sandbox-bwrap",
+						cat: "safety",
+						label: "OS sandbox (retry)",
+						detail:
+							"Runs Bash inside OS sandbox; allowUnsandboxedCommands: true allows retry only via auto-mode classifier or prompt.",
+					},
+					{
+						id: "e53",
+						from: "profile-trusted",
+						to: "perm-deny",
+						cat: "safety",
+						label: "Read tool blocks",
+						detail:
+							"Enforces 21 Read(...) deny rules (with !.env.example/sample/template/dist carve-outs) on built-in file tools.",
+					},
+					{
+						id: "e54",
+						from: "profile-sandbox",
+						to: "sandbox-bwrap",
+						cat: "safety",
+						label: "strict sandbox (no retry)",
+						detail:
+							"Overrides allowUnsandboxedCommands: false, disableSkillShellExecution: true, ENV_SCRUB=1, unsets GH tokens.",
+					},
+					{
+						id: "e55",
+						from: "profile-sandbox",
+						to: "art-projrules",
+						cat: "safety",
+						label: "skips project config",
+						detail:
+							"--setting-sources user --strict-mcp-config prevents untrusted CLAUDE.md, MCP servers, and project settings from loading.",
+					},
+					{
+						id: "e56",
+						from: "profile-ro",
+						to: "art-projrules",
+						cat: "safety",
+						label: "plan-only isolation",
+						detail:
+							"--restricted + --strict-mcp-config + --permission-mode plan loads no settings/MCP and blocks commands and edits.",
+					},
+					{
+						id: "e57",
+						from: "sandbox-bwrap",
+						to: "global-layer",
+						cat: "safety",
+						label: "blocks live dir write",
+						detail:
+							"OS sandbox prevents in-session writes to the live configuration directory (~/.claude/ or $CLAUDE_CONFIG_DIR).",
+					},
+					{
+						id: "e69",
+						from: "sandbox-bwrap",
+						to: "art-projrules",
+						cat: "safety",
+						label: "denies settings.json write",
+						detail:
+							"Sandbox denies in-session writes to .claude/settings.json; changes are shown to the human as exact edits to apply.",
+					},
+
+					// --- INSTALL & PRECEDENCE (10) ---
+					{
+						id: "e58",
+						from: "repo-source",
+						to: "install-sh",
+						cat: "install",
+						label: "ships global layer",
+						detail:
+							"Feeds CLAUDE.global.md (80 lines), 6 skills, hooks/commit-scan, and settings.snippet.json into install.sh.",
+					},
+					{
+						id: "e59",
+						from: "install-sh",
+						to: "global-layer",
+						cat: "install",
+						label: "copy + jq deep-merge",
+						detail:
+							"Copies skills & hook (chmod 755), backs up differing CLAUDE.md.bak, deep-merges objects & unions arrays into settings.json.",
+					},
+					{
+						id: "e60",
+						from: "global-layer",
+						to: "profile-trusted",
+						cat: "install",
+						label: "loads global layer",
+						detail:
+							"Hot-reloads 80-line CLAUDE.md, 6 skills, commit-scan hook, auto mode, privacy flags, and skillOverrides.",
+					},
+					{
+						id: "e61",
+						from: "global-layer",
+						to: "profile-sandbox",
+						cat: "install",
+						label: "user settings only",
+						detail: "Provides trusted user settings & denyRead list under --setting-sources user.",
+					},
+					{
+						id: "e62",
+						from: "global-layer",
+						to: "review",
+						cat: "install",
+						label: "11 Code Shape criteria",
+						detail:
+							"CLAUDE.global.md defines the 11 active Code Shape orders used when writing code and reviewed by /code-review and /simplify.",
+					},
+					{
+						id: "e63",
+						from: "art-projrules",
+						to: "global-layer",
+						cat: "install",
+						label: "overrides CLAUDE.md",
+						detail:
+							"Lines 1–2 of CLAUDE.global.md: project CLAUDE.md, .claude/rules/, and .claude/contract override Global CLAUDE.md; global deny/ask settings still merge.",
+					},
+					{
+						id: "e64",
+						from: "global-layer",
+						to: "hook-commitscan",
+						cat: "install",
+						label: "registers hook",
+						detail: "settings.json registers PreToolUse commit-scan on Bash(git commit *) with onFailure: block.",
+					},
+					{
+						id: "e65",
+						from: "global-layer",
+						to: "perm-deny",
+						cat: "install",
+						label: "configures denies",
+						detail: "Installs 21 credential and secret-file Read(...) deny rules into settings.json.",
+					},
+					{
+						id: "e66",
+						from: "global-layer",
+						to: "sandbox-bwrap",
+						cat: "install",
+						label: "configures denyRead",
+						detail: "Installs 10 concrete OS sandbox filesystem.denyRead paths into settings.json.",
+					},
+					{
+						id: "e67",
+						from: "global-layer",
+						to: "perm-ask",
+						cat: "install",
+						label: "configures asks",
+						detail: "Installs global commit, push, and contract-edit ask prompts into settings.json.",
+					},
+				];
+
+				/* =======================================================================
+				2. Five Interactive Journey Walkthroughs
+				======================================================================= */
+				const JOURNEYS = [
+					{
+						id: "feature",
+						name: "1. Multi-Chunk Feature",
+						steps: [
+							{
+								tag: "PLANNING",
+								title: "Start /blueprint & read the codebase",
+								desc: "The human invokes /blueprint <change>. Before asking any question, Claude reads touched code, tests, GLOSSARY.md, docs/adr/, and any existing .scratch/work.md (asking whether to replace or extend it).",
+								guardrail: "Guardrail: Zero production or test code is written during /blueprint.",
+								nodes: ["human", "skill-blueprint", "art-glossary", "art-adr", "art-git", "art-work"],
+								edges: ["e06", "e24", "e28", "e34", "e19"],
+							},
+							{
+								tag: "DISCOVERY",
+								title: "Ask in uncapped rounds & confirm the plan",
+								desc: 'Treats the change as a decision tree: asks every open question whose prerequisites are settled, with no cap on questions or rounds, worded so "yes" accepts the recommendation. Shows the chunked plan and waits for approval.',
+								guardrail:
+									"Guardrail: Preparatory refactor is chunk 1; every chunk leaves test_all passing and defines Approach, Seam, and Verify.",
+								nodes: ["skill-blueprint", "human"],
+								edges: ["e39"],
+							},
+							{
+								tag: "PLAN WRITE",
+								title: "Write .scratch/work.md & trigger /clear",
+								desc: "Only after approval does /blueprint write .scratch/work.md (Goal & Decisions, Plan with [ ] chunks, and initial Handoff), even for a one-chunk change, ending with Next: /clear, then /implement.",
+								guardrail:
+									"Guardrail: .scratch/work.md is gitignored and holds everything a fresh session needs after /clear.",
+								nodes: ["skill-blueprint", "art-work", "clear"],
+								edges: ["e19", "e07"],
+							},
+							{
+								tag: "CONTEXT RESET",
+								title: "/clear resets the window cleanly",
+								desc: "Clearing flushes discovery context so implementation runs lean. Only .scratch/work.md and git survive the reset. autoCompactEnabled: false and autoMemoryEnabled: false avoid hidden state drift (idleCompaction: true handles idle windows).",
+								guardrail: "Guardrail: Only .scratch/work.md + git history/tree carry state across /clear.",
+								nodes: ["clear", "art-work", "art-git", "skill-implement"],
+								edges: ["e21", "e22", "e08"],
+							},
+							{
+								tag: "VERTICAL TDD",
+								title: "/implement builds one chunk test-first",
+								desc: "Reads the next [ ] chunk, GLOSSARY.md, and docs/adr/, runs check, shows the Brief (adding non-abstractions & seam) and waits, then loops Red -> Green -> Refactor via test_one. Finishes with test_all + lint and stops WITHOUT editing .scratch/work.md.",
+								guardrail:
+									"Guardrail: Never weaken a failing test; if a test cannot be written at the seam, stop and propose another seam.",
+								nodes: ["skill-implement", "human", "art-work", "art-contract", "art-glossary", "art-adr"],
+								edges: ["e20", "e40", "e35", "e25", "e29"],
+							},
+							{
+								tag: "REVIEW & HANDOFF",
+								title: "Review vs. 11 Code Shape rules & decide handoff",
+								desc: "Human reviews the uncommitted diff and runs built-in /code-review and /simplify against the 11 Code Shape criteria in CLAUDE.global.md and GLOSSARY.md (#5). Then chooses: ask Claude to mark [x] and rewrite ## Handoff in .scratch/work.md, or go straight to /commit.",
+								guardrail:
+									"Guardrail: .scratch/work.md is updated only when the human explicitly asks to write the handoff.",
+								nodes: ["skill-implement", "review", "human", "global-layer", "art-glossary", "art-work"],
+								edges: ["e10", "e43", "e62", "e27", "e20"],
+							},
+							{
+								tag: "SAFE COMMIT",
+								title: "/commit formats, checks, stages & scans",
+								desc: "Runs format and check (skipping missing contract or none verbs), selects session + handoff uncommitted files, shows file list/left-out/message, stages via git add -- <paths>, then commits in a separate Bash call. hooks/commit-scan runs redacted gitleaks and permissions.ask prompts the human.",
+								guardrail:
+									"Guardrail: Never uses -a/-A/., never edits .scratch/work.md, never references .scratch/ in commit messages.",
+								nodes: [
+									"review",
+									"skill-commit",
+									"art-contract",
+									"art-work",
+									"art-git",
+									"hook-commitscan",
+									"tool-gitleaks",
+									"perm-ask",
+									"human",
+									"clear",
+								],
+								edges: ["e11", "e36", "e23", "e68", "e30", "e47", "e48", "e49", "e50", "e44", "e12"],
+							},
+						],
+					},
+					{
+						id: "task",
+						name: "2. One-Sentence Task",
+						steps: [
+							{
+								tag: "DIRECT START",
+								title: "Skip /blueprint with /implement <task>",
+								desc: "When one sentence states the change, the human invokes /implement <task> directly (or sends an ad-hoc request). No .scratch/work.md file is created or updated.",
+								guardrail: "Guardrail: One-sentence tasks need no .scratch/work.md or handoff update.",
+								nodes: ["human", "skill-implement", "adhoc"],
+								edges: ["e09", "e13"],
+							},
+							{
+								tag: "CONTRACT CHECK",
+								title: "Read .claude/contract (or propose one)",
+								desc: "Claude reads the 5 verbs from .claude/contract and runs check. If no contract exists, it proposes one from repo files and asks before writing (protected by Edit(.claude/contract)). If the human declines, it works without one and names the verbs skipped.",
+								guardrail: "Guardrail: Every edit to .claude/contract triggers a mechanical permission prompt.",
+								nodes: ["skill-implement", "art-contract", "perm-ask", "human"],
+								edges: ["e35", "e45", "e44"],
+							},
+							{
+								tag: "STEERING BRIEF",
+								title: "Show Brief & wait for approval",
+								desc: "Before touching any file, Claude presents goal, files, simplest approach, what not to abstract yet, public seam, and ordered test cases (or why there are none) — then waits for approval.",
+								guardrail:
+									"Guardrail: A request naming the exact edit, or agreed earlier in the session, counts as approval.",
+								nodes: ["skill-implement", "human", "art-glossary"],
+								edges: ["e40", "e25"],
+							},
+							{
+								tag: "SLICE LOOP",
+								title: "Red -> Green -> Refactor -> test_all & lint",
+								desc: "Builds one behaviour at a time at the confirmed public seam via test_one, writing code to the 11 Code Shape criteria without mocking owned modules or weakening failing tests, then verifies with test_all and lint.",
+								guardrail: "Guardrail: Changes remain uncommitted until reviewed.",
+								nodes: ["skill-implement", "art-contract", "review"],
+								edges: ["e35", "e10"],
+							},
+							{
+								tag: "REVIEW & COMMIT",
+								title: "Review & commit through staged secret scan",
+								desc: "Human reviews diff, runs /commit -> format & check -> shows file list & message -> separate git add -- <paths> and git commit -F - -> gitleaks staged scan -> harness commit prompt.",
+								guardrail:
+									"Guardrail: If .claude/contract is missing at commit time, /commit skips format/check and names them (never proposes a contract); stops only if check fails.",
+								nodes: [
+									"review",
+									"human",
+									"skill-commit",
+									"art-contract",
+									"art-git",
+									"hook-commitscan",
+									"tool-gitleaks",
+									"perm-ask",
+								],
+								edges: ["e43", "e11", "e36", "e68", "e30", "e47", "e48", "e49", "e50", "e44"],
+							},
+						],
+					},
+					{
+						id: "diagnose",
+						name: "3. Bug Diagnosis",
+						steps: [
+							{
+								tag: "AUTO-INVOKE",
+								title: "Model loads diagnose on trigger only",
+								desc: "diagnose is the ONLY model-invoked skill. Its description lists triggers only (unknown bug/failure, flaky test/build, regression, unverified fix, or function about to gain another special case) so the model reads the body.",
+								guardrail:
+									"Guardrail: No method summary in description prevents the model from skipping the procedure.",
+								nodes: ["adhoc", "skill-implement", "skill-diagnose"],
+								edges: ["e16", "e17"],
+							},
+							{
+								tag: "FEEDBACK LOOP",
+								title: "State 1-sentence bug & build deterministic loop",
+								desc: "Picks one bug if several are reported, writes an automated test at a public seam via test_one (or check for build failures). Flaky bugs run 20+ times; regressions use git bisect run.",
+								guardrail: "Guardrail: Never attempt a fix without a repeatable automated reproduction.",
+								nodes: ["skill-diagnose", "art-contract", "art-git"],
+								edges: ["e37", "e31"],
+							},
+							{
+								tag: "HYPOTHESES",
+								title: "Minimise, rank ≤5 hypotheses & test 1 at a time",
+								desc: "Minimises reproduction input/setup, shows ≤5 ranked hypotheses with falsifying experiments to the human, and tags temporary debug logs with DIAGNOSE:.",
+								guardrail: "Guardrail: One variable changed per experiment; never guess-edit production code.",
+								nodes: ["skill-diagnose", "human"],
+								edges: ["e42"],
+							},
+							{
+								tag: "APPROVAL WAIT",
+								title: "Revert experiments -> show root cause & wait",
+								desc: "Reverts all experimental edits, shows file:line root cause, why it happens, and the smallest fix at the cause (calling out symptom patches like retries, sleeps, or special cases), and waits for approval.",
+								guardrail: "Guardrail: Zero production code changes until the human approves the diagnosed fix.",
+								nodes: ["skill-diagnose", "human"],
+								edges: ["e42"],
+							},
+							{
+								tag: "REGRESSION TEST",
+								title: "Apply fix, keep test, strip DIAGNOSE: & run test_all",
+								desc: "Applies the approved fix, confirms the loop turns green, keeps the reproduction as a behaviour-named regression test, verifies zero DIAGNOSE: lines remain, and runs test_all before Review.",
+								guardrail:
+									"Guardrail: If hypotheses run out, stop with ruled-out evidence and next experiment—never ship a guess.",
+								nodes: ["skill-diagnose", "art-contract", "review", "human"],
+								edges: ["e37", "e18", "e43"],
+							},
+						],
+					},
+					{
+						id: "untrusted",
+						name: "4. Untrusted Repo Isolation",
+						steps: [
+							{
+								tag: "SHELL ALIASES",
+								title: "Shell startup file sources shell/claude-aliases.sh",
+								desc: "Provides two explicit launch commands so untrusted repositories never inherit trusted retry behaviour or project-injected hooks/MCP servers.",
+								guardrail:
+									"Guardrail: Two tiers — claude-ro for pure reading/planning, claude-sandbox when commands must run.",
+								nodes: ["aliases", "profile-ro", "profile-sandbox", "human"],
+								edges: ["e01", "e02", "e04", "e05"],
+							},
+							{
+								tag: "TIER 1: READ-ONLY",
+								title: "claude-ro blocks commands, settings, MCP & edits",
+								desc: "Runs claude --restricted --strict-mcp-config --permission-mode plan. No tool runs commands, no settings file or MCP server is loaded, and the session starts in plan mode.",
+								guardrail: "Guardrail: Safe first look at unknown repositories before running anything.",
+								nodes: ["profile-ro", "art-projrules"],
+								edges: ["e56"],
+							},
+							{
+								tag: "TIER 2: STRICT SANDBOX",
+								title: "claude-sandbox isolates settings, env & skills",
+								desc: "Runs with --setting-sources user --strict-mcp-config (skipping project CLAUDE.md, MCP, and settings), locks allowUnsandboxedCommands: false + disableSkillShellExecution: true, scrubs subprocess env, and unsets GH_TOKEN/GITHUB_TOKEN.",
+								guardrail:
+									"Guardrail: Skills cannot run shell commands; untrusted repo configs cannot weaken the sandbox.",
+								nodes: ["profile-sandbox", "global-layer", "art-projrules", "sandbox-bwrap"],
+								edges: ["e61", "e55", "e54"],
+							},
+							{
+								tag: "DEFENSE IN DEPTH",
+								title: "Dual credential protection (Read denies + OS sandbox)",
+								desc: "permissions.deny guards built-in Read tools (21 rules with !.env.example/sample/template/dist carve-outs), while sandbox.filesystem.denyRead masks 10 concrete credential paths for Bash and blocks writes to ~/.claude/ and .claude/settings.json.",
+								guardrail:
+									"Guardrail: failIfUnavailable: true ensures sessions never silently run without the OS sandbox.",
+								nodes: [
+									"global-layer",
+									"perm-deny",
+									"sandbox-bwrap",
+									"profile-trusted",
+									"profile-sandbox",
+									"art-projrules",
+								],
+								edges: ["e65", "e66", "e53", "e52", "e54", "e57", "e69"],
+							},
+						],
+					},
+					{
+						id: "install",
+						name: "5. Install & Precedence",
+						steps: [
+							{
+								tag: "SOURCE TREE",
+								title: "Lean claude-config repository",
+								desc: "Holds CLAUDE.global.md (80 lines), 6 single-file skills, hooks/commit-scan, settings.snippet.json, shell/claude-aliases.sh, and isolated POSIX shell tests (tests/run.sh, tests/lib.sh, tests/commit-scan.test.sh).",
+								guardrail:
+									"Guardrail: install.sh and hooks/commit-scan call only git and jq (+ gitleaks in commit-scan); shipped files name no stack-specific tool.",
+								nodes: ["repo-source", "install-sh"],
+								edges: ["e58"],
+							},
+							{
+								tag: "OFFLINE CUTOVER",
+								title: "Human runs ./install.sh with Claude closed",
+								desc: "Because the live config directory hot-reloads settings/hooks and the sandbox blocks in-session writes to ~/.claude/ and .claude/settings.json, the human runs ./install.sh from a normal terminal. Test installs point CLAUDE_CONFIG_DIR at a temp directory.",
+								guardrail: "Guardrail: Sessions NEVER edit, install into, or test against live ~/.claude/.",
+								nodes: ["human", "install-sh", "sandbox-bwrap", "global-layer", "art-projrules"],
+								edges: ["e46", "e57", "e69"],
+							},
+							{
+								tag: "JQ MERGE",
+								title: "Copy files & deep-merge settings.json",
+								desc: "install.sh copies skills/* and hooks/commit-scan (chmod 755), backs up differing CLAUDE.md to CLAUDE.md.bak, and merges settings.snippet.json with jq (object deep-merge + deduplicated array union via index([$x])).",
+								guardrail:
+									"Guardrail: Idempotent and removes nothing; personal skills and extra user settings keys stay untouched.",
+								nodes: ["install-sh", "global-layer"],
+								edges: ["e59"],
+							},
+							{
+								tag: "GLOBAL ACTIVATION",
+								title: "~/.claude/ wires hooks, denies, asks & defaults",
+								desc: "Live ~/.claude/ activates 80-line CLAUDE.md (11 Code Shape criteria), defaultMode: auto, commit-scan hook, permissions.deny/ask, OS sandbox denyRead, privacy env, attribution strip, skillOverrides, and idleCompaction.",
+								guardrail: "Guardrail: Global layer stays 100% stack-agnostic and speaks only in contract verbs.",
+								nodes: ["global-layer", "profile-trusted", "hook-commitscan", "perm-deny", "sandbox-bwrap", "perm-ask"],
+								edges: ["e60", "e64", "e65", "e66", "e67"],
+							},
+							{
+								tag: "PRECEDENCE",
+								title: "Project layer overrides Global CLAUDE.md",
+								desc: "Lines 1–2 of CLAUDE.global.md state precedence up front: project CLAUDE.md, .claude/rules/, and .claude/contract override Global CLAUDE.md for that repo, while global deny/ask rules and OS sandbox still merge and enforce.",
+								guardrail:
+									"Guardrail: Inside claude-config, .claude/rules/agent-writing.md routes skills/**, CLAUDE*.md, and .claude/rules/** edits through /agent-writing.",
+								nodes: ["art-projrules", "global-layer", "skill-agentwriting"],
+								edges: ["e63", "e32"],
+							},
+						],
+					},
+				];
+
+				/* =======================================================================
+				3. Application State
+				======================================================================= */
+				const nodeMap = new Map(NODES.map((n) => [n.id, n]));
+				const edgeMap = new Map(EDGES.map((e) => [e.id, e]));
+
+				const state = {
+					view: "graph", // 'graph' | 'journey' | 'matrix' | 'markdown'
+					activeCategories: new Set(Object.keys(EDGE_CATEGORIES)),
+					matrixCategories: new Set(Object.keys(EDGE_CATEGORIES)),
+					search: "",
+					matrixSearch: "",
+					showAllLabels: false,
+					selectedNodeId: null,
+					selectedEdgeId: null,
+					hoveredNodeId: null,
+					hoveredEdgeId: null,
+					inspectorOpen: true,
+					journeyIdx: 0,
+					stepIdx: 0,
+					tx: 0,
+					ty: 0,
+					scale: 1,
+				};
+
+				/* =======================================================================
+				4. DOM References
+				======================================================================= */
+				const svg = document.getElementById("graphSvg");
+				const defs = document.getElementById("svgDefs");
+				const viewport = document.getElementById("viewport");
+				const zonesLayer = document.getElementById("zonesLayer");
+				const edgesLayer = document.getElementById("edgesLayer");
+				const nodesLayer = document.getElementById("nodesLayer");
+				const canvasWrap = document.getElementById("canvasWrap");
+				const graphToolbar = document.getElementById("graphToolbar");
+				const layerPills = document.getElementById("layerPills");
+				const graphSearch = document.getElementById("graphSearch");
+				const graphSearchClear = document.getElementById("graphSearchClear");
+				const toggleLabelsBtn = document.getElementById("toggleLabelsBtn");
+				const toggleInspectorBtn = document.getElementById("toggleInspectorBtn");
+				const inspector = document.getElementById("inspector");
+				const closeInspectorBtn = document.getElementById("closeInspectorBtn");
+				const inspBadge = document.getElementById("inspBadge");
+				const inspTitle = document.getElementById("inspTitle");
+				const inspPath = document.getElementById("inspPath");
+				const inspBody = document.getElementById("inspBody");
+				const journeyDock = document.getElementById("journeyDock");
+				const journeyTabs = document.getElementById("journeyTabs");
+				const journeyStepNum = document.getElementById("journeyStepNum");
+				const journeyStepTag = document.getElementById("journeyStepTag");
+				const journeyStepTitle = document.getElementById("journeyStepTitle");
+				const journeyStepDesc = document.getElementById("journeyStepDesc");
+				const journeyStepGuardrail = document.getElementById("journeyStepGuardrail");
+				const prevStepBtn = document.getElementById("prevStepBtn");
+				const nextStepBtn = document.getElementById("nextStepBtn");
+				const focusStepBtn = document.getElementById("focusStepBtn");
+				const stepDots = document.getElementById("stepDots");
+				const zoomInBtn = document.getElementById("zoomInBtn");
+				const zoomOutBtn = document.getElementById("zoomOutBtn");
+				const fitBtn = document.getElementById("fitBtn");
+				const zoomReadout = document.getElementById("zoomReadout");
+				const matrixView = document.getElementById("matrixView");
+				const matrixPills = document.getElementById("matrixPills");
+				const matrixSearch = document.getElementById("matrixSearch");
+				const matrixBody = document.getElementById("matrixBody");
+				const matrixCount = document.getElementById("matrixCount");
+				const markdownView = document.getElementById("markdownView");
+				const mdContent = document.getElementById("mdContent");
+				const copyMdBtn = document.getElementById("copyMdBtn");
+				const downloadMdBtn = document.getElementById("downloadMdBtn");
+				const edgeTooltip = document.getElementById("edgeTooltip");
+				const ttRoute = document.getElementById("ttRoute");
+				const ttLabel = document.getElementById("ttLabel");
+				const ttDetail = document.getElementById("ttDetail");
+				const toastEl = document.getElementById("toast");
+				const statsBadge = document.getElementById("statsBadge");
+
+				statsBadge.textContent = `${NODES.length} nodes · ${EDGES.length} relations`;
+
+				/* =======================================================================
+				5. Helpers
+				======================================================================= */
+				const SVG_NS = "http://www.w3.org/2000/svg";
+
+				function svgEl(tag, attrs = {}) {
+					const el = document.createElementNS(SVG_NS, tag);
+					for (const [k, v] of Object.entries(attrs)) {
+						el.setAttribute(k, String(v));
+					}
+					return el;
+				}
+
+				let toastTimer = null;
+				function showToast(msg) {
+					toastEl.textContent = msg;
+					toastEl.classList.add("visible");
+					clearTimeout(toastTimer);
+					toastTimer = setTimeout(() => toastEl.classList.remove("visible"), 2400);
+				}
+
+				function escapeHtml(str) {
+					return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+				}
+
+				function computeEdgeGeometry(edge, pairIndex, pairTotal) {
+					const a = nodeMap.get(edge.from);
+					const b = nodeMap.get(edge.to);
+					const ax = a.x + a.w / 2;
+					const ay = a.y + a.h / 2;
+					const bx = b.x + b.w / 2;
+					const by = b.y + b.h / 2;
+					const dx = bx - ax;
+					const dy = by - ay;
+					const dist = Math.hypot(dx, dy) || 1;
+
+					function borderPoint(rect, dirX, dirY, pad) {
+						const hw = rect.w / 2 + pad;
+						const hh = rect.h / 2 + pad;
+						const sx = dirX === 0 ? Infinity : hw / Math.abs(dirX);
+						const sy = dirY === 0 ? Infinity : hh / Math.abs(dirY);
+						const t = Math.min(sx, sy);
+						return {
+							x: rect.x + rect.w / 2 + dirX * t,
+							y: rect.y + rect.h / 2 + dirY * t,
+						};
+					}
+
+					const p1 = borderPoint(a, dx, dy, 2);
+					const p2 = borderPoint(b, -dx, -dy, 8);
+
+					const mx = (p1.x + p2.x) / 2;
+					const my = (p1.y + p2.y) / 2;
+					const nx = -dy / dist;
+					const ny = dx / dist;
+
+					let curveOffset = Math.min(48, Math.max(16, dist * 0.085));
+					if (pairTotal > 1) {
+						const spread = (pairIndex - (pairTotal - 1) / 2) * 52;
+						curveOffset = spread + (spread >= 0 ? 18 : -18);
+					} else {
+						const hash = (edge.id.charCodeAt(1) + edge.id.charCodeAt(2)) % 2 === 0 ? 1 : -1;
+						curveOffset *= hash * 0.65;
+					}
+
+					const cx = mx + nx * curveOffset;
+					const cy = my + ny * curveOffset;
+
+					const lx = 0.25 * p1.x + 0.5 * cx + 0.25 * p2.x;
+					const ly = 0.25 * p1.y + 0.5 * cy + 0.25 * p2.y;
+
+					return {
+						d: `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`,
+						lx,
+						ly,
+					};
+				}
+
+				/* =======================================================================
+				6. Build SVG Markers, Zones, Edges & Nodes
+				======================================================================= */
+				function buildGraph() {
+					defs.innerHTML = "";
+					for (const [cat, info] of Object.entries(EDGE_CATEGORIES)) {
+						const marker = svgEl("marker", {
+							id: `arrow-${cat}`,
+							viewBox: "0 0 10 10",
+							refX: "8.5",
+							refY: "5",
+							markerWidth: "6.5",
+							markerHeight: "6.5",
+							orient: "auto-start-reverse",
+						});
+						marker.appendChild(
+							svgEl("path", {
+								d: "M 0 1.2 L 9 5 L 0 8.8 z",
+								fill: info.color,
+							}),
+						);
+						defs.appendChild(marker);
+					}
+
+					const filter = svgEl("filter", { id: "glow", x: "-20%", y: "-20%", width: "140%", height: "140%" });
+					filter.appendChild(
+						svgEl("feDropShadow", {
+							dx: "0",
+							dy: "0",
+							stdDeviation: "5",
+							"flood-color": "#58a6ff",
+							"flood-opacity": "0.35",
+						}),
+					);
+					defs.appendChild(filter);
+
+					zonesLayer.innerHTML = "";
+					for (const z of ZONES) {
+						const g = svgEl("g", { class: "zone-group" });
+						g.appendChild(svgEl("rect", { class: "zone-rect", x: z.x, y: z.y, width: z.w, height: z.h }));
+						const t = svgEl("text", { class: "zone-title", x: z.x + 16, y: z.y + 22 });
+						t.textContent = z.title;
+						g.appendChild(t);
+						const s = svgEl("text", { class: "zone-sub", x: z.x + 16, y: z.y + 39 });
+						s.textContent = z.sub;
+						g.appendChild(s);
+						zonesLayer.appendChild(g);
+					}
+
+					const pairGroups = new Map();
+					for (const e of EDGES) {
+						const key = [e.from, e.to].sort().join("::");
+						if (!pairGroups.has(key)) pairGroups.set(key, []);
+						pairGroups.get(key).push(e.id);
+					}
+
+					edgesLayer.innerHTML = "";
+					for (const e of EDGES) {
+						const key = [e.from, e.to].sort().join("::");
+						const group = pairGroups.get(key);
+						const geom = computeEdgeGeometry(e, group.indexOf(e.id), group.length);
+						const color = EDGE_CATEGORIES[e.cat].color;
+
+						const g = svgEl("g", {
+							class: `edge-group cat-${e.cat}`,
+							"data-id": e.id,
+							"data-cat": e.cat,
+							"data-from": e.from,
+							"data-to": e.to,
+						});
+
+						const hit = svgEl("path", { class: "edge-hit", d: geom.d });
+						const path = svgEl("path", {
+							class: "edge-path",
+							d: geom.d,
+							stroke: color,
+							"marker-end": `url(#arrow-${e.cat})`,
+						});
+
+						const labelTextStr = e.label;
+						const approxW = Math.max(54, labelTextStr.length * 6.2 + 14);
+						const lg = svgEl("g", { class: "edge-label-group" });
+						lg.appendChild(
+							svgEl("rect", {
+								class: "edge-label-bg",
+								x: (geom.lx - approxW / 2).toFixed(1),
+								y: (geom.ly - 10).toFixed(1),
+								width: approxW.toFixed(1),
+								height: 20,
+								stroke: color,
+							}),
+						);
+						const lt = svgEl("text", {
+							class: "edge-label-text",
+							x: geom.lx.toFixed(1),
+							y: geom.ly.toFixed(1),
+						});
+						lt.textContent = labelTextStr;
+						lg.appendChild(lt);
+
+						g.appendChild(hit);
+						g.appendChild(path);
+						g.appendChild(lg);
+
+						g.addEventListener("mouseenter", (ev) => {
+							state.hoveredEdgeId = e.id;
+							showEdgeTooltip(e, ev);
+							updateGraphStyles();
+						});
+						g.addEventListener("mousemove", (ev) => positionEdgeTooltip(ev));
+						g.addEventListener("mouseleave", () => {
+							state.hoveredEdgeId = null;
+							hideEdgeTooltip();
+							updateGraphStyles();
+						});
+						g.addEventListener("click", (ev) => {
+							ev.stopPropagation();
+							selectEdge(e.id);
+						});
+
+						edgesLayer.appendChild(g);
+					}
+
+					nodesLayer.innerHTML = "";
+					for (const n of NODES) {
+						const color = NODE_COLORS[n.type];
+						const g = svgEl("g", {
+							class: "node-group",
+							"data-id": n.id,
+							transform: `translate(${n.x}, ${n.y})`,
+						});
+
+						g.appendChild(
+							svgEl("rect", {
+								class: "node-card",
+								x: 0,
+								y: 0,
+								width: n.w,
+								height: n.h,
+							}),
+						);
+
+						g.appendChild(
+							svgEl("rect", {
+								class: "node-accent",
+								x: 0,
+								y: 6,
+								width: 4,
+								height: n.h - 12,
+								fill: color,
+							}),
+						);
+
+						const badgeW = Math.max(46, n.badge.length * 6.3 + 12);
+						g.appendChild(
+							svgEl("rect", {
+								class: "node-badge-bg",
+								x: 14,
+								y: 11,
+								width: badgeW,
+								height: 17,
+								fill: color,
+							}),
+						);
+						const badgeTxt = svgEl("text", {
+							class: "node-badge-text",
+							x: 20,
+							y: 22.5,
+							fill: color,
+						});
+						badgeTxt.textContent = n.badge;
+						g.appendChild(badgeTxt);
+
+						const relCount = EDGES.filter((e) => e.from === n.id || e.to === n.id).length;
+						const cntTxt = svgEl("text", {
+							class: "node-meta",
+							x: n.w - 12,
+							y: 22,
+							"text-anchor": "end",
+						});
+						cntTxt.textContent = `${relCount} rel`;
+						g.appendChild(cntTxt);
+
+						const titleEl = svgEl("text", { class: "node-title", x: 14, y: 47 });
+						titleEl.textContent = truncate(n.title, Math.floor((n.w - 24) / 7.8));
+						g.appendChild(titleEl);
+
+						const maxChars = Math.floor((n.w - 26) / 6.1);
+						const subLines = wrapLines(n.subtitle, maxChars, 2);
+						subLines.forEach((line, i) => {
+							const st = svgEl("text", { class: "node-subtitle", x: 14, y: 67 + i * 15 });
+							st.textContent = line;
+							g.appendChild(st);
+						});
+
+						const metaEl = svgEl("text", { class: "node-meta", x: 14, y: n.h - 12 });
+						metaEl.textContent = truncate(n.meta, Math.floor((n.w - 24) / 6.0));
+						g.appendChild(metaEl);
+
+						g.addEventListener("mouseenter", () => {
+							state.hoveredNodeId = n.id;
+							updateGraphStyles();
+						});
+						g.addEventListener("mouseleave", () => {
+							state.hoveredNodeId = null;
+							updateGraphStyles();
+						});
+						g.addEventListener("click", (ev) => {
+							ev.stopPropagation();
+							selectNode(n.id);
+						});
+
+						nodesLayer.appendChild(g);
+					}
+				}
+
+				function truncate(str, max) {
+					return str.length > max ? str.slice(0, Math.max(3, max - 1)) + "…" : str;
+				}
+
+				function wrapLines(text, maxChars, maxLines) {
+					const words = text.split(/\s+/);
+					const lines = [];
+					let current = "";
+					for (const w of words) {
+						if ((current + " " + w).trim().length <= maxChars) {
+							current = (current + " " + w).trim();
+						} else {
+							if (current) lines.push(current);
+							current = w;
+							if (lines.length === maxLines - 1) break;
+						}
+					}
+					if (current) lines.push(current);
+					if (lines.length > maxLines) lines.length = maxLines;
+					if (lines.length === maxLines) {
+						const joined = lines.join(" ");
+						if (joined.length < text.length) {
+							lines[maxLines - 1] = truncate(lines[maxLines - 1], maxChars);
+						}
+					}
+					return lines;
+				}
+
+				/* =======================================================================
+				7. Graph Visual State & Highlight Engine
+				======================================================================= */
+				function updateGraphStyles() {
+					const isJourney = state.view === "journey";
+					const activeStep = isJourney ? JOURNEYS[state.journeyIdx].steps[state.stepIdx] : null;
+					const q = state.search.trim().toLowerCase();
+
+					let focusNodes = null;
+					let focusEdges = null;
+
+					if (isJourney && activeStep) {
+						focusNodes = new Set(activeStep.nodes);
+						focusEdges = new Set(activeStep.edges);
+					} else if (state.hoveredNodeId) {
+						focusNodes = new Set([state.hoveredNodeId]);
+						focusEdges = new Set();
+						for (const e of EDGES) {
+							if (!state.activeCategories.has(e.cat)) continue;
+							if (e.from === state.hoveredNodeId || e.to === state.hoveredNodeId) {
+								focusEdges.add(e.id);
+								focusNodes.add(e.from);
+								focusNodes.add(e.to);
+							}
+						}
+					} else if (state.hoveredEdgeId) {
+						const he = edgeMap.get(state.hoveredEdgeId);
+						focusEdges = new Set([he.id]);
+						focusNodes = new Set([he.from, he.to]);
+					} else if (q) {
+						focusNodes = new Set();
+						focusEdges = new Set();
+						for (const n of NODES) {
+							const hay = `${n.title} ${n.subtitle} ${n.meta} ${n.path} ${n.summary}`.toLowerCase();
+							if (hay.includes(q)) focusNodes.add(n.id);
+						}
+						for (const e of EDGES) {
+							if (!state.activeCategories.has(e.cat)) continue;
+							const hay = `${e.label} ${e.detail} ${e.cat}`.toLowerCase();
+							if (hay.includes(q) || focusNodes.has(e.from) || focusNodes.has(e.to)) {
+								focusEdges.add(e.id);
+								focusNodes.add(e.from);
+								focusNodes.add(e.to);
+							}
+						}
+					} else if (state.selectedNodeId) {
+						focusNodes = new Set([state.selectedNodeId]);
+						focusEdges = new Set();
+						for (const e of EDGES) {
+							if (!state.activeCategories.has(e.cat)) continue;
+							if (e.from === state.selectedNodeId || e.to === state.selectedNodeId) {
+								focusEdges.add(e.id);
+								focusNodes.add(e.from);
+								focusNodes.add(e.to);
+							}
+						}
+					} else if (state.selectedEdgeId) {
+						const se = edgeMap.get(state.selectedEdgeId);
+						focusEdges = new Set([se.id]);
+						focusNodes = new Set([se.from, se.to]);
+					}
+
+					const edgeEls = edgesLayer.querySelectorAll(".edge-group");
+					const raiseEdges = [];
+					for (const el of edgeEls) {
+						const id = el.dataset.id;
+						const cat = el.dataset.cat;
+						const catVisible = isJourney || state.activeCategories.has(cat);
+
+						el.style.display = catVisible ? "" : "none";
+						el.classList.remove("dimmed", "highlighted", "journey-active", "show-label");
+
+						if (!catVisible) continue;
+						if (state.showAllLabels && !focusEdges) el.classList.add("show-label");
+
+						if (focusEdges) {
+							if (focusEdges.has(id)) {
+								el.classList.add(isJourney ? "journey-active" : "highlighted");
+								raiseEdges.push(el);
+							} else {
+								el.classList.add("dimmed");
+							}
+						}
+					}
+					for (const el of raiseEdges) edgesLayer.appendChild(el);
+
+					const nodeEls = nodesLayer.querySelectorAll(".node-group");
+					for (const el of nodeEls) {
+						const id = el.dataset.id;
+						const n = nodeMap.get(id);
+						const color = NODE_COLORS[n.type];
+						const card = el.querySelector(".node-card");
+
+						el.classList.remove("dimmed", "selected", "journey-active");
+						card.style.stroke = "";
+						el.removeAttribute("filter");
+
+						if (id === state.selectedNodeId) {
+							el.classList.add("selected");
+							card.style.stroke = color;
+						}
+
+						if (focusNodes) {
+							if (focusNodes.has(id)) {
+								if (isJourney) {
+									el.classList.add("journey-active");
+									card.style.stroke = color;
+									el.setAttribute("filter", "url(#glow)");
+								} else if (id === state.hoveredNodeId || id === state.selectedNodeId) {
+									card.style.stroke = color;
+								}
+							} else {
+								el.classList.add("dimmed");
+							}
+						}
+					}
+				}
+
+				/* =======================================================================
+				8. Tooltip for Edges
+				======================================================================= */
+				function showEdgeTooltip(edge, ev) {
+					const src = nodeMap.get(edge.from);
+					const dst = nodeMap.get(edge.to);
+					const cat = EDGE_CATEGORIES[edge.cat];
+					ttRoute.textContent = `${src.title}  →  ${dst.title}`;
+					ttLabel.innerHTML = `<span style="color:${cat.color}; font-weight:700;">[${cat.label}]</span> ${escapeHtml(edge.label)}`;
+					ttDetail.textContent = edge.detail;
+					edgeTooltip.classList.add("visible");
+					positionEdgeTooltip(ev);
+				}
+
+				function positionEdgeTooltip(ev) {
+					const pad = 14;
+					const rect = edgeTooltip.getBoundingClientRect();
+					let x = ev.clientX + pad;
+					let y = ev.clientY + pad;
+					if (x + rect.width > window.innerWidth - 10) x = ev.clientX - rect.width - pad;
+					if (y + rect.height > window.innerHeight - 10) y = ev.clientY - rect.height - pad;
+					edgeTooltip.style.left = `${Math.max(8, x)}px`;
+					edgeTooltip.style.top = `${Math.max(8, y)}px`;
+				}
+
+				function hideEdgeTooltip() {
+					edgeTooltip.classList.remove("visible");
+				}
+
+				/* =======================================================================
+				9. Inspector Drawer Rendering (Overview, Node, or Edge)
+				======================================================================= */
+				function openInspector() {
+					state.inspectorOpen = true;
+					inspector.classList.remove("collapsed");
+					toggleInspectorBtn.classList.add("active");
+				}
+
+				function closeInspector() {
+					state.inspectorOpen = false;
+					inspector.classList.add("collapsed");
+					toggleInspectorBtn.classList.remove("active");
+				}
+
+				function renderOverviewInspector() {
+					inspBadge.textContent = "LEAN ARCHITECTURE";
+					inspBadge.style.background = "rgba(63, 185, 80, 0.16)";
+					inspBadge.style.color = "var(--c-workflow)";
+					inspTitle.textContent = "claude-config Overview";
+					inspPath.textContent = `${NODES.length} components · ${EDGES.length} explicit relations · 6 zones`;
+
+					const catHtml = Object.entries(EDGE_CATEGORIES)
+						.map(([k, v]) => {
+							const count = EDGES.filter((e) => e.cat === k).length;
+							return `
+            <div style="display:flex; align-items:flex-start; gap:8px; margin-bottom:7px;">
+              <span style="width:9px; height:9px; border-radius:50%; background:${v.color}; margin-top:4px; flex-shrink:0;"></span>
+              <div>
+                <div style="font-family:var(--font-mono); font-size:11.5px; color:var(--text-primary);">${v.label} <span style="color:var(--text-muted);">(${count})</span></div>
+                <div style="font-size:11px; color:var(--text-secondary);">${v.desc}</div>
+              </div>
+            </div>`;
+						})
+						.join("");
+
+					inspBody.innerHTML = `
+          <div class="insp-section">
+            <p class="insp-summary">
+              Stack-agnostic, human-steered Claude Code configuration: an 80-line <code>CLAUDE.global.md</code>
+              (precedence first, 11 Code Shape criteria, 10-rule Communication), 6 single-file skills, one
+              <code>gitleaks</code> staged commit hook, <code>.scratch/work.md</code> handoffs, and OS sandbox isolation.
+            </p>
+          </div>
+          <div class="insp-section">
+            <h3 class="insp-section-title">Relation Layers</h3>
+            ${catHtml}
+          </div>
+          <div class="insp-section">
+            <h3 class="insp-section-title">Design Guarantees</h3>
+            <ul class="rule-list">
+              <li>Zero stack-specific tool names in shipped files; zero <code>model</code>/<code>effort</code> frontmatter; no load-time skill commands.</li>
+              <li><code>diagnose</code> is the sole model-invoked skill (trigger-only description).</li>
+              <li>Only <code>.scratch/work.md</code> and <code>git</code> survive <code>/clear</code>; handoff writes happen only when asked.</li>
+              <li>Dual secret containment: <code>permissions.deny</code> for Read + 10 concrete OS sandbox <code>denyRead</code> paths for Bash.</li>
+            </ul>
+          </div>
+        `;
+				}
+
+				function selectNode(nodeId, panToNode = false) {
+					const n = nodeMap.get(nodeId);
+					if (!n) return;
+					state.selectedNodeId = nodeId;
+					state.selectedEdgeId = null;
+					openInspector();
+
+					const color = NODE_COLORS[n.type];
+					inspBadge.textContent = n.badge;
+					inspBadge.style.background = `${color}28`;
+					inspBadge.style.color = color;
+					inspTitle.textContent = n.title;
+					inspPath.textContent = n.path;
+
+					const outgoing = EDGES.filter((e) => e.from === nodeId);
+					const incoming = EDGES.filter((e) => e.to === nodeId);
+
+					const renderRelChips = (list, dir) => {
+						if (!list.length)
+							return `<div style="color:var(--text-muted); font-size:11.5px; font-family:var(--font-mono);">None</div>`;
+						return list
+							.map((e) => {
+								const other = nodeMap.get(dir === "out" ? e.to : e.from);
+								const cat = EDGE_CATEGORIES[e.cat];
+								const arrow = dir === "out" ? "→" : "←";
+								return `
+              <button type="button" class="rel-chip" data-jump="${other.id}" style="--chip-color:${cat.color};">
+                <div class="rel-chip-top">
+                  <span class="rel-chip-target">${arrow} ${escapeHtml(other.title)}</span>
+                  <span class="rel-chip-cat" style="color:${cat.color};">${cat.label}</span>
+                </div>
+                <div class="rel-chip-label"><strong style="color:var(--text-primary); font-family:var(--font-mono); font-size:11px;">${escapeHtml(e.label)}</strong> — ${escapeHtml(e.detail)}</div>
+              </button>`;
+							})
+							.join("");
+					};
+
+					inspBody.innerHTML = `
+          <div class="insp-section">
+            <p class="insp-summary">${escapeHtml(n.summary)}</p>
+            <ul class="rule-list">
+              ${n.rules.map((r) => `<li>${r}</li>`).join("")}
+            </ul>
+          </div>
+          <div class="insp-section">
+            <h3 class="insp-section-title"><span>Outgoing Relations</span><span>${outgoing.length}</span></h3>
+            ${renderRelChips(outgoing, "out")}
+          </div>
+          <div class="insp-section">
+            <h3 class="insp-section-title"><span>Incoming Relations</span><span>${incoming.length}</span></h3>
+            ${renderRelChips(incoming, "in")}
+          </div>
+        `;
+
+					inspBody.querySelectorAll("[data-jump]").forEach((btn) => {
+						btn.addEventListener("click", () => selectNode(btn.dataset.jump, true));
+					});
+
+					if (panToNode) centerOnNodes([nodeId]);
+					updateGraphStyles();
+				}
+
+				function selectEdge(edgeId) {
+					const e = edgeMap.get(edgeId);
+					if (!e) return;
+					state.selectedEdgeId = edgeId;
+					state.selectedNodeId = null;
+					openInspector();
+
+					const src = nodeMap.get(e.from);
+					const dst = nodeMap.get(e.to);
+					const cat = EDGE_CATEGORIES[e.cat];
+
+					inspBadge.textContent = `RELATION // ${cat.label}`;
+					inspBadge.style.background = `${cat.color}28`;
+					inspBadge.style.color = cat.color;
+					inspTitle.textContent = e.label;
+					inspPath.textContent = `${src.title}  →  ${dst.title}`;
+
+					inspBody.innerHTML = `
+          <div class="insp-section">
+            <h3 class="insp-section-title">Condition &amp; Guardrail</h3>
+            <p class="insp-summary">${escapeHtml(e.detail)}</p>
+          </div>
+          <div class="insp-section">
+            <h3 class="insp-section-title">Connected Components</h3>
+            <button type="button" class="rel-chip" data-jump="${src.id}" style="--chip-color:${NODE_COLORS[src.type]};">
+              <div class="rel-chip-top">
+                <span class="rel-chip-target">Source: ${escapeHtml(src.title)}</span>
+                <span class="rel-chip-cat" style="color:${NODE_COLORS[src.type]};">${src.badge}</span>
+              </div>
+              <div class="rel-chip-label">${escapeHtml(src.subtitle)}</div>
+            </button>
+            <button type="button" class="rel-chip" data-jump="${dst.id}" style="--chip-color:${NODE_COLORS[dst.type]};">
+              <div class="rel-chip-top">
+                <span class="rel-chip-target">Target: ${escapeHtml(dst.title)}</span>
+                <span class="rel-chip-cat" style="color:${NODE_COLORS[dst.type]};">${dst.badge}</span>
+              </div>
+              <div class="rel-chip-label">${escapeHtml(dst.subtitle)}</div>
+            </button>
+          </div>
+        `;
+
+					inspBody.querySelectorAll("[data-jump]").forEach((btn) => {
+						btn.addEventListener("click", () => selectNode(btn.dataset.jump, true));
+					});
+
+					updateGraphStyles();
+				}
+
+				/* =======================================================================
+				10. Pan & Zoom Engine (Mouse Wheel, Drag, Touch, Buttons, Focus)
+				======================================================================= */
+				const GRAPH_W = 2200;
+				const GRAPH_H = 1450;
+
+				function applyTransform() {
+					viewport.setAttribute(
+						"transform",
+						`translate(${state.tx.toFixed(1)}, ${state.ty.toFixed(1)}) scale(${state.scale.toFixed(4)})`,
+					);
+					zoomReadout.textContent = `${Math.round(state.scale * 100)}%`;
+				}
+
+				function fitView() {
+					const rect = canvasWrap.getBoundingClientRect();
+					if (!rect.width || !rect.height) return;
+					state.scale = 1;
+					state.tx = 0;
+					state.ty = 0;
+					applyTransform();
+				}
+
+				function centerOnNodes(nodeIds) {
+					if (!nodeIds.length) return;
+					let minX = Infinity,
+						minY = Infinity,
+						maxX = -Infinity,
+						maxY = -Infinity;
+					for (const id of nodeIds) {
+						const n = nodeMap.get(id);
+						if (!n) continue;
+						minX = Math.min(minX, n.x);
+						minY = Math.min(minY, n.y);
+						maxX = Math.max(maxX, n.x + n.w);
+						maxY = Math.max(maxY, n.y + n.h);
+					}
+					const bw = maxX - minX + 260;
+					const bh = maxY - minY + 260;
+					const targetScale = Math.min(1.85, Math.max(0.85, Math.min(GRAPH_W / bw, GRAPH_H / bh)));
+					const cx = (minX + maxX) / 2;
+					const cy = (minY + maxY) / 2;
+					state.scale = targetScale;
+					state.tx = GRAPH_W / 2 - cx * targetScale;
+					state.ty = GRAPH_H / 2 - cy * targetScale;
+					applyTransform();
+				}
+
+				function zoomAt(factor, clientX, clientY) {
+					const rect = svg.getBoundingClientRect();
+					const pt = svg.createSVGPoint();
+					pt.x = clientX ?? rect.left + rect.width / 2;
+					pt.y = clientY ?? rect.top + rect.height / 2;
+					const ctm = svg.getScreenCTM();
+					if (!ctm) return;
+					const svgPt = pt.matrixTransform(ctm.inverse());
+
+					const nextScale = Math.min(3.2, Math.max(0.45, state.scale * factor));
+					const ratio = nextScale / state.scale;
+					state.tx = svgPt.x - (svgPt.x - state.tx) * ratio;
+					state.ty = svgPt.y - (svgPt.y - state.ty) * ratio;
+					state.scale = nextScale;
+					applyTransform();
+				}
+
+				let dragging = false;
+				let dragStart = { x: 0, y: 0, tx: 0, ty: 0 };
+
+				canvasWrap.addEventListener("pointerdown", (ev) => {
+					if (ev.target.closest(".node-group, .edge-group, .journey-dock, .canvas-controls")) return;
+					dragging = true;
+					canvasWrap.classList.add("dragging");
+					dragStart = { x: ev.clientX, y: ev.clientY, tx: state.tx, ty: state.ty };
+					canvasWrap.setPointerCapture(ev.pointerId);
+				});
+
+				canvasWrap.addEventListener("pointermove", (ev) => {
+					if (!dragging) return;
+					const ctm = svg.getScreenCTM();
+					const scaleFactor = ctm ? ctm.a : 1;
+					state.tx = dragStart.tx + (ev.clientX - dragStart.x) / scaleFactor;
+					state.ty = dragStart.ty + (ev.clientY - dragStart.y) / scaleFactor;
+					applyTransform();
+				});
+
+				canvasWrap.addEventListener("pointerup", (ev) => {
+					if (!dragging) return;
+					dragging = false;
+					canvasWrap.classList.remove("dragging");
+					if (Math.hypot(ev.clientX - dragStart.x, ev.clientY - dragStart.y) < 4) {
+						state.selectedNodeId = null;
+						state.selectedEdgeId = null;
+						renderOverviewInspector();
+						updateGraphStyles();
+					}
+				});
+
+				canvasWrap.addEventListener(
+					"wheel",
+					(ev) => {
+						ev.preventDefault();
+						const factor = ev.deltaY < 0 ? 1.12 : 0.89;
+						zoomAt(factor, ev.clientX, ev.clientY);
+					},
+					{ passive: false },
+				);
+
+				zoomInBtn.addEventListener("click", () => zoomAt(1.2));
+				zoomOutBtn.addEventListener("click", () => zoomAt(0.82));
+				fitBtn.addEventListener("click", () => fitView());
+
+				/* =======================================================================
+				11. Filter Pills, Search & View Switching
+				======================================================================= */
+				function buildFilterPills(container, activeSet, onChange) {
+					const label = container.querySelector(".filter-label");
+					container.innerHTML = "";
+					if (label) container.appendChild(label);
+
+					for (const [key, info] of Object.entries(EDGE_CATEGORIES)) {
+						const btn = document.createElement("button");
+						btn.type = "button";
+						btn.className = `pill ${activeSet.has(key) ? "active" : ""}`;
+						btn.style.setProperty("--pill-color", info.color);
+						btn.title = `${info.desc} (Double-click to isolate)`;
+						btn.innerHTML = `<span class="swatch" style="background:${info.color};"></span>${info.label}`;
+
+						btn.addEventListener("click", () => {
+							if (activeSet.has(key)) {
+								if (activeSet.size === 1) {
+									Object.keys(EDGE_CATEGORIES).forEach((k) => activeSet.add(k));
+								} else {
+									activeSet.delete(key);
+								}
+							} else {
+								activeSet.add(key);
+							}
+							syncPillUI(container, activeSet);
+							onChange();
+						});
+
+						btn.addEventListener("dblclick", () => {
+							activeSet.clear();
+							activeSet.add(key);
+							syncPillUI(container, activeSet);
+							onChange();
+						});
+
+						btn.dataset.cat = key;
+						container.appendChild(btn);
+					}
+				}
+
+				function syncPillUI(container, activeSet) {
+					container.querySelectorAll(".pill").forEach((p) => {
+						p.classList.toggle("active", activeSet.has(p.dataset.cat));
+					});
+				}
+
+				function setView(viewName) {
+					state.view = viewName;
+
+					document.querySelectorAll(".nav-tab").forEach((tab) => {
+						const active = tab.dataset.view === viewName;
+						tab.classList.toggle("active", active);
+						tab.setAttribute("aria-selected", String(active));
+					});
+
+					const showCanvas = viewName === "graph" || viewName === "journey";
+					canvasWrap.classList.toggle("hidden", !showCanvas);
+					graphToolbar.classList.toggle("hidden", viewName !== "graph");
+					journeyDock.classList.toggle("visible", viewName === "journey");
+					inspector.style.display = showCanvas ? "" : "none";
+					matrixView.classList.toggle("visible", viewName === "matrix");
+					markdownView.classList.toggle("visible", viewName === "markdown");
+
+					if (viewName === "journey") {
+						renderJourney();
+					} else if (viewName === "graph") {
+						updateGraphStyles();
+					} else if (viewName === "matrix") {
+						renderMatrix();
+					}
+				}
+
+				document.querySelectorAll(".nav-tab").forEach((tab) => {
+					tab.addEventListener("click", () => setView(tab.dataset.view));
+				});
+
+				graphSearch.addEventListener("input", () => {
+					state.search = graphSearch.value;
+					graphSearchClear.classList.toggle("visible", state.search.length > 0);
+					updateGraphStyles();
+				});
+
+				graphSearchClear.addEventListener("click", () => {
+					graphSearch.value = "";
+					state.search = "";
+					graphSearchClear.classList.remove("visible");
+					updateGraphStyles();
+				});
+
+				toggleLabelsBtn.addEventListener("click", () => {
+					state.showAllLabels = !state.showAllLabels;
+					toggleLabelsBtn.classList.toggle("active", state.showAllLabels);
+					updateGraphStyles();
+				});
+
+				toggleInspectorBtn.addEventListener("click", () => {
+					state.inspectorOpen ? closeInspector() : openInspector();
+				});
+				closeInspectorBtn.addEventListener("click", closeInspector);
+
+				/* =======================================================================
+				12. Journey Walkthrough Controller
+				======================================================================= */
+				function buildJourneyTabs() {
+					journeyTabs.innerHTML = "";
+					JOURNEYS.forEach((j, idx) => {
+						const btn = document.createElement("button");
+						btn.type = "button";
+						btn.className = `journey-pill ${idx === state.journeyIdx ? "active" : ""}`;
+						btn.textContent = j.name;
+						btn.addEventListener("click", () => {
+							state.journeyIdx = idx;
+							state.stepIdx = 0;
+							renderJourney(true);
+						});
+						journeyTabs.appendChild(btn);
+					});
+				}
+
+				function renderJourney(autoFocus = false) {
+					const j = JOURNEYS[state.journeyIdx];
+					const step = j.steps[state.stepIdx];
+
+					journeyTabs.querySelectorAll(".journey-pill").forEach((b, i) => {
+						b.classList.toggle("active", i === state.journeyIdx);
+					});
+
+					journeyStepNum.textContent = `STEP ${state.stepIdx + 1} / ${j.steps.length}`;
+					journeyStepTag.textContent = step.tag;
+					journeyStepTitle.textContent = step.title;
+					journeyStepDesc.textContent = step.desc;
+					journeyStepGuardrail.textContent = step.guardrail;
+
+					prevStepBtn.disabled = state.stepIdx === 0;
+					prevStepBtn.style.opacity = state.stepIdx === 0 ? "0.4" : "1";
+					nextStepBtn.textContent = state.stepIdx === j.steps.length - 1 ? "Restart ↺" : "Next →";
+
+					stepDots.innerHTML = "";
+					j.steps.forEach((_, i) => {
+						const dot = document.createElement("button");
+						dot.type = "button";
+						dot.className = `step-dot ${i === state.stepIdx ? "active" : ""}`;
+						dot.title = `Step ${i + 1}`;
+						dot.addEventListener("click", () => {
+							state.stepIdx = i;
+							renderJourney(false);
+						});
+						stepDots.appendChild(dot);
+					});
+
+					if (autoFocus) centerOnNodes(step.nodes);
+					updateGraphStyles();
+				}
+
+				prevStepBtn.addEventListener("click", () => {
+					if (state.stepIdx > 0) {
+						state.stepIdx--;
+						renderJourney(false);
+					}
+				});
+
+				nextStepBtn.addEventListener("click", () => {
+					const j = JOURNEYS[state.journeyIdx];
+					state.stepIdx = (state.stepIdx + 1) % j.steps.length;
+					renderJourney(false);
+				});
+
+				focusStepBtn.addEventListener("click", () => {
+					const step = JOURNEYS[state.journeyIdx].steps[state.stepIdx];
+					centerOnNodes(step.nodes);
+				});
+
+				window.addEventListener("keydown", (ev) => {
+					if (ev.target.tagName === "INPUT") return;
+					if (state.view === "journey") {
+						if (ev.key === "ArrowRight") nextStepBtn.click();
+						if (ev.key === "ArrowLeft") prevStepBtn.click();
+					}
+					if (ev.key === "Escape") {
+						state.selectedNodeId = null;
+						state.selectedEdgeId = null;
+						renderOverviewInspector();
+						updateGraphStyles();
+					}
+				});
+
+				/* =======================================================================
+				13. Relation Matrix View
+				======================================================================= */
+				function renderMatrix() {
+					const q = state.matrixSearch.trim().toLowerCase();
+					const rows = EDGES.filter((e) => {
+						if (!state.matrixCategories.has(e.cat)) return false;
+						if (!q) return true;
+						const src = nodeMap.get(e.from);
+						const dst = nodeMap.get(e.to);
+						const hay =
+							`${src.title} ${dst.title} ${e.label} ${e.detail} ${EDGE_CATEGORIES[e.cat].label}`.toLowerCase();
+						return hay.includes(q);
+					});
+
+					matrixCount.textContent = `${rows.length} / ${EDGES.length} relations`;
+					matrixBody.innerHTML = rows
+						.map((e) => {
+							const src = nodeMap.get(e.from);
+							const dst = nodeMap.get(e.to);
+							const cat = EDGE_CATEGORIES[e.cat];
+							return `
+            <tr>
+              <td><button type="button" class="matrix-node-btn" data-goto="${src.id}">${escapeHtml(src.title)}</button></td>
+              <td><span class="cat-tag" style="color:${cat.color}; background:${cat.color}18;">${cat.label}</span></td>
+              <td><button type="button" class="matrix-node-btn" data-goto="${dst.id}">${escapeHtml(dst.title)}</button></td>
+              <td style="font-family:var(--font-mono); color:var(--text-primary);">${escapeHtml(e.label)}</td>
+              <td>${escapeHtml(e.detail)}</td>
+            </tr>`;
+						})
+						.join("");
+
+					matrixBody.querySelectorAll("[data-goto]").forEach((btn) => {
+						btn.addEventListener("click", () => {
+							setView("graph");
+							selectNode(btn.dataset.goto, true);
+						});
+					});
+				}
+
+				matrixSearch.addEventListener("input", () => {
+					state.matrixSearch = matrixSearch.value;
+					renderMatrix();
+				});
+
+				/* =======================================================================
+				14. Complete workflow.md (Mermaid) Generator + Clipboard Export
+				======================================================================= */
+				function generateWorkflowMarkdown() {
+					const lines = [];
+					lines.push("# claude-config — Workflow & Architecture Relations");
+					lines.push("");
+					lines.push(
+						"Stack-agnostic, human-steered Claude Code configuration: 80-line `CLAUDE.global.md` (11 Code Shape criteria,",
+					);
+					lines.push(
+						"precedence first), 6 single-file skills, 1 staged-only `gitleaks` hook (`hooks/commit-scan`), `.scratch/work.md`",
+					);
+					lines.push("handoffs, and OS sandbox isolation.");
+					lines.push("");
+					lines.push("## Complete Architecture & Relation Diagram");
+					lines.push("");
+					lines.push("```mermaid");
+					lines.push("flowchart TB");
+					lines.push("");
+					lines.push("  %% Zone 1: Entry Profiles & Trust Boundaries");
+					lines.push('  subgraph Z1["1. Entry Profiles & Trust Boundaries"]');
+					lines.push('    aliases["shell/claude-aliases.sh<br/>(sourced by shell startup file)"]');
+					lines.push(
+						'    trusted["claude (Trusted Default)<br/>auto mode · allowUnsandboxed: true · idleCompaction: true"]',
+					);
+					lines.push('    ro["claude-ro (Untrusted RO)<br/>--restricted --strict-mcp-config --permission-mode plan"]');
+					lines.push(
+						'    sbx["claude-sandbox (Untrusted Exec)<br/>--setting-sources user · allowUnsandboxed: false<br/>disableSkillShellExecution: true · ENV_SCRUB=1"]',
+					);
+					lines.push("  end");
+					lines.push("");
+					lines.push("  %% Zone 2: Main Human-Steered Workflow");
+					lines.push('  subgraph Z2["2. Main Human-Steered Workflow"]');
+					lines.push('    human(("Human<br/>Driver & Gatekeeper"))');
+					lines.push('    bp["/blueprint<br/>Uncapped Qs/rounds �� no code"]');
+					lines.push('    clr["/clear<br/>autoCompact: false · idleCompaction: true · autoMemory: false"]');
+					lines.push('    imp["/implement<br/>Brief -> Vertical TDD -> uncommitted (handoff on ask)"]');
+					lines.push('    rev["Review<br/>git diff · /code-review · /simplify · 11 Code Shape criteria"]');
+					lines.push('    cmt["/commit<br/>format -> check (skip if missing) -> add -- paths -> commit"]');
+					lines.push("  end");
+					lines.push("");
+					lines.push("  %% Zone 3: Side Loops & Utilities");
+					lines.push('  subgraph Z3["3. Side Loops & Utilities"]');
+					lines.push('    diag["diagnose (ONLY model-invoked)<br/>loop -> minimise -> ≤5 hypotheses -> fix"]');
+					lines.push('    adhoc["Ad-hoc Request<br/>80-line CLAUDE.global.md Steering brief"]');
+					lines.push('    swa["/say-what-again<br/>0 tools · ASD-STE100 plain English"]');
+					lines.push('    aw["/agent-writing<br/>skills · CLAUDE.md · .claude/rules"]');
+					lines.push("  end");
+					lines.push("");
+					lines.push("  %% Zone 4: Project Layer & State Artifacts");
+					lines.push('  subgraph Z4["4. Project Layer & State Artifacts"]');
+					lines.push('    work[(".scratch/work.md<br/>Goal · Plan [ ]/[x] · Handoff")]');
+					lines.push('    contract[(".claude/contract<br/>check · test_all · test_one · lint · format")]');
+					lines.push('    glossary[("GLOSSARY.md<br/>Project domain terms")]');
+					lines.push('    adr[("docs/adr/<br/>Optional decision records")]');
+					lines.push(
+						'    proj["Project CLAUDE.md & .claude/rules/<br/>Overrides Global CLAUDE.md · local settings.json"]',
+					);
+					lines.push('    git[("Git Working Tree & History")]');
+					lines.push("  end");
+					lines.push("");
+					lines.push("  %% Zone 5: Safety, Hooks & Sandbox");
+					lines.push('  subgraph Z5["5. Safety, Hooks & Sandbox Boundary"]');
+					lines.push('    cscan["hooks/commit-scan<br/>PreToolUse Bash(git commit *) · onFailure: block"]');
+					lines.push('    gitleaks["gitleaks<br/>--pre-commit --staged --redact · exit 2 blocks"]');
+					lines.push('    ask{"permissions.ask<br/>git commit · git push · Edit(.claude/contract)"}');
+					lines.push(
+						'    deny["permissions.deny (Read Tool)<br/>21 rules · carve-outs !.env.example/sample/template/dist"]',
+					);
+					lines.push(
+						'    bwrap["sandbox.filesystem.denyRead (OS Sandbox)<br/>10 concrete credential paths · failIfUnavailable: true"]',
+					);
+					lines.push("  end");
+					lines.push("");
+					lines.push("  %% Zone 6: Source Repo & Install Pipeline");
+					lines.push('  subgraph Z6["6. Source Repo & Install Pipeline"]');
+					lines.push('    repo["claude-config Repo<br/>80-line CLAUDE.global.md · 6 skills · commit-scan · snippet"]');
+					lines.push('    inst["install.sh<br/>POSIX sh + jq deep-merge & array union"]');
+					lines.push('    global["~/.claude/ (Live Global Layer)<br/>Hot-reloads · never edited in-session"]');
+					lines.push("  end");
+					lines.push("");
+					lines.push("  %% --- Flow & Invocation ---");
+					lines.push('  aliases -->|"defines"| ro');
+					lines.push('  aliases -->|"defines _claude_sandbox"| sbx');
+					lines.push('  human -->|"claude"| trusted');
+					lines.push('  human -->|"claude-ro"| ro');
+					lines.push('  human -->|"claude-sandbox"| sbx');
+					lines.push('  human -->|"starts"| bp');
+					lines.push('  bp -->|"Next: /clear"| clr');
+					lines.push('  clr -->|"fresh /implement"| imp');
+					lines.push('  human -->|"1-sentence task"| imp');
+					lines.push('  imp -->|"uncommitted diff"| rev');
+					lines.push('  rev -->|"ready -> /commit"| cmt');
+					lines.push('  cmt -->|"Next: /clear, /implement or /blueprint"| clr');
+					lines.push('  human -->|"direct request"| adhoc');
+					lines.push('  human -->|"invokes"| swa');
+					lines.push('  human -->|"invokes"| aw');
+					lines.push('  adhoc -.->|"auto-triggers on bug/flaky/special-case"| diag');
+					lines.push('  imp -.->|"auto-triggers on unknown fail"| diag');
+					lines.push('  diag -->|"fix + regression test"| rev');
+					lines.push("");
+					lines.push("  %% --- Reads / Writes & Knowledge ---");
+					lines.push('  bp -.->|"reads existing; writes after approval"| work');
+					lines.push('  imp -.->|"reads; marks [x] & Handoff only on ask"| work');
+					lines.push('  clr -.->|"survives /clear"| work');
+					lines.push('  clr -.->|"survives /clear"| git');
+					lines.push('  cmt -.->|"reads uncommitted files & why (never edits)"| work');
+					lines.push('  bp -.->|"reads terms"| glossary');
+					lines.push('  bp -.->|"reads constraints"| adr');
+					lines.push('  bp -.->|"reads touched files"| git');
+					lines.push('  imp -.->|"uses verbatim"| glossary');
+					lines.push('  imp -.->|"checks before changing"| adr');
+					lines.push('  swa -.->|"preserves verbatim"| glossary');
+					lines.push('  swa -.->|"0-tool plain restatement"| human');
+					lines.push('  rev -.->|"Code Shape #5"| glossary');
+					lines.push('  cmt -->|"git add -- paths; separate git commit"| git');
+					lines.push('  diag -.->|"git bisect run"| git');
+					lines.push('  proj -.->|".claude/rules/agent-writing.md"| aw');
+					lines.push("");
+					lines.push("  %% --- Contract Verbs ---");
+					lines.push('  imp ==>|"check / test_one / test_all / lint (proposes if missing)"| contract');
+					lines.push('  cmt ==>|"format -> check (skips if missing)"| contract');
+					lines.push('  diag ==>|"test_one / check / test_all (proposes if missing)"| contract');
+					lines.push('  adhoc ==>|"reads 5 verbs (proposes if missing)"| contract');
+					lines.push("");
+					lines.push("  %% --- Human Gates ---");
+					lines.push('  bp -.->|"Uncapped Qs & plan approval"| human');
+					lines.push('  imp -.->|"Brief & handoff gates"| human');
+					lines.push('  adhoc -.->|"pre-edit Brief wait"| human');
+					lines.push('  diag -.->|"≤5 hypotheses; revert & wait for fix"| human');
+					lines.push('  rev -.->|"diff review & handoff choice"| human');
+					lines.push('  cmt -.->|"file list, left-out & message"| human');
+					lines.push('  contract -->|"Edit(.claude/contract)"| ask');
+					lines.push('  ask -->|"prompts"| human');
+					lines.push('  human -->|"runs with Claude closed"| inst');
+					lines.push("");
+					lines.push("  %% --- Safety, Hooks & Sandbox ---");
+					lines.push('  cmt -->|"PreToolUse hook"| cscan');
+					lines.push('  cscan -->|"runs from repo root"| gitleaks');
+					lines.push('  gitleaks -->|"scans staged only; exit 2 blocks"| git');
+					lines.push('  cmt -->|"Bash(git commit *)"| ask');
+					lines.push('  git -->|"Bash(git push *)"| ask');
+					lines.push('  trusted -->|"OS sandbox + retry"| bwrap');
+					lines.push('  trusted -->|"Read denies"| deny');
+					lines.push('  sbx -->|"strict sandbox (no retry)"| bwrap');
+					lines.push('  sbx -.->|"skips project CLAUDE.md / MCP / settings"| proj');
+					lines.push('  ro -.->|"plan-only, no commands/settings/MCP"| proj');
+					lines.push('  bwrap -.->|"blocks live dir writes"| global');
+					lines.push('  bwrap -.->|"denies .claude/settings.json writes"| proj');
+					lines.push("");
+					lines.push("  %% --- Install & Precedence ---");
+					lines.push('  repo -->|"ships files"| inst');
+					lines.push('  inst -->|"copy + jq merge + CLAUDE.md.bak"| global');
+					lines.push('  global -->|"hot-reloads config"| trusted');
+					lines.push('  global -->|"--setting-sources user"| sbx');
+					lines.push('  global -.->|"11 Code Shape criteria"| rev');
+					lines.push('  proj -.->|"overrides Global CLAUDE.md"| global');
+					lines.push('  global -->|"registers"| cscan');
+					lines.push('  global -->|"installs"| deny');
+					lines.push('  global -->|"installs"| bwrap');
+					lines.push('  global -->|"installs"| ask');
+					lines.push("```");
+					lines.push("");
+					lines.push("## Complete Relation Matrix");
+					lines.push("");
+					lines.push("| Source | Layer | Target | Relation | Condition / Guardrail |");
+					lines.push("|---|---|---|---|---|");
+					for (const e of EDGES) {
+						const src = nodeMap.get(e.from).title;
+						const dst = nodeMap.get(e.to).title;
+						const cat = EDGE_CATEGORIES[e.cat].label;
+						lines.push(`| \`${src}\` | ${cat} | \`${dst}\` | ${e.label} | ${e.detail} |`);
+					}
+					return lines.join("\n");
+				}
+
+				const workflowMdText = generateWorkflowMarkdown();
+				mdContent.textContent = workflowMdText;
+
+				copyMdBtn.addEventListener("click", () => {
+					try {
+						const ta = document.createElement("textarea");
+						ta.value = workflowMdText;
+						ta.setAttribute("readonly", "");
+						ta.style.position = "fixed";
+						ta.style.top = "-9999px";
+						document.body.appendChild(ta);
+						ta.select();
+						const ok = document.execCommand("copy");
+						document.body.removeChild(ta);
+						showToast(ok ? "Copied workflow.md to clipboard" : "Select and copy the text block manually");
+					} catch (err) {
+						showToast("Copy failed — select and copy from the block");
+					}
+				});
+
+				downloadMdBtn.addEventListener("click", () => {
+					try {
+						const blob = new Blob([workflowMdText], { type: "text/markdown;charset=utf-8" });
+						const url = URL.createObjectURL(blob);
+						const a = document.createElement("a");
+						a.href = url;
+						a.download = "workflow.md";
+						document.body.appendChild(a);
+						a.click();
+						document.body.removeChild(a);
+						setTimeout(() => URL.revokeObjectURL(url), 1000);
+						showToast("Downloaded workflow.md");
+					} catch (err) {
+						showToast("Download blocked in this preview — use Copy instead");
+					}
+				});
+
+				/* =======================================================================
+				15. Initialization
+				======================================================================= */
+				function init() {
+					buildGraph();
+					buildFilterPills(layerPills, state.activeCategories, updateGraphStyles);
+					buildFilterPills(matrixPills, state.matrixCategories, renderMatrix);
+					buildJourneyTabs();
+					renderOverviewInspector();
+					renderMatrix();
+					toggleInspectorBtn.classList.add("active");
+					if (window.innerWidth <= 900) closeInspector();
+					fitView();
+					updateGraphStyles();
+				}
+
+				window.addEventListener("resize", () => {
+					if (window.innerWidth <= 900 && !state.selectedNodeId && !state.selectedEdgeId) {
+						closeInspector();
+					}
+				});
+
+				init();
+			})();
+		</script>
+	</body>
+</html>

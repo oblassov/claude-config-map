@@ -1,0 +1,56 @@
+# Glossary
+
+The words this project uses for its own concepts, with their exact meanings. Use these words, in these senses,
+in conversation, code, comments and commit messages.
+
+## Node
+
+One box in the diagram: a file, profile, skill, artifact or other part of `claude-config`. Each node is an entry
+of `NODES` with an `id`, a `zone`, a **Node type** and a fixed position.
+
+- **Avoid:** "component" (the screen uses it as a label: the overview line "28 components" and the edge
+  inspector heading "Connected Components", which lists the edge's two nodes).
+
+## Node type
+
+The `type` field of a **Node**: workflow, utility, gate, artifact, safety or config. It sets the node's color
+(`NODE_COLORS`).
+
+- **Not to be confused with:** **Category**. The words "gate" and "safety" name both a node type and a category.
+
+## Edge
+
+A directed connection from one **Node** to another: an entry of `EDGES` with an `id` (`e01`…), `from`, `to`, a
+**Category**, a `label` and a `detail`.
+
+- **Avoid:** "relation" (the screen shows it as a label, for example "69 relations" and "Outgoing Relations").
+
+## Category
+
+The kind of an **Edge**: flow, io, contract, gate, safety or install. Each is a key of `EDGE_CATEGORIES`, and
+the edge's `cat` field holds it. The filter pills show and hide edges by category.
+
+- **Avoid:** "layer" for this meaning (the screen labels categories "Layers", "Relation Layers" and "Layer").
+
+## Layer
+
+A level of the `claude-config` configuration that this diagram describes: the global layer (the installed
+`~/.claude/` files) or the project layer (a repository's own `CLAUDE.md`, `.claude/rules/` and
+`.claude/contract`).
+
+- **Not to be confused with:** **Category**; the SVG groups `zonesLayer`, `edgesLayer` and `nodesLayer`, which
+  are drawing order only.
+
+## Zone
+
+One of the six labelled background rectangles in `ZONES`, which group nodes by role. Each **Node** belongs to
+exactly one zone and is placed inside its rectangle.
+
+## Journey
+
+One of the five guided walkthroughs in `JOURNEYS`, shown in the "Journey Walkthrough" tab. A journey is an
+ordered list of **Step**s.
+
+## Step
+
+One stage of a **Journey**: a `tag`, `title`, `desc`, `guardrail`, and the node ids and edge ids it highlights.
