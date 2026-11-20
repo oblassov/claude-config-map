@@ -1476,7 +1476,7 @@
 					io: {
 						label: "Reads / Writes",
 						color: NODE_COLORS.artifact,
-						desc: "File I/O to .scratch/work.md, GLOSSARY.md, docs/adr/ & git",
+						desc: "Reads and writes of .scratch/work.md, GLOSSARY.md, docs/adr/, git & rule files",
 					},
 					contract: {
 						label: "Contract Verbs",
@@ -1568,7 +1568,7 @@
 						subtitle: "Sourced by shell startup file for untrusted repos",
 						meta: "POSIX sh · defines claude-ro & claude-sandbox",
 						path: "shell/claude-aliases.sh",
-						x: 75,
+						x: 585,
 						y: 74,
 						w: 335,
 						h: 102,
@@ -1589,7 +1589,7 @@
 						subtitle: "auto mode · OS sandbox · unsandboxed retry prompt",
 						meta: "allowUnsandboxed: true · idleCompaction: true · autoCompact: false",
 						path: "~/.claude/settings.json",
-						x: 505,
+						x: 75,
 						y: 74,
 						w: 465,
 						h: 102,
@@ -2259,6 +2259,22 @@
 						detail: "Ends with Next: /implement the next chunk, /blueprint for a new change, or /clear to start fresh.",
 					},
 					{
+						id: "e70",
+						from: "skill-commit",
+						to: "skill-blueprint",
+						cat: "flow",
+						label: "Next: /blueprint",
+						detail: "Ends with a Next line that offers /blueprint for a new change.",
+					},
+					{
+						id: "e71",
+						from: "skill-commit",
+						to: "skill-implement",
+						cat: "flow",
+						label: "Next: /implement",
+						detail: "Ends with a Next line that offers /implement for the next chunk.",
+					},
+					{
 						id: "e13",
 						from: "human",
 						to: "adhoc",
@@ -2273,6 +2289,15 @@
 						cat: "flow",
 						label: "/say-what-again",
 						detail: "User-invoked request to restate the previous reply in ASD-STE100 plain technical English.",
+					},
+					{
+						id: "e33",
+						from: "skill-saywhat",
+						to: "human",
+						cat: "flow",
+						label: "plain restatement",
+						detail:
+							"Zero-tool, read-only ASD-STE100 restatement adding/dropping nothing and keeping closing question or Next: line.",
 					},
 					{
 						id: "e15",
@@ -2308,8 +2333,40 @@
 						label: "fix + regression test",
 						detail: "After approved root-cause fix passes test_all and DIAGNOSE: logs are removed, proceeds to review.",
 					},
+					{
+						id: "e46",
+						from: "human",
+						to: "install-sh",
+						cat: "flow",
+						label: "runs in terminal",
+						detail: "Human runs ./install.sh from a normal terminal with no Claude Code session open.",
+					},
 
 					// --- READS / WRITES ---
+					{
+						id: "e34",
+						from: "skill-blueprint",
+						to: "art-git",
+						cat: "io",
+						label: "reads code & tests",
+						detail: "Reads touched files and tests before asking so questions ask only for decisions, not code facts.",
+					},
+					{
+						id: "e24",
+						from: "skill-blueprint",
+						to: "art-glossary",
+						cat: "io",
+						label: "reads terms",
+						detail: "Reads GLOSSARY.md before asking; asks whenever a project term is missing or has two senses.",
+					},
+					{
+						id: "e28",
+						from: "skill-blueprint",
+						to: "art-adr",
+						cat: "io",
+						label: "reads constraints",
+						detail: "Reads docs/adr/ when present before cutting chunks.",
+					},
 					{
 						id: "e19",
 						from: "skill-blueprint",
@@ -2318,15 +2375,6 @@
 						label: "reads / writes plan",
 						detail:
 							"Checks existing .scratch/work.md (asks replace vs. extend); writes Goal & Decisions, Plan ([ ] chunks), and Handoff only after approval.",
-					},
-					{
-						id: "e20",
-						from: "skill-implement",
-						to: "art-work",
-						cat: "io",
-						label: "reads; [x] on ask",
-						detail:
-							"Reads next [ ] chunk; does NOT edit .scratch/work.md until human asks to write the handoff (then marks [x] and rewrites ## Handoff).",
 					},
 					{
 						id: "e21",
@@ -2345,21 +2393,13 @@
 						detail: "Git history and working tree serve as ground truth across /clear.",
 					},
 					{
-						id: "e23",
-						from: "skill-commit",
+						id: "e20",
+						from: "skill-implement",
 						to: "art-work",
 						cat: "io",
-						label: "reads files & why (RO)",
+						label: "reads; [x] on ask",
 						detail:
-							"Reads uncommitted file list from handoff and rationale for commit body; NEVER edits, stages, or cites .scratch/.",
-					},
-					{
-						id: "e24",
-						from: "skill-blueprint",
-						to: "art-glossary",
-						cat: "io",
-						label: "reads terms",
-						detail: "Reads GLOSSARY.md before asking; asks whenever a project term is missing or has two senses.",
+							"Reads next [ ] chunk; does NOT edit .scratch/work.md until human asks to write the handoff (then marks [x] and rewrites ## Handoff).",
 					},
 					{
 						id: "e25",
@@ -2370,22 +2410,6 @@
 						detail: "Uses GLOSSARY.md terms verbatim in code, test names, and briefs.",
 					},
 					{
-						id: "e26",
-						from: "skill-saywhat",
-						to: "art-glossary",
-						cat: "io",
-						label: "keeps verbatim",
-						detail: "Preserves GLOSSARY.md terms exactly as defined and explains every other label on first use.",
-					},
-					{
-						id: "e28",
-						from: "skill-blueprint",
-						to: "art-adr",
-						cat: "io",
-						label: "reads constraints",
-						detail: "Reads docs/adr/ when present before cutting chunks.",
-					},
-					{
 						id: "e29",
 						from: "skill-implement",
 						to: "art-adr",
@@ -2393,6 +2417,15 @@
 						label: "checks decisions",
 						detail:
 							"Reads relevant docs/adr/ record before changing what it decided; writes/edits ADRs only when asked.",
+					},
+					{
+						id: "e23",
+						from: "skill-commit",
+						to: "art-work",
+						cat: "io",
+						label: "reads files & why (RO)",
+						detail:
+							"Reads uncommitted file list from handoff and rationale for commit body; NEVER edits, stages, or cites .scratch/.",
 					},
 					{
 						id: "e30",
@@ -2412,6 +2445,41 @@
 						detail: "Uses git bisect run with the reproduction test when something that used to work stopped working.",
 					},
 					{
+						id: "e72",
+						from: "adhoc",
+						to: "art-glossary",
+						cat: "io",
+						label: "uses terms",
+						detail:
+							"Project knowledge: uses GLOSSARY.md terms exactly as defined; when a term is missing or has two senses, asks what it means.",
+					},
+					{
+						id: "e73",
+						from: "adhoc",
+						to: "art-adr",
+						cat: "io",
+						label: "checks decisions",
+						detail:
+							"Project knowledge: reads the relevant docs/adr/ record before changing what it decided; writes or changes a record only when the human asks.",
+					},
+					{
+						id: "e74",
+						from: "adhoc",
+						to: "art-git",
+						cat: "io",
+						label: "stages by path",
+						detail:
+							"Git: stages with git add -- <path>, never with git add -A, git add ., git commit -a or a glob; never stages .scratch/; stages and commits in separate Bash calls.",
+					},
+					{
+						id: "e26",
+						from: "skill-saywhat",
+						to: "art-glossary",
+						cat: "io",
+						label: "keeps verbatim",
+						detail: "Preserves GLOSSARY.md terms exactly as defined and explains every other label on first use.",
+					},
+					{
 						id: "e32",
 						from: "art-projrules",
 						to: "skill-agentwriting",
@@ -2419,23 +2487,6 @@
 						label: "path-scoped rule",
 						detail:
 							".claude/rules/agent-writing.md requires reading and following skills/agent-writing/SKILL.md before editing skills/**, CLAUDE*.md, or .claude/rules/**.",
-					},
-					{
-						id: "e33",
-						from: "skill-saywhat",
-						to: "human",
-						cat: "io",
-						label: "plain restatement",
-						detail:
-							"Zero-tool, read-only ASD-STE100 restatement adding/dropping nothing and keeping closing question or Next: line.",
-					},
-					{
-						id: "e34",
-						from: "skill-blueprint",
-						to: "art-git",
-						cat: "io",
-						label: "reads code & tests",
-						detail: "Reads touched files and tests before asking so questions ask only for decisions, not code facts.",
 					},
 
 					// --- CONTRACT VERBS ---
@@ -2496,6 +2547,24 @@
 							"Shows Brief (with non-abstractions & seam) before first edit; stops if brief/seam is wrong; after review, writes handoff only if asked.",
 					},
 					{
+						id: "e43",
+						from: "review",
+						to: "human",
+						cat: "gate",
+						label: "diff & handoff choice",
+						detail:
+							"Human inspects diff + /code-review + /simplify, chooses handoff-then-commit or direct /commit, and serves as backstop for guarded files.",
+					},
+					{
+						id: "e68",
+						from: "skill-commit",
+						to: "human",
+						cat: "gate",
+						label: "file list & message",
+						detail:
+							"Shows chosen files, left-out files, and commit message; asks before proceeding if unexpected files are staged or a file’s place is unclear.",
+					},
+					{
 						id: "e41",
 						from: "adhoc",
 						to: "human",
@@ -2514,15 +2583,6 @@
 							"Shows ≤5 ranked hypotheses; reverts experiments, shows root cause + smallest fix, and waits before changing production code.",
 					},
 					{
-						id: "e43",
-						from: "review",
-						to: "human",
-						cat: "gate",
-						label: "diff & handoff choice",
-						detail:
-							"Human inspects diff + /code-review + /simplify, chooses handoff-then-commit or direct /commit, and serves as backstop for guarded files.",
-					},
-					{
 						id: "e44",
 						from: "perm-ask",
 						to: "human",
@@ -2538,23 +2598,6 @@
 						cat: "gate",
 						label: "Edit(.claude/contract)",
 						detail: "Every edit to .claude/contract prompts the human because the contract defines what passing means.",
-					},
-					{
-						id: "e46",
-						from: "human",
-						to: "install-sh",
-						cat: "gate",
-						label: "runs in terminal",
-						detail: "Human runs ./install.sh from a normal terminal with no Claude Code session open.",
-					},
-					{
-						id: "e68",
-						from: "skill-commit",
-						to: "human",
-						cat: "gate",
-						label: "file list & message",
-						detail:
-							"Shows chosen files, left-out files, and commit message; asks before proceeding if unexpected files are staged or a file’s place is unclear.",
 					},
 
 					// --- SAFETY & HOOKS ---
@@ -2767,7 +2810,7 @@
 								desc: "The human invokes /blueprint <change>. Before asking any question, Claude reads touched code, tests, GLOSSARY.md, docs/adr/, and any existing .scratch/work.md (asking whether to replace or extend it).",
 								guardrail: "Guardrail: Zero production or test code is written during /blueprint.",
 								nodes: ["human", "skill-blueprint", "art-glossary", "art-adr", "art-git", "art-work"],
-								edges: ["e06", "e24", "e28", "e34", "e19"],
+								edges: ["e06", "e34", "e24", "e28", "e19"],
 							},
 							{
 								tag: "DISCOVERY",
@@ -2802,7 +2845,7 @@
 								guardrail:
 									"Guardrail: Never weaken a failing test; if a test cannot be written at the seam, stop and propose another seam.",
 								nodes: ["skill-implement", "human", "art-work", "art-contract", "art-glossary", "art-adr"],
-								edges: ["e20", "e40", "e35", "e25", "e29"],
+								edges: ["e20", "e25", "e29", "e35", "e40"],
 							},
 							{
 								tag: "REVIEW & HANDOFF",
@@ -2811,7 +2854,7 @@
 								guardrail:
 									"Guardrail: .scratch/work.md is updated only when the human explicitly asks to write the handoff.",
 								nodes: ["skill-implement", "review", "human", "global-layer", "art-work"],
-								edges: ["e10", "e43", "e62", "e20"],
+								edges: ["e10", "e62", "e43", "e20"],
 							},
 							{
 								tag: "SAFE COMMIT",
@@ -2831,7 +2874,7 @@
 									"human",
 									"clear",
 								],
-								edges: ["e11", "e36", "e23", "e68", "e30", "e47", "e48", "e49", "e50", "e44", "e12"],
+								edges: ["e11", "e36", "e23", "e68", "e30", "e47", "e48", "e49", "e50", "e44", "e12", "e70", "e71"],
 							},
 						],
 					},
@@ -2862,7 +2905,7 @@
 								guardrail:
 									"Guardrail: A request naming the exact edit, or agreed earlier in the session, counts as approval.",
 								nodes: ["skill-implement", "human", "art-glossary"],
-								edges: ["e40", "e25"],
+								edges: ["e25", "e40"],
 							},
 							{
 								tag: "SLICE LOOP",
@@ -4169,10 +4212,10 @@
 					lines.push("");
 					lines.push("  %% Zone 1: Entry Profiles & Trust Boundaries");
 					lines.push('  subgraph Z1["1. Entry Profiles & Trust Boundaries"]');
-					lines.push('    aliases["shell/claude-aliases.sh<br/>(sourced by shell startup file)"]');
 					lines.push(
 						'    trusted["claude (Trusted Default)<br/>auto mode · allowUnsandboxed: true · idleCompaction: true"]',
 					);
+					lines.push('    aliases["shell/claude-aliases.sh<br/>(sourced by shell startup file)"]');
 					lines.push('    ro["claude-ro (Untrusted RO)<br/>--restricted --strict-mcp-config --permission-mode plan"]');
 					lines.push(
 						'    sbx["claude-sandbox (Untrusted Exec)<br/>--setting-sources user · allowUnsandboxed: false<br/>disableSkillShellExecution: true · ENV_SCRUB=1"]',

@@ -44,7 +44,7 @@ searching for its banner. All views render from the data in sections 1 and 2:
 - `ZONES`: six background rectangles in SVG coordinates.
 - `NODES`: each node has `id`, `zone`, `type`, `badge`, `title`, `subtitle`, `meta`, `path`, absolute `x/y/w/h`,
   `summary` and `rules`.
-- `EDGES`: each edge has `id` (`e01`…`e69`), `from`, `to`, `cat`, `label` and `detail`.
+- `EDGES`: each edge has `id` (`e01`…`e74`), `from`, `to`, `cat`, `label` and `detail`.
 - `JOURNEYS`: five walkthroughs. Each step lists the node ids and edge ids it highlights.
 
 The four tabs share this data:

@@ -23,7 +23,7 @@ The `type` field of a **Node**: workflow, utility, gate, artifact, safety or con
 A directed connection from one **Node** to another: an entry of `EDGES` with an `id` (`e01`…), `from`, `to`, a
 **Category**, a `label` and a `detail`.
 
-- **Avoid:** "relation" (the screen shows it as a label, for example "69 relations" and "Outgoing Relations").
+- **Avoid:** "relation" (the screen shows it as a label, for example "73 relations" and "Outgoing Relations").
 
 ## Category
 
