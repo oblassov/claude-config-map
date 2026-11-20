@@ -1617,7 +1617,7 @@
 						summary:
 							"Strict read-only inspection profile for untrusted codebases. Disables command execution, loads no settings file or MCP server, and starts in plan mode.",
 						rules: [
-							"<code>--restricted</code> removes command-running tools and prevents loading settings files.",
+							"<code>--restricted</code> removes command-running tools and <code>WebFetch</code>, confines file tools to the working directories, and ignores all settings files.",
 							"<code>--permission-mode plan</code> keeps the session read-only so edits are blocked.",
 							"<code>--strict-mcp-config</code> prevents loading untrusted project MCP servers.",
 						],
@@ -1638,7 +1638,7 @@
 						summary:
 							"Hardened command-execution profile for untrusted repos when you need builds or tests to run inside the OS sandbox.",
 						rules: [
-							"<code>--setting-sources user --strict-mcp-config</code> loads user settings only and skips project <code>CLAUDE.md</code>, MCP servers, and project settings.",
+							"<code>--setting-sources user --strict-mcp-config</code> loads user settings only and skips project settings, project <code>.claude/rules/</code> and MCP servers. The project <code>CLAUDE.md</code> is not loaded into context, still readable by file tools.",
 							"Overrides <code>allowUnsandboxedCommands: false</code> and <code>disableSkillShellExecution: true</code> via inline <code>--settings</code> JSON.",
 							"Sets <code>CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1</code> and unsets <code>GH_TOKEN</code> and <code>GITHUB_TOKEN</code>.",
 						],
@@ -1705,7 +1705,7 @@
 							"Clean context boundary between planning and chunks. Prevents context rot while avoiding surprise mid-task compactions.",
 						rules: [
 							"<code>.scratch/work.md</code> and <code>git</code> are the ONLY state that survives <code>/clear</code>.",
-							"<code>autoCompactEnabled: false</code> and <code>autoMemoryEnabled: false</code> prevent silent mid-edit compaction and hidden memory drift (<code>idleCompaction: true</code> compacts only when idle).",
+							"The settings snippet sets <code>autoCompactEnabled: false</code> and <code>autoMemoryEnabled: false</code>; <code>idleCompaction: true</code> compacts only when idle.",
 							"Recommended after <code>/blueprint</code> and optionally after <code>/commit</code> (with handoff written).",
 						],
 					},
@@ -1768,7 +1768,7 @@
 						summary:
 							"Turns the reviewed change into one clean commit explaining why, using separate staging and commit Bash calls.",
 						rules: [
-							"Runs <code>format</code> then <code>check</code>; skips missing contract or <code>none</code> verb and names it (never proposes a contract here); stops only if <code>check</code> fails.",
+							"Runs <code>format</code> then <code>check</code>; skips missing contract or <code>none</code> verb and names it (never proposes a contract here); stops when <code>check</code> fails.",
 							"Selects files changed in session + uncommitted files in handoff + formatted/new files; shows file list, left-out files, and message; asks if unexpected files are already staged.",
 							"Stages strictly via <code>git add -- &lt;paths&gt;</code> (verifies <code>git diff --cached --name-only</code>), then commits in a separate Bash call (<code>git commit -F -</code>) and checks <code>git log -1 --stat</code>.",
 							"Never edits <code>.scratch/work.md</code>, never stages <code>.scratch/</code>, never references <code>.scratch/</code> in messages.",
@@ -1854,7 +1854,7 @@
 						w: 268,
 						h: 118,
 						summary:
-							"Authoring guide for agent-loaded instruction files, triggered automatically inside claude-config by .claude/rules/agent-writing.md.",
+							"Authoring guide for agent-loaded instruction files. The user invokes it, and inside claude-config the rule file .claude/rules/agent-writing.md makes the agent read it before editing skills/**, CLAUDE*.md or .claude/rules/**.",
 						rules: [
 							"Write orders with targets, lead with deciding words, point to sources instead of copying, and cut anything the agent already follows untold.",
 							'Keep a "done" line only when listing all checkable end conditions; handle missing prerequisites via partial work + named skip.',
@@ -1870,7 +1870,7 @@
 						badge: "STATE FILE",
 						title: ".scratch/work.md",
 						subtitle: "Goal & Decisions · Plan [ ]/[x] · Handoff",
-						meta: "Gitignored · sole cross-/clear plan state",
+						meta: "Gitignored in claude-config · sole cross-/clear plan state",
 						path: ".scratch/work.md",
 						x: 70,
 						y: 710,
@@ -1878,7 +1878,7 @@
 						h: 140,
 						summary: "The single ephemeral working file for a planned change. Survives /clear alongside git.",
 						rules: [
-							"<code>.scratch/</code> is in <code>.gitignore</code> and never staged or cited in commit messages.",
+							"<code>claude-config</code> gitignores <code>.scratch/</code>; the global rule is never to stage <code>.scratch/</code> or cite it in commit messages.",
 							"Written by <code>/blueprint</code> after approval; read by <code>/implement</code>, which marks <code>[x]</code> and rewrites <code>## Handoff</code> ONLY when the human asks after review.",
 							"Read-only to <code>/commit</code> (for uncommitted file list and commit-body rationale); never edited by <code>/commit</code>.",
 						],
@@ -1962,7 +1962,7 @@
 						rules: [
 							"In <code>claude-config</code>, <code>.claude/rules/agent-writing.md</code> activates on <code>skills/**</code>, <code>CLAUDE*.md</code>, <code>.claude/rules/**</code>.",
 							"<code>CLAUDE.md</code> orders: never touch live config dir; source <code>tests/lib.sh</code>; only <code>git</code>/<code>jq</code> (+<code>gitleaks</code>) in shipped scripts; reread shipped files for tool names; edit <code>ask</code>-guarded files via file tools only.",
-							"Sandbox denies in-session writes to <code>.claude/settings.json</code> (show exact edit to human); skipped by <code>claude-sandbox</code>.",
+							"Claude Code's default sandbox denies in-session writes to <code>.claude/settings.json</code> (show exact edit to human); skipped by <code>claude-sandbox</code>.",
 						],
 					},
 					{
@@ -2083,10 +2083,10 @@
 						w: 565,
 						h: 162,
 						summary:
-							"OS-level containment for Bash and all subprocesses. Uses 10 concrete glob-free credential paths and blocks session writes to live config and project settings.",
+							"OS-level containment for Bash and all subprocesses. Uses 10 concrete glob-free credential paths for denyRead. Claude Code's default sandbox also denies session writes to live config and project settings.",
 						rules: [
 							"Masks <code>~/.ssh</code>, <code>~/.gnupg</code>, <code>~/.aws</code>, <code>~/.azure</code>, <code>~/.config/gcloud</code>, <code>~/.kube</code>, <code>~/.config/gh</code>, <code>~/.docker/config.json</code>, <code>~/.netrc</code>, <code>~/.git-credentials</code>.",
-							"Blocks in-session writes to live <code>~/.claude/</code> and project <code>.claude/settings.json</code>.",
+							"Claude Code's default sandbox denies in-session writes to live <code>~/.claude/</code> and project <code>.claude/settings.json</code>; the snippet sets only <code>denyRead</code>.",
 							"<code>failIfUnavailable: true</code> refuses to start unsandboxed; <code>claude-sandbox</code> locks <code>allowUnsandboxedCommands: false</code>.",
 						],
 					},
@@ -2455,7 +2455,7 @@
 						cat: "contract",
 						label: "format -> check (skip if missing)",
 						detail:
-							"Runs format then check; skips missing contract or none verb and names it (never proposes a contract); stops only if check fails.",
+							"Runs format then check; skips missing contract or none verb and names it (never proposes a contract); stops when check fails.",
 					},
 					{
 						id: "e37",
@@ -2634,7 +2634,7 @@
 						cat: "safety",
 						label: "skips project config",
 						detail:
-							"--setting-sources user --strict-mcp-config prevents untrusted CLAUDE.md, MCP servers, and project settings from loading.",
+							"--setting-sources user --strict-mcp-config skips project settings, project .claude/rules/ and MCP servers. The project CLAUDE.md is not loaded into context, still readable by file tools.",
 					},
 					{
 						id: "e56",
@@ -2643,7 +2643,7 @@
 						cat: "safety",
 						label: "plan-only isolation",
 						detail:
-							"--restricted + --strict-mcp-config + --permission-mode plan loads no settings/MCP and blocks commands and edits.",
+							"--restricted + --strict-mcp-config + --permission-mode plan ignores all settings files and MCP servers and runs no commands, and plan mode blocks edits. --restricted also removes WebFetch and confines file tools to the working directories.",
 					},
 					{
 						id: "e57",
@@ -2652,7 +2652,7 @@
 						cat: "safety",
 						label: "blocks live dir write",
 						detail:
-							"OS sandbox prevents in-session writes to the live configuration directory (~/.claude/ or $CLAUDE_CONFIG_DIR).",
+							"Claude Code's default sandbox denies in-session writes to the live configuration directory (~/.claude/ or $CLAUDE_CONFIG_DIR).",
 					},
 					{
 						id: "e69",
@@ -2661,7 +2661,7 @@
 						cat: "safety",
 						label: "denies settings.json write",
 						detail:
-							"Sandbox denies in-session writes to .claude/settings.json; changes are shown to the human as exact edits to apply.",
+							"Claude Code's default sandbox denies in-session writes to .claude/settings.json; changes are shown to the human as exact edits to apply.",
 					},
 
 					// --- INSTALL & PRECEDENCE ---
@@ -2690,7 +2690,7 @@
 						cat: "install",
 						label: "loads global layer",
 						detail:
-							"Hot-reloads 76-line CLAUDE.md, 6 skills, commit-scan hook, auto mode, privacy flags, and skillOverrides.",
+							"Loads 76-line CLAUDE.md, 6 skills, commit-scan hook, auto mode, privacy flags, and skillOverrides.",
 					},
 					{
 						id: "e61",
@@ -2698,7 +2698,8 @@
 						to: "profile-sandbox",
 						cat: "install",
 						label: "user settings only",
-						detail: "Provides trusted user settings & denyRead list under --setting-sources user.",
+						detail:
+							"Provides the user settings under --setting-sources user: deny rules, ask rules, the commit-scan hook, the sandbox and env.",
 					},
 					{
 						id: "e62",
@@ -2716,7 +2717,7 @@
 						cat: "install",
 						label: "overrides CLAUDE.md",
 						detail:
-							"Lines 1–2 of CLAUDE.global.md: project CLAUDE.md, .claude/rules/, and .claude/contract override Global CLAUDE.md; global deny/ask settings still merge.",
+							"Lines 1–2 of CLAUDE.global.md: project CLAUDE.md, .claude/rules/, and .claude/contract override Global CLAUDE.md. Project settings merge with global settings, so a global deny or ask rule still applies (claude-config GLOSSARY.md, Project layer).",
 					},
 					{
 						id: "e64",
@@ -2782,14 +2783,14 @@
 								title: "Write .scratch/work.md & trigger /clear",
 								desc: "Only after approval does /blueprint write .scratch/work.md (Goal & Decisions, Plan with [ ] chunks, and initial Handoff), even for a one-chunk change, ending with Next: /clear, then /implement.",
 								guardrail:
-									"Guardrail: .scratch/work.md is gitignored and holds everything a fresh session needs after /clear.",
+									"Guardrail: claude-config gitignores .scratch/, the global rule is never to stage it, and .scratch/work.md holds everything a fresh session needs after /clear.",
 								nodes: ["skill-blueprint", "art-work", "clear"],
 								edges: ["e19", "e07"],
 							},
 							{
 								tag: "CONTEXT RESET",
 								title: "/clear resets the window cleanly",
-								desc: "Clearing flushes discovery context so implementation runs lean. Only .scratch/work.md and git survive the reset. autoCompactEnabled: false and autoMemoryEnabled: false avoid hidden state drift (idleCompaction: true handles idle windows).",
+								desc: "Clearing flushes discovery context so implementation runs lean. Only .scratch/work.md and git survive the reset. The settings snippet sets autoCompactEnabled: false and autoMemoryEnabled: false (idleCompaction: true handles idle windows).",
 								guardrail: "Guardrail: Only .scratch/work.md + git history/tree carry state across /clear.",
 								nodes: ["clear", "art-work", "art-git", "skill-implement"],
 								edges: ["e21", "e22", "e08"],
@@ -2876,7 +2877,7 @@
 								title: "Review & commit through staged secret scan",
 								desc: "Human reviews diff, runs /commit -> format & check -> shows file list & message -> separate git add -- <paths> and git commit -F - -> gitleaks staged scan -> harness commit prompt.",
 								guardrail:
-									"Guardrail: If .claude/contract is missing at commit time, /commit skips format/check and names them (never proposes a contract); stops only if check fails.",
+									"Guardrail: If .claude/contract is missing at commit time, /commit skips format/check and names them (never proposes a contract); stops when check fails.",
 								nodes: [
 									"review",
 									"human",
@@ -2963,7 +2964,7 @@
 							{
 								tag: "TIER 2: STRICT SANDBOX",
 								title: "claude-sandbox isolates settings, env & skills",
-								desc: "Runs with --setting-sources user --strict-mcp-config (skipping project CLAUDE.md, MCP, and settings), locks allowUnsandboxedCommands: false + disableSkillShellExecution: true, scrubs subprocess env, and unsets GH_TOKEN/GITHUB_TOKEN.",
+								desc: "Runs with --setting-sources user --strict-mcp-config (skipping project settings, project .claude/rules/ and MCP servers; the project CLAUDE.md is not loaded into context, still readable by file tools), locks allowUnsandboxedCommands: false + disableSkillShellExecution: true, scrubs subprocess env, and unsets GH_TOKEN/GITHUB_TOKEN.",
 								guardrail:
 									"Guardrail: Skills cannot run shell commands; untrusted repo configs cannot weaken the sandbox.",
 								nodes: ["profile-sandbox", "global-layer", "art-projrules", "sandbox-bwrap"],
@@ -2972,7 +2973,7 @@
 							{
 								tag: "DEFENSE IN DEPTH",
 								title: "Dual credential protection (Read denies + OS sandbox)",
-								desc: "permissions.deny guards built-in Read tools (21 rules with !.env.example/sample/template/dist carve-outs), while sandbox.filesystem.denyRead masks 10 concrete credential paths for Bash and blocks writes to ~/.claude/ and .claude/settings.json.",
+								desc: "permissions.deny guards built-in Read tools (21 rules with !.env.example/sample/template/dist carve-outs), while sandbox.filesystem.denyRead masks 10 concrete credential paths for Bash; Claude Code's default sandbox also denies writes to ~/.claude/ and .claude/settings.json.",
 								guardrail:
 									"Guardrail: failIfUnavailable: true ensures sessions never silently run without the OS sandbox.",
 								nodes: [
@@ -3003,7 +3004,7 @@
 							{
 								tag: "OFFLINE CUTOVER",
 								title: "Human runs ./install.sh with Claude closed",
-								desc: "Because the live config directory hot-reloads settings/hooks and the sandbox blocks in-session writes to ~/.claude/ and .claude/settings.json, the human runs ./install.sh from a normal terminal. Test installs point CLAUDE_CONFIG_DIR at a temp directory.",
+								desc: "Because the live config directory hot-reloads settings/hooks and Claude Code's default sandbox denies in-session writes to ~/.claude/ and .claude/settings.json, the human runs ./install.sh from a normal terminal. Test installs point CLAUDE_CONFIG_DIR at a temp directory.",
 								guardrail: "Guardrail: Sessions NEVER edit, install into, or test against live ~/.claude/.",
 								nodes: ["human", "install-sh", "sandbox-bwrap", "global-layer", "art-projrules"],
 								edges: ["e46", "e57", "e69"],
@@ -3028,7 +3029,7 @@
 							{
 								tag: "PRECEDENCE",
 								title: "Project layer overrides Global CLAUDE.md",
-								desc: "Lines 1–2 of CLAUDE.global.md state precedence up front: project CLAUDE.md, .claude/rules/, and .claude/contract override Global CLAUDE.md for that repo, while global deny/ask rules and OS sandbox still merge and enforce.",
+								desc: "Lines 1–2 of CLAUDE.global.md state precedence up front: project CLAUDE.md, .claude/rules/, and .claude/contract override Global CLAUDE.md for that repo. Project settings merge with global settings, so a global deny or ask rule still applies (claude-config GLOSSARY.md, Project layer).",
 								guardrail:
 									"Guardrail: Inside claude-config, .claude/rules/agent-writing.md routes skills/**, CLAUDE*.md, and .claude/rules/** edits through /agent-writing.",
 								nodes: ["art-projrules", "global-layer", "skill-agentwriting"],
