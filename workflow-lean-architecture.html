@@ -19,19 +19,8 @@
 				--text-secondary: #8b949e;
 				--text-muted: #6e7681;
 
-				/* Domain Color Coding */
-				--c-workflow: #3fb950;
-				/* User-invoked workflow skills & flow */
-				--c-utility: #58a6ff;
-				/* Model-invoked / utility skills & contract verbs */
-				--c-gate: #d29922;
-				/* Human gates, briefs, review & asks */
-				--c-artifact: #bc8cff;
-				/* Artifacts, state files, git & I/O */
-				--c-safety: #f85149;
-				/* Hooks, gitleaks, OS sandbox, deny, untrusted profiles */
-				--c-config: #79c0ff;
-				/* Source repo, install.sh, global layer & precedence */
+				/* Domain colors --c-workflow, --c-utility, --c-gate, --c-artifact, --c-safety and --c-config are written
+				   from NODE_COLORS by the script right after it defines them. */
 
 				--font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
 				--font-mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
@@ -100,7 +89,7 @@
 				height: 10px;
 				border-radius: 50%;
 				background: var(--c-workflow);
-				box-shadow: 0 0 10px rgba(63, 185, 80, 0.65);
+				box-shadow: 0 0 10px color-mix(in srgb, var(--c-workflow) 65%, transparent);
 				flex-shrink: 0;
 			}
 
@@ -226,6 +215,7 @@
 			}
 
 			.pill .swatch {
+				background: var(--pill-color);
 				width: 8px;
 				height: 8px;
 				border-radius: 50%;
@@ -316,29 +306,34 @@
 				white-space: nowrap;
 			}
 
-			.btn:hover {
+			.btn:hover:where(:not(:disabled)) {
 				background: var(--bg-hover);
 				border-color: var(--border-strong);
 			}
 
 			.btn:disabled {
 				opacity: 0.4;
+				cursor: default;
+			}
+
+			.btn-compact {
+				padding: 2px 7px;
 			}
 
 			.btn.active {
-				background: rgba(88, 166, 255, 0.14);
+				background: color-mix(in srgb, var(--c-utility) 14%, transparent);
 				border-color: var(--c-utility);
 				color: var(--c-utility);
 			}
 
 			.btn-primary {
-				background: rgba(63, 185, 80, 0.14);
+				background: color-mix(in srgb, var(--c-workflow) 14%, transparent);
 				border-color: var(--c-workflow);
 				color: var(--c-workflow);
 			}
 
 			.btn-primary:hover {
-				background: rgba(63, 185, 80, 0.24);
+				background: color-mix(in srgb, var(--c-workflow) 24%, transparent);
 			}
 
 			/* =========================================================================
@@ -398,13 +393,13 @@
 				font-weight: 700;
 				letter-spacing: 0.08em;
 				text-transform: uppercase;
-				fill: #8b949e;
+				fill: var(--text-secondary);
 			}
 
 			.zone-sub {
 				font-family: var(--font-sans);
 				font-size: 11px;
-				fill: #6e7681;
+				fill: var(--text-muted);
 			}
 
 			.edge-group {
@@ -477,7 +472,7 @@
 			}
 
 			.edge-label-bg {
-				fill: #0d1117;
+				fill: var(--bg-canvas);
 				stroke-width: 1;
 				rx: 4;
 				ry: 4;
@@ -488,7 +483,7 @@
 				font-family: var(--font-mono);
 				font-size: 10px;
 				font-weight: 600;
-				fill: #e6edf3;
+				fill: var(--text-primary);
 				text-anchor: middle;
 				dominant-baseline: central;
 			}
@@ -503,8 +498,8 @@
 			}
 
 			.node-card {
-				fill: #161b22;
-				stroke: #30363d;
+				fill: var(--bg-surface);
+				stroke: var(--border);
 				stroke-width: 1.25;
 				rx: 8;
 				ry: 8;
@@ -552,19 +547,19 @@
 				font-family: var(--font-mono);
 				font-size: 13px;
 				font-weight: 700;
-				fill: #e6edf3;
+				fill: var(--text-primary);
 			}
 
 			.node-subtitle {
 				font-family: var(--font-sans);
 				font-size: 11px;
-				fill: #8b949e;
+				fill: var(--text-secondary);
 			}
 
 			.node-meta {
 				font-family: var(--font-mono);
 				font-size: 10px;
-				fill: #6e7681;
+				fill: var(--text-muted);
 			}
 
 			/* Floating Zoom Controls */
@@ -638,6 +633,24 @@
 				display: flex;
 			}
 
+			.journey-header-row {
+				display: flex;
+				justify-content: space-between;
+				align-items: center;
+			}
+
+			.journey-header-label {
+				font-family: var(--font-mono);
+				font-size: 11px;
+				color: var(--text-muted);
+				text-transform: uppercase;
+				letter-spacing: 0.06em;
+			}
+
+			.journey-step-tag {
+				color: var(--c-utility);
+			}
+
 			.journey-header {
 				padding: 12px 14px;
 				border-bottom: 1px solid var(--border);
@@ -666,7 +679,7 @@
 			.journey-pill.active {
 				border-color: var(--c-workflow);
 				color: var(--c-workflow);
-				background: rgba(63, 185, 80, 0.12);
+				background: color-mix(in srgb, var(--c-workflow) 12%, transparent);
 			}
 
 			.journey-body {
@@ -787,7 +800,14 @@
 				background: var(--bg-elevated);
 			}
 
+			.inspector-heading {
+				min-width: 0;
+			}
+
 			.inspector-badge {
+				--badge-color: var(--c-config);
+				background: color-mix(in srgb, var(--badge-color) 16%, transparent);
+				color: var(--badge-color);
 				display: inline-block;
 				font-family: var(--font-mono);
 				font-size: 10px;
@@ -837,6 +857,14 @@
 				display: flex;
 				align-items: center;
 				justify-content: space-between;
+			}
+
+			.insp-meta {
+				font-family: var(--font-mono);
+				font-size: 11px;
+				color: var(--text-secondary);
+				margin: 0 0 8px 0;
+				overflow-wrap: anywhere;
 			}
 
 			.insp-summary {
@@ -919,7 +947,51 @@
 				color: var(--text-primary);
 			}
 
+			.rel-chip-label strong {
+				color: var(--text-primary);
+				font-family: var(--font-mono);
+				font-size: 11px;
+			}
+
+			.rel-none {
+				color: var(--text-muted);
+				font-size: 11.5px;
+				font-family: var(--font-mono);
+			}
+
+			.legend-row {
+				display: flex;
+				align-items: flex-start;
+				gap: 8px;
+				margin-bottom: 7px;
+			}
+
+			.legend-dot {
+				width: 9px;
+				height: 9px;
+				border-radius: 50%;
+				background: var(--dot-color);
+				margin-top: 4px;
+				flex-shrink: 0;
+			}
+
+			.legend-name {
+				font-family: var(--font-mono);
+				font-size: 11.5px;
+				color: var(--text-primary);
+			}
+
+			.legend-count {
+				color: var(--text-muted);
+			}
+
+			.legend-desc {
+				font-size: 11px;
+				color: var(--text-secondary);
+			}
+
 			.rel-chip-cat {
+				color: var(--chip-color);
 				font-family: var(--font-mono);
 				font-size: 9.5px;
 				text-transform: uppercase;
@@ -991,15 +1063,40 @@
 				z-index: 2;
 			}
 
+			.matrix-table th:nth-child(1) {
+				width: 18%;
+			}
+
+			.matrix-table th:nth-child(2) {
+				width: 13%;
+			}
+
+			.matrix-table th:nth-child(3) {
+				width: 18%;
+			}
+
+			.matrix-table th:nth-child(4) {
+				width: 19%;
+			}
+
+			.matrix-table th:nth-child(5) {
+				width: 32%;
+			}
+
+			.matrix-table td.matrix-label {
+				font-family: var(--font-mono);
+				color: var(--text-primary);
+			}
+
 			.matrix-table td {
 				padding: 9px 12px;
-				border-bottom: 1px solid #21262d;
+				border-bottom: 1px solid var(--bg-hover);
 				vertical-align: top;
 				color: var(--text-secondary);
 			}
 
 			.matrix-table tr:hover td {
-				background: rgba(88, 166, 255, 0.05);
+				background: color-mix(in srgb, var(--c-utility) 5%, transparent);
 			}
 
 			.matrix-node-btn {
@@ -1021,6 +1118,8 @@
 			}
 
 			.cat-tag {
+				color: var(--cat-color);
+				background: color-mix(in srgb, var(--cat-color) 9.4%, transparent);
 				display: inline-block;
 				font-family: var(--font-mono);
 				font-size: 10.5px;
@@ -1049,6 +1148,29 @@
 				overflow: hidden;
 			}
 
+			.md-card-title {
+				font-family: var(--font-mono);
+				font-weight: 700;
+				color: var(--text-primary);
+			}
+
+			.md-card-subtitle {
+				font-family: var(--font-mono);
+				font-size: 11px;
+				color: var(--text-secondary);
+				margin-left: 8px;
+			}
+
+			.offscreen {
+				position: fixed;
+				top: -9999px;
+			}
+
+			.md-card-actions {
+				display: flex;
+				gap: 8px;
+			}
+
 			.md-card-header {
 				display: flex;
 				align-items: center;
@@ -1067,7 +1189,7 @@
 				font-size: 12px;
 				line-height: 1.55;
 				color: #d0d7de;
-				background: #0d1117;
+				background: var(--bg-canvas);
 				overflow-x: auto;
 				white-space: pre;
 			}
@@ -1103,6 +1225,11 @@
 				font-weight: 700;
 				color: var(--text-primary);
 				margin-bottom: 4px;
+			}
+
+			.tt-cat {
+				color: var(--cat-color);
+				font-weight: 700;
 			}
 
 			.tt-label {
@@ -1205,25 +1332,16 @@
 					<!-- Journey Walkthrough Dock -->
 					<aside class="journey-dock" id="journeyDock" aria-label="Journey walkthrough controls">
 						<div class="journey-header">
-							<div style="display: flex; justify-content: space-between; align-items: center">
-								<span
-									style="
-										font-family: var(--font-mono);
-										font-size: 11px;
-										color: var(--text-muted);
-										text-transform: uppercase;
-										letter-spacing: 0.06em;
-									"
-									>Interactive Flow Tracer</span
-								>
-								<button type="button" class="btn" id="focusStepBtn" style="padding: 2px 7px">Focus Step</button>
+							<div class="journey-header-row">
+								<span class="journey-header-label">Interactive Flow Tracer</span>
+								<button type="button" class="btn btn-compact" id="focusStepBtn">Focus Step</button>
 							</div>
 							<div class="journey-tabs" id="journeyTabs"></div>
 						</div>
 						<div class="journey-body">
 							<div class="journey-step-counter">
 								<span id="journeyStepNum"></span>
-								<span id="journeyStepTag" style="color: var(--c-utility)"></span>
+								<span id="journeyStepTag" class="journey-step-tag"></span>
 							</div>
 							<h3 class="journey-step-title" id="journeyStepTitle"></h3>
 							<p class="journey-step-desc" id="journeyStepDesc"></p>
@@ -1252,13 +1370,8 @@
 				<!-- Right Inspector Drawer -->
 				<aside class="inspector" id="inspector" aria-label="Node and relation inspector">
 					<div class="inspector-header">
-						<div style="min-width: 0">
-							<span
-								class="inspector-badge"
-								id="inspBadge"
-								style="background: rgba(121, 192, 255, 0.16); color: var(--c-config)"
-								>OVERVIEW</span
-							>
+						<div class="inspector-heading">
+							<span class="inspector-badge" id="inspBadge">OVERVIEW</span>
 							<h2 class="inspector-title" id="inspTitle">claude-config Architecture</h2>
 							<div class="inspector-path" id="inspPath">Click any node or edge to inspect relations</div>
 						</div>
@@ -1288,11 +1401,11 @@
 						<table class="matrix-table">
 							<thead>
 								<tr>
-									<th style="width: 18%">Source</th>
-									<th style="width: 13%">Layer</th>
-									<th style="width: 18%">Target</th>
-									<th style="width: 19%">Relation</th>
-									<th style="width: 32%">Condition / Guardrail</th>
+									<th>Source</th>
+									<th>Layer</th>
+									<th>Target</th>
+									<th>Relation</th>
+									<th>Condition / Guardrail</th>
 								</tr>
 							</thead>
 							<tbody id="matrixBody"></tbody>
@@ -1306,20 +1419,10 @@
 						<div class="md-card">
 							<div class="md-card-header">
 								<div>
-									<span style="font-family: var(--font-mono); font-weight: 700; color: var(--text-primary)"
-										>workflow.md</span
-									>
-									<span
-										style="
-											font-family: var(--font-mono);
-											font-size: 11px;
-											color: var(--text-secondary);
-											margin-left: 8px;
-										"
-										>Complete lean architecture Mermaid diagram &amp; relation table</span
-									>
+									<span class="md-card-title">workflow.md</span>
+									<span class="md-card-subtitle">Complete lean architecture Mermaid diagram &amp; relation table</span>
 								</div>
-								<div style="display: flex; gap: 8px">
+								<div class="md-card-actions">
 									<button type="button" class="btn btn-primary" id="copyMdBtn">Copy workflow.md</button>
 									<button type="button" class="btn" id="downloadMdBtn">Download .md</button>
 								</div>
@@ -1358,31 +1461,41 @@
 					config: "#79c0ff",
 				};
 
+				// The CSS reads these as --c-<type>. Writing them here, not in init(), keeps the stylesheet working
+				// when a later statement of the script throws.
+				for (const [type, color] of Object.entries(NODE_COLORS)) {
+					document.documentElement.style.setProperty(`--c-${type}`, color);
+				}
+
 				const EDGE_CATEGORIES = {
-					flow: { label: "Flow", color: "#3fb950", desc: "Workflow transitions, invocation & /clear resets" },
+					flow: {
+						label: "Flow",
+						color: NODE_COLORS.workflow,
+						desc: "Workflow transitions, invocation & /clear resets",
+					},
 					io: {
 						label: "Reads / Writes",
-						color: "#bc8cff",
+						color: NODE_COLORS.artifact,
 						desc: "File I/O to .scratch/work.md, GLOSSARY.md, docs/adr/ & git",
 					},
 					contract: {
 						label: "Contract Verbs",
-						color: "#58a6ff",
+						color: NODE_COLORS.utility,
 						desc: "check, test_one, test_all, lint, format via .claude/contract",
 					},
 					gate: {
 						label: "Human Gates",
-						color: "#d29922",
+						color: NODE_COLORS.gate,
 						desc: "Briefs, approval waits, reviews, handoff choice & permissions.ask",
 					},
 					safety: {
 						label: "Safety & Hooks",
-						color: "#f85149",
+						color: NODE_COLORS.safety,
 						desc: "commit-scan, gitleaks, OS sandbox denyRead, permissions.deny & untrusted isolation",
 					},
 					install: {
 						label: "Install & Precedence",
-						color: "#79c0ff",
+						color: NODE_COLORS.config,
 						desc: "install.sh jq merge, live ~/.claude/ load & project overrides",
 					},
 				};
@@ -3122,7 +3235,7 @@
 							dx: "0",
 							dy: "0",
 							stdDeviation: "5",
-							"flood-color": "#58a6ff",
+							"flood-color": NODE_COLORS.utility,
 							"flood-opacity": "0.35",
 						}),
 					);
@@ -3455,7 +3568,7 @@
 					const dst = nodeMap.get(edge.to);
 					const cat = EDGE_CATEGORIES[edge.cat];
 					ttRoute.textContent = `${src.title}  →  ${dst.title}`;
-					ttLabel.innerHTML = `<span style="color:${cat.color}; font-weight:700;">[${cat.label}]</span> ${escapeHtml(edge.label)}`;
+					ttLabel.innerHTML = `<span class="tt-cat" style="--cat-color:${cat.color}">[${cat.label}]</span> ${escapeHtml(edge.label)}`;
 					ttDetail.textContent = edge.detail;
 					edgeTooltip.classList.add("visible");
 					positionEdgeTooltip(ev);
@@ -3493,8 +3606,7 @@
 
 				function setInspectorHeader(badge, color, title, path) {
 					inspBadge.textContent = badge;
-					inspBadge.style.background = `${color}28`;
-					inspBadge.style.color = color;
+					inspBadge.style.setProperty("--badge-color", color);
 					inspTitle.textContent = title;
 					inspPath.textContent = path;
 				}
@@ -3502,10 +3614,10 @@
 				// labelHtml is markup: callers escape the text they put in it.
 				function relChip({ jumpId, color, target, tag, labelHtml }) {
 					return `
-              <button type="button" class="rel-chip" data-jump="${jumpId}" style="--chip-color:${color};">
+              <button type="button" class="rel-chip" data-jump="${jumpId}" style="--chip-color:${color}">
                 <div class="rel-chip-top">
                   <span class="rel-chip-target">${escapeHtml(target)}</span>
-                  <span class="rel-chip-cat" style="color:${color};">${escapeHtml(tag)}</span>
+                  <span class="rel-chip-cat">${escapeHtml(tag)}</span>
                 </div>
                 <div class="rel-chip-label">${labelHtml}</div>
               </button>`;
@@ -3523,11 +3635,11 @@
 						.map(([k, v]) => {
 							const count = EDGES.filter((e) => e.cat === k).length;
 							return `
-            <div style="display:flex; align-items:flex-start; gap:8px; margin-bottom:7px;">
-              <span style="width:9px; height:9px; border-radius:50%; background:${v.color}; margin-top:4px; flex-shrink:0;"></span>
+            <div class="legend-row">
+              <span class="legend-dot" style="--dot-color:${v.color}"></span>
               <div>
-                <div style="font-family:var(--font-mono); font-size:11.5px; color:var(--text-primary);">${v.label} <span style="color:var(--text-muted);">(${count})</span></div>
-                <div style="font-size:11px; color:var(--text-secondary);">${v.desc}</div>
+                <div class="legend-name">${v.label} <span class="legend-count">(${count})</span></div>
+                <div class="legend-desc">${v.desc}</div>
               </div>
             </div>`;
 						})
@@ -3570,8 +3682,7 @@
 					const incoming = EDGES.filter((e) => e.to === nodeId);
 
 					const renderRelChips = (list, dir) => {
-						if (!list.length)
-							return `<div style="color:var(--text-muted); font-size:11.5px; font-family:var(--font-mono);">None</div>`;
+						if (!list.length) return `<div class="rel-none">None</div>`;
 						return list
 							.map((e) => {
 								const other = nodeMap.get(dir === "out" ? e.to : e.from);
@@ -3582,7 +3693,7 @@
 									color: cat.color,
 									target: `${arrow} ${other.title}`,
 									tag: cat.label,
-									labelHtml: `<strong style="color:var(--text-primary); font-family:var(--font-mono); font-size:11px;">${escapeHtml(e.label)}</strong> — ${escapeHtml(e.detail)}`,
+									labelHtml: `<strong>${escapeHtml(e.label)}</strong> — ${escapeHtml(e.detail)}`,
 								});
 							})
 							.join("");
@@ -3590,6 +3701,7 @@
 
 					inspBody.innerHTML = `
           <div class="insp-section">
+            <div class="insp-meta">${escapeHtml(n.meta)}</div>
             <p class="insp-summary">${escapeHtml(n.summary)}</p>
             <ul class="rule-list">
               ${n.rules.map((r) => `<li>${r}</li>`).join("")}
@@ -3780,7 +3892,7 @@
 						btn.className = `pill ${activeSet.has(key) ? "active" : ""}`;
 						btn.style.setProperty("--pill-color", info.color);
 						btn.title = `${info.desc} (Double-click to isolate)`;
-						btn.innerHTML = `<span class="swatch" style="background:${info.color};"></span>${info.label}`;
+						btn.innerHTML = `<span class="swatch"></span>${info.label}`;
 
 						btn.addEventListener("click", () => {
 							if (activeSet.has(key)) {
@@ -3972,9 +4084,9 @@
 							return `
             <tr>
               <td><button type="button" class="matrix-node-btn" data-goto="${src.id}">${escapeHtml(src.title)}</button></td>
-              <td><span class="cat-tag" style="color:${cat.color}; background:${cat.color}18;">${cat.label}</span></td>
+              <td><span class="cat-tag" style="--cat-color:${cat.color}">${cat.label}</span></td>
               <td><button type="button" class="matrix-node-btn" data-goto="${dst.id}">${escapeHtml(dst.title)}</button></td>
-              <td style="font-family:var(--font-mono); color:var(--text-primary);">${escapeHtml(e.label)}</td>
+              <td class="matrix-label">${escapeHtml(e.label)}</td>
               <td>${escapeHtml(e.detail)}</td>
             </tr>`;
 						})
@@ -4154,21 +4266,35 @@
 				const workflowMdText = generateWorkflowMarkdown();
 				mdContent.textContent = workflowMdText;
 
-				copyMdBtn.addEventListener("click", () => {
+				// The Clipboard API exists only in secure contexts and with the clipboard-write permission policy.
+				// Selecting the text in a hidden textarea copies without either.
+				function copyBySelection(str) {
+					const ta = document.createElement("textarea");
+					ta.value = str;
+					ta.setAttribute("readonly", "");
+					ta.className = "offscreen";
+					document.body.appendChild(ta);
 					try {
-						const ta = document.createElement("textarea");
-						ta.value = workflowMdText;
-						ta.setAttribute("readonly", "");
-						ta.style.position = "fixed";
-						ta.style.top = "-9999px";
-						document.body.appendChild(ta);
 						ta.select();
-						const ok = document.execCommand("copy");
+						return document.execCommand("copy");
+					} finally {
 						document.body.removeChild(ta);
-						showToast(ok ? "Copied workflow.md to clipboard" : "Select and copy the text block manually");
-					} catch (err) {
-						showToast("Copy failed — select and copy from the block");
 					}
+				}
+
+				copyMdBtn.addEventListener("click", async () => {
+					let copied;
+					try {
+						await navigator.clipboard.writeText(workflowMdText);
+						copied = true;
+					} catch {
+						try {
+							copied = copyBySelection(workflowMdText);
+						} catch {
+							copied = false;
+						}
+					}
+					showToast(copied ? "Copied workflow.md to clipboard" : "Select and copy the text block manually");
 				});
 
 				downloadMdBtn.addEventListener("click", () => {

@@ -95,7 +95,11 @@ function recordPageErrors(msg) {
 }
 
 async function evaluate(expression) {
-	const { result, exceptionDetails } = await devtools.send("Runtime.evaluate", { expression, returnByValue: true });
+	const { result, exceptionDetails } = await devtools.send("Runtime.evaluate", {
+		expression,
+		returnByValue: true,
+		awaitPromise: true,
+	});
 	if (exceptionDetails) {
 		throw new Error(`${expression}\nthrew: ${exceptionDetails.exception?.description ?? exceptionDetails.text}`);
 	}
@@ -317,4 +321,136 @@ test("workflow.md table relations read back as the Relation Matrix labels", asyn
 		cell.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("\\|", "|"),
 	);
 	assert.deepEqual(tableLabels, matrixLabels);
+});
+
+test("the inspector shows the full meta line of each node the canvas truncates", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	// The first .node-meta of a node is its "N rel" count; the last one is the meta line.
+	const canvasMeta = await evaluate(
+		`[...document.querySelectorAll("#nodesLayer .node-group")].map((g) => [g.dataset.id, [...g.querySelectorAll(".node-meta")].at(-1).textContent])`,
+	);
+	const truncated = canvasMeta.filter(([, shown]) => shown.endsWith("…"));
+	assert.ok(truncated.length > 0, "the canvas truncates no meta line, so this test checks nothing");
+	for (const [nodeId, shown] of truncated) {
+		await assertNoErrorsDuring(() => dispatchClick(`#nodesLayer .node-group[data-id="${nodeId}"]`));
+		const full = await text("#inspBody .insp-meta");
+		assert.ok(
+			full.startsWith(shown.slice(0, -1)) && full.length > shown.length - 1,
+			`${nodeId} shows "${shown}" on the canvas and "${full}" in the inspector`,
+		);
+	}
+});
+
+test("the copy button puts the workflow.md text on the clipboard", async () => {
+	await devtools.send("Browser.grantPermissions", { permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
+	// Reading the clipboard needs a focused document, which headless Chromium does not have by default.
+	await devtools.send("Emulation.setFocusEmulationEnabled", { enabled: true });
+	try {
+		await click(`.nav-tab[data-view="markdown"]`);
+		assert.equal(await clickCopyAndWaitForToast(), "Copied workflow.md to clipboard");
+		const copied = await evaluate(`navigator.clipboard.readText()`);
+		assert.equal(copied, await text("#mdContent"));
+	} finally {
+		await devtools.send("Emulation.setFocusEmulationEnabled", { enabled: false });
+	}
+});
+
+// The copy handler shows a toast when it finishes, so waiting for the toast waits for the asynchronous copy.
+// A toast stays visible for 2.4 s, so the previous test's toast is cleared first.
+async function clickCopyAndWaitForToast() {
+	await evaluate(`(() => {
+		const toast = document.getElementById("toast");
+		toast.classList.remove("visible");
+		toast.textContent = "";
+	})()`);
+	await assertNoErrorsDuring(() => click("#copyMdBtn"));
+	return waitForToast();
+}
+
+async function waitForToast() {
+	for (let attempt = 0; attempt < 50; attempt++) {
+		if (await evaluate(`document.getElementById("toast").classList.contains("visible")`)) return text("#toast");
+		await new Promise((resolve) => setTimeout(resolve, 20));
+	}
+	throw new Error("the copy button showed no toast");
+}
+
+// The Clipboard API is missing outside secure contexts, so the stub removes it the way such a page sees it.
+// execCommandBody holds the statements the stubbed document.execCommand("copy") runs.
+async function copyWithoutClipboardApi(execCommandBody) {
+	await click(`.nav-tab[data-view="markdown"]`);
+	await evaluate(`(() => {
+		window.__copiedTexts = [];
+		window.__realClipboard = Object.getOwnPropertyDescriptor(Navigator.prototype, "clipboard");
+		Object.defineProperty(Navigator.prototype, "clipboard", { configurable: true, get: () => undefined });
+		document.execCommand = (command) => {
+			if (command === "copy") window.__copiedTexts = [...document.querySelectorAll("textarea")].map((t) => t.value);
+			${execCommandBody}
+		};
+	})()`);
+	try {
+		const toast = await clickCopyAndWaitForToast();
+		return { copiedTexts: await evaluate(`window.__copiedTexts`), toast };
+	} finally {
+		await evaluate(`(() => {
+			Object.defineProperty(Navigator.prototype, "clipboard", window.__realClipboard);
+			delete document.execCommand;
+			delete window.__copiedTexts;
+			delete window.__realClipboard;
+		})()`);
+	}
+}
+
+test("the copy button falls back to a selected textarea when the Clipboard API is missing", async () => {
+	const { copiedTexts, toast } = await copyWithoutClipboardApi("return true;");
+	assert.deepEqual(copiedTexts, [await text("#mdContent")]);
+	assert.equal(toast, "Copied workflow.md to clipboard");
+});
+
+test("the copy button asks for a manual copy when the fallback fails too", async () => {
+	const { toast } = await copyWithoutClipboardApi("return false;");
+	assert.equal(toast, "Select and copy the text block manually");
+});
+
+test("the copy button asks for a manual copy when the fallback throws", async () => {
+	const { toast } = await copyWithoutClipboardApi(`throw new Error("blocked");`);
+	assert.equal(toast, "Select and copy the text block manually");
+});
+
+// Moves the mouse over the element, reads its computed style, and moves the mouse away again.
+async function hoveredStyle(selector, properties) {
+	const [x, y] = await evaluate(
+		`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`,
+	);
+	await devtools.send("Input.dispatchMouseEvent", { type: "mouseMoved", x, y });
+	// Buttons fade their hover background in, and computed style reports the value mid-fade.
+	await new Promise((resolve) => setTimeout(resolve, 300));
+	try {
+		return await evaluate(
+			`(() => { const s = getComputedStyle(document.querySelector(${JSON.stringify(selector)})); return ${JSON.stringify(properties)}.map((p) => s[p]); })()`,
+		);
+	} finally {
+		await devtools.send("Input.dispatchMouseEvent", { type: "mouseMoved", x: 0, y: 0 });
+	}
+}
+
+test("a disabled button shows no hover style", async () => {
+	await click(`.nav-tab[data-view="journey"]`);
+	await click("#journeyTabs .journey-pill");
+	assert.equal(await evaluate(`document.getElementById("prevStepBtn").disabled`), true, "Prev is enabled on step 1");
+	const properties = ["backgroundColor", "borderColor", "cursor"];
+	const [background, border, cursor] = await hoveredStyle("#prevStepBtn", properties);
+	const [plainBackground, plainBorder] = await evaluate(
+		`(() => { const s = getComputedStyle(document.getElementById("closeInspectorBtn")); return [s.backgroundColor, s.borderColor]; })()`,
+	);
+	assert.equal(background, plainBackground, "the disabled button gets the hover background");
+	assert.equal(border, plainBorder, "the disabled button gets the hover border");
+	assert.equal(cursor, "default");
+});
+
+test("a primary button keeps its own hover background", async () => {
+	await click(`.nav-tab[data-view="markdown"]`);
+	const [primary] = await hoveredStyle("#copyMdBtn", ["backgroundColor"]);
+	const [plain] = await hoveredStyle("#downloadMdBtn", ["backgroundColor"]);
+	assert.notEqual(primary, plain, "Copy workflow.md hovers like a plain button");
 });

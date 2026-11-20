@@ -8,6 +8,8 @@ The whole project is one self-contained file, `workflow-lean-architecture.html`.
 `claude-config` architecture: a separate repository with the global `CLAUDE.md`, skills, the `commit-scan` hook,
 `install.sh` and the shell aliases. The file has no build step, no package manager and no external dependencies. It
 holds inline CSS, inline SVG markup and one inline script in an IIFE (immediately invoked function expression).
+The CSS uses `color-mix()`, so the page needs Chrome 111, Safari 16.2 or Firefox 113 or newer. Older browsers drop
+the tinted backgrounds.
 
 ## Commands
 
@@ -34,10 +36,11 @@ JavaScript. It does not report undefined names, because it checks the script wit
 The script is split into 15 numbered sections, each marked by a `/* ===== N. Title ===== */` banner. Find a section by
 searching for its banner. All views render from the data in sections 1 and 2:
 
-- `NODE_COLORS`: one color per node `type` (workflow, utility, gate, artifact, safety, config). The same values are
-  repeated as CSS variables `--c-*` in `:root`.
+- `NODE_COLORS`: one color per node `type` (workflow, utility, gate, artifact, safety, config). It is the only place
+  with these six hex values. The script writes them onto `:root` as the CSS variables `--c-*` right after defining
+  `NODE_COLORS`, and the CSS reads them with `var()` and `color-mix()`. Do not write them again in the CSS.
 - `EDGE_CATEGORIES`: the six relation layers (flow, io, contract, gate, safety, install). The filter pills are built
-  from this object.
+  from this object. Each color is an entry of `NODE_COLORS`.
 - `ZONES`: six background rectangles in SVG coordinates.
 - `NODES`: each node has `id`, `zone`, `type`, `badge`, `title`, `subtitle`, `meta`, `path`, absolute `x/y/w/h`,
   `summary` and `rules`.
