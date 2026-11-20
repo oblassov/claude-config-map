@@ -1152,7 +1152,7 @@
 				<div class="brand">
 					<span class="brand-dot" aria-hidden="true"></span>
 					<div class="brand-title">claude-config <span>// workflow &amp; relations</span></div>
-					<span class="brand-stats" id="statsBadge">28 nodes · 69 relations</span>
+					<span class="brand-stats" id="statsBadge"></span>
 				</div>
 
 				<nav class="nav-tabs" role="tablist" aria-label="Explorer views">
@@ -1222,7 +1222,7 @@
 						</div>
 						<div class="journey-body">
 							<div class="journey-step-counter">
-								<span id="journeyStepNum">STEP 1 / 7</span>
+								<span id="journeyStepNum"></span>
 								<span id="journeyStepTag" style="color: var(--c-utility)"></span>
 							</div>
 							<h3 class="journey-step-title" id="journeyStepTitle"></h3>
@@ -1281,7 +1281,7 @@
 								placeholder="Filter source, target, guardrail..."
 								aria-label="Filter relation matrix"
 							/>
-							<span class="brand-stats" id="matrixCount">69 shown</span>
+							<span class="brand-stats" id="matrixCount"></span>
 						</div>
 					</div>
 					<div class="matrix-scroll">
@@ -1346,7 +1346,7 @@
 				"use strict";
 
 				/* =======================================================================
-				1. Domain Metadata: Categories, Zones, Nodes (28), Relations (69)
+				1. Domain Metadata: Categories, Zones, Nodes, Edges
 				======================================================================= */
 
 				const NODE_COLORS = {
@@ -2045,9 +2045,9 @@
 					},
 				];
 
-				/* Every Relation Across the Entire Architecture (69 Relations) */
+				/* Every Relation Across the Entire Architecture */
 				const EDGES = [
-					// --- FLOW (18) ---
+					// --- FLOW ---
 					{
 						id: "e01",
 						from: "aliases",
@@ -2197,7 +2197,7 @@
 						detail: "After approved root-cause fix passes test_all and DIAGNOSE: logs are removed, proceeds to review.",
 					},
 
-					// --- READS / WRITES (16) ---
+					// --- READS / WRITES ---
 					{
 						id: "e19",
 						from: "skill-blueprint",
@@ -2334,7 +2334,7 @@
 						detail: "Reads touched files and tests before asking so questions ask only for decisions, not code facts.",
 					},
 
-					// --- CONTRACT VERBS (4) ---
+					// --- CONTRACT VERBS ---
 					{
 						id: "e35",
 						from: "skill-implement",
@@ -2372,7 +2372,7 @@
 							"Reads commands from .claude/contract each time; proposes starter contract if missing; skips named verbs if declined.",
 					},
 
-					// --- HUMAN GATES (9) ---
+					// --- HUMAN GATES ---
 					{
 						id: "e39",
 						from: "skill-blueprint",
@@ -2453,7 +2453,7 @@
 							"Shows chosen files, left-out files, and commit message; asks before proceeding if unexpected files are staged or a file’s place is unclear.",
 					},
 
-					// --- SAFETY & HOOKS (12) ---
+					// --- SAFETY & HOOKS ---
 					{
 						id: "e47",
 						from: "skill-commit",
@@ -2560,7 +2560,7 @@
 							"Sandbox denies in-session writes to .claude/settings.json; changes are shown to the human as exact edits to apply.",
 					},
 
-					// --- INSTALL & PRECEDENCE (10) ---
+					// --- INSTALL & PRECEDENCE ---
 					{
 						id: "e58",
 						from: "repo-source",
@@ -3996,6 +3996,56 @@
 				/* =======================================================================
 				14. Complete workflow.md (Mermaid) Generator + Clipboard Export
 				======================================================================= */
+				// The Mermaid export uses short ids; the node and subgraph declarations in generateWorkflowMarkdown() use the same ones.
+				const MERMAID_IDS = {
+					aliases: "aliases",
+					"profile-trusted": "trusted",
+					"profile-ro": "ro",
+					"profile-sandbox": "sbx",
+					human: "human",
+					"skill-blueprint": "bp",
+					clear: "clr",
+					"skill-implement": "imp",
+					review: "rev",
+					"skill-commit": "cmt",
+					"skill-diagnose": "diag",
+					adhoc: "adhoc",
+					"skill-saywhat": "swa",
+					"skill-agentwriting": "aw",
+					"art-work": "work",
+					"art-contract": "contract",
+					"art-glossary": "glossary",
+					"art-adr": "adr",
+					"art-projrules": "proj",
+					"art-git": "git",
+					"hook-commitscan": "cscan",
+					"tool-gitleaks": "gitleaks",
+					"perm-ask": "ask",
+					"perm-deny": "deny",
+					"sandbox-bwrap": "bwrap",
+					"repo-source": "repo",
+					"install-sh": "inst",
+					"global-layer": "global",
+				};
+				const MERMAID_ARROWS = {
+					flow: "-->",
+					io: "-.->",
+					contract: "==>",
+					gate: "-.->",
+					safety: "-->",
+					install: "-->",
+				};
+
+				// Mermaid reads `#35;`, `#quot;`, `#lt;` and `#gt;` as entity codes; `#` goes first so the codes stay intact.
+				function escapeMermaidLabel(str) {
+					return str.replaceAll("#", "#35;").replaceAll('"', "#quot;").replaceAll("<", "#lt;").replaceAll(">", "#gt;");
+				}
+
+				// A raw `<` starts an HTML tag that renderers hide, and a raw `|` ends the table cell.
+				function escapeTableCell(str) {
+					return str.replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("|", "\\|");
+				}
+
 				function generateWorkflowMarkdown() {
 					const lines = [];
 					lines.push("# claude-config — Workflow & Architecture Relations");
@@ -4028,7 +4078,7 @@
 					lines.push("  %% Zone 2: Main Human-Steered Workflow");
 					lines.push('  subgraph Z2["2. Main Human-Steered Workflow"]');
 					lines.push('    human(("Human<br/>Driver & Gatekeeper"))');
-					lines.push('    bp["/blueprint<br/>Uncapped Qs/rounds �� no code"]');
+					lines.push('    bp["/blueprint<br/>Uncapped Qs/rounds · no code"]');
 					lines.push('    clr["/clear<br/>autoCompact: false · idleCompaction: true · autoMemory: false"]');
 					lines.push('    imp["/implement<br/>Brief -> Vertical TDD -> uncommitted (handoff on ask)"]');
 					lines.push('    rev["Review<br/>git diff · /code-review · /simplify · 11 Code Shape criteria"]');
@@ -4075,86 +4125,15 @@
 					lines.push('    global["~/.claude/ (Live Global Layer)<br/>Hot-reloads · never edited in-session"]');
 					lines.push("  end");
 					lines.push("");
-					lines.push("  %% --- Flow & Invocation ---");
-					lines.push('  aliases -->|"defines"| ro');
-					lines.push('  aliases -->|"defines _claude_sandbox"| sbx');
-					lines.push('  human -->|"claude"| trusted');
-					lines.push('  human -->|"claude-ro"| ro');
-					lines.push('  human -->|"claude-sandbox"| sbx');
-					lines.push('  human -->|"starts"| bp');
-					lines.push('  bp -->|"Next: /clear"| clr');
-					lines.push('  clr -->|"fresh /implement"| imp');
-					lines.push('  human -->|"1-sentence task"| imp');
-					lines.push('  imp -->|"uncommitted diff"| rev');
-					lines.push('  rev -->|"ready -> /commit"| cmt');
-					lines.push('  cmt -->|"Next: /clear, /implement or /blueprint"| clr');
-					lines.push('  human -->|"direct request"| adhoc');
-					lines.push('  human -->|"invokes"| swa');
-					lines.push('  human -->|"invokes"| aw');
-					lines.push('  adhoc -.->|"auto-triggers on bug/flaky/special-case"| diag');
-					lines.push('  imp -.->|"auto-triggers on unknown fail"| diag');
-					lines.push('  diag -->|"fix + regression test"| rev');
-					lines.push("");
-					lines.push("  %% --- Reads / Writes & Knowledge ---");
-					lines.push('  bp -.->|"reads existing; writes after approval"| work');
-					lines.push('  imp -.->|"reads; marks [x] & Handoff only on ask"| work');
-					lines.push('  clr -.->|"survives /clear"| work');
-					lines.push('  clr -.->|"survives /clear"| git');
-					lines.push('  cmt -.->|"reads uncommitted files & why (never edits)"| work');
-					lines.push('  bp -.->|"reads terms"| glossary');
-					lines.push('  bp -.->|"reads constraints"| adr');
-					lines.push('  bp -.->|"reads touched files"| git');
-					lines.push('  imp -.->|"uses verbatim"| glossary');
-					lines.push('  imp -.->|"checks before changing"| adr');
-					lines.push('  swa -.->|"preserves verbatim"| glossary');
-					lines.push('  swa -.->|"0-tool plain restatement"| human');
-					lines.push('  rev -.->|"Code Shape #5"| glossary');
-					lines.push('  cmt -->|"git add -- paths; separate git commit"| git');
-					lines.push('  diag -.->|"git bisect run"| git');
-					lines.push('  proj -.->|".claude/rules/agent-writing.md"| aw');
-					lines.push("");
-					lines.push("  %% --- Contract Verbs ---");
-					lines.push('  imp ==>|"check / test_one / test_all / lint (proposes if missing)"| contract');
-					lines.push('  cmt ==>|"format -> check (skips if missing)"| contract');
-					lines.push('  diag ==>|"test_one / check / test_all (proposes if missing)"| contract');
-					lines.push('  adhoc ==>|"reads 5 verbs (proposes if missing)"| contract');
-					lines.push("");
-					lines.push("  %% --- Human Gates ---");
-					lines.push('  bp -.->|"Uncapped Qs & plan approval"| human');
-					lines.push('  imp -.->|"Brief & handoff gates"| human');
-					lines.push('  adhoc -.->|"pre-edit Brief wait"| human');
-					lines.push('  diag -.->|"≤5 hypotheses; revert & wait for fix"| human');
-					lines.push('  rev -.->|"diff review & handoff choice"| human');
-					lines.push('  cmt -.->|"file list, left-out & message"| human');
-					lines.push('  contract -->|"Edit(.claude/contract)"| ask');
-					lines.push('  ask -->|"prompts"| human');
-					lines.push('  human -->|"runs with Claude closed"| inst');
-					lines.push("");
-					lines.push("  %% --- Safety, Hooks & Sandbox ---");
-					lines.push('  cmt -->|"PreToolUse hook"| cscan');
-					lines.push('  cscan -->|"runs from repo root"| gitleaks');
-					lines.push('  gitleaks -->|"scans staged only; exit 2 blocks"| git');
-					lines.push('  cmt -->|"Bash(git commit *)"| ask');
-					lines.push('  git -->|"Bash(git push *)"| ask');
-					lines.push('  trusted -->|"OS sandbox + retry"| bwrap');
-					lines.push('  trusted -->|"Read denies"| deny');
-					lines.push('  sbx -->|"strict sandbox (no retry)"| bwrap');
-					lines.push('  sbx -.->|"skips project CLAUDE.md / MCP / settings"| proj');
-					lines.push('  ro -.->|"plan-only, no commands/settings/MCP"| proj');
-					lines.push('  bwrap -.->|"blocks live dir writes"| global');
-					lines.push('  bwrap -.->|"denies .claude/settings.json writes"| proj');
-					lines.push("");
-					lines.push("  %% --- Install & Precedence ---");
-					lines.push('  repo -->|"ships files"| inst');
-					lines.push('  inst -->|"copy + jq merge + CLAUDE.md.bak"| global');
-					lines.push('  global -->|"hot-reloads config"| trusted');
-					lines.push('  global -->|"--setting-sources user"| sbx');
-					lines.push('  global -.->|"11 Code Shape criteria"| rev');
-					lines.push('  proj -.->|"overrides Global CLAUDE.md"| global');
-					lines.push('  global -->|"registers"| cscan');
-					lines.push('  global -->|"installs"| deny');
-					lines.push('  global -->|"installs"| bwrap');
-					lines.push('  global -->|"installs"| ask');
+					for (const e of EDGES) {
+						const from = MERMAID_IDS[e.from];
+						const to = MERMAID_IDS[e.to];
+						const arrow = MERMAID_ARROWS[e.cat];
+						if (!from || !to || !arrow) {
+							throw new Error(`Mermaid export: no short id or arrow for edge ${e.id}`);
+						}
+						lines.push(`  ${from} ${arrow}|"${escapeMermaidLabel(e.label)}"| ${to}`);
+					}
 					lines.push("```");
 					lines.push("");
 					lines.push("## Complete Relation Matrix");
@@ -4165,7 +4144,9 @@
 						const src = nodeMap.get(e.from).title;
 						const dst = nodeMap.get(e.to).title;
 						const cat = EDGE_CATEGORIES[e.cat].label;
-						lines.push(`| \`${src}\` | ${cat} | \`${dst}\` | ${e.label} | ${e.detail} |`);
+						lines.push(
+							`| \`${src}\` | ${cat} | \`${dst}\` | ${escapeTableCell(e.label)} | ${escapeTableCell(e.detail)} |`,
+						);
 					}
 					return lines.join("\n");
 				}

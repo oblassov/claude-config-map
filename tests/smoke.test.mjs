@@ -264,3 +264,57 @@ test("each node's canvas subtitle is the full subtitle, or a prefix of it ending
 		assert.ok(shown.endsWith("…") && full.startsWith(shown.slice(0, -1)), `${nodeId} shows "${shown}" for "${full}"`);
 	}
 });
+
+const MERMAID_EDGE_LINE = /^ {2}\S+ (?:-->|-\.->|==>)\|"(.*)"\| \S+$/;
+
+async function mermaidEdgeLabels() {
+	const markdown = await text("#mdContent");
+	return markdown
+		.split("\n")
+		.map((line) => line.match(MERMAID_EDGE_LINE)?.[1])
+		.filter((label) => label !== undefined);
+}
+
+test("workflow.md Mermaid edge labels are the Relation Matrix labels", async () => {
+	const matrixLabels = await evaluate(
+		`[...document.querySelectorAll("#matrixBody tr td:nth-child(4)")].map((td) => td.textContent)`,
+	);
+	const mermaidLabels = (await mermaidEdgeLabels()).map((label) =>
+		label.replaceAll("#lt;", "<").replaceAll("#gt;", ">").replaceAll("#quot;", '"').replaceAll("#35;", "#"),
+	);
+	assert.deepEqual(mermaidLabels.sort(), matrixLabels.sort());
+});
+
+test("workflow.md Mermaid block has one edge line per edge", async () => {
+	const { edges } = await badgeCounts();
+	assert.equal((await mermaidEdgeLabels()).length, edges);
+});
+
+test("workflow.md export has no replacement characters", async () => {
+	assert.equal((await text("#mdContent")).includes("\uFFFD"), false);
+});
+
+// Table rows start with "| `source` |". Cell 0 is the text before the first "|", so the Relation cell is index 4.
+async function exportTableRelationCells() {
+	const markdown = await text("#mdContent");
+	return markdown
+		.split("\n")
+		.filter((line) => line.startsWith("| `"))
+		.map((line) => line.split(/(?<!\\)\|/)[4].trim());
+}
+
+test("workflow.md table writes < and > in relations as HTML entities", async () => {
+	const cells = await exportTableRelationCells();
+	assert.ok(cells.length > 0, "the export has no table rows");
+	for (const cell of cells) assert.doesNotMatch(cell, /[<>]/, `raw < or > in the table cell "${cell}"`);
+});
+
+test("workflow.md table relations read back as the Relation Matrix labels", async () => {
+	const matrixLabels = await evaluate(
+		`[...document.querySelectorAll("#matrixBody tr td:nth-child(4)")].map((td) => td.textContent)`,
+	);
+	const tableLabels = (await exportTableRelationCells()).map((cell) =>
+		cell.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("\\|", "|"),
+	);
+	assert.deepEqual(tableLabels, matrixLabels);
+});
