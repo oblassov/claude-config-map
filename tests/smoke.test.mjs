@@ -155,7 +155,8 @@ after(async () => {
 		chromium.kill();
 		await exited;
 	}
-	if (profileDir) await rm(profileDir, { recursive: true, force: true });
+	// Chromium's child processes may still write to the profile for a moment after it exits.
+	if (profileDir) await rm(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 });
 
 test("page loads without errors", () => {
@@ -244,6 +245,206 @@ test("a matrix node button opens the full graph with that node selected", async 
 	await assertNoErrorsDuring(() => click("#matrixBody .matrix-node-btn"));
 	assert.equal(await evaluate(`document.querySelector(".nav-tab.active").dataset.view`), "graph");
 	assert.equal(await text("#inspTitle"), nodeTitle);
+});
+
+async function showGraphWithNothingSelected() {
+	await click(`.nav-tab[data-view="graph"]`);
+	await evaluate(`document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
+}
+
+// Polls until the page's value of `expression` equals `expected`, or 2 s pass, and returns the last value read. The
+// page fades labels over 0.16 s and ends an edge hover after a short delay, so the new state is not instant.
+async function valueAfterSettling(expression, expected) {
+	let value = await evaluate(expression);
+	for (let waited = 0; value !== expected && waited < 2000; waited += 25) {
+		await new Promise((resolve) => setTimeout(resolve, 25));
+		value = await evaluate(expression);
+	}
+	return value;
+}
+
+// Counts the edge labels the user can see: rendered (no display:none on the label or an ancestor) and fully opaque.
+function visibleEdgeLabelCount(expected) {
+	return valueAfterSettling(
+		`[...document.querySelectorAll("#graphSvg .edge-label-group")].filter(
+			(g) => g.getClientRects().length > 0 && getComputedStyle(g).opacity === "1",
+		).length`,
+		expected,
+	);
+}
+
+test("edge labels paint above every node card", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const labelsAboveCards = await evaluate(`(() => {
+		const labels = [...document.querySelectorAll("#graphSvg .edge-label-group")];
+		const cards = [...document.querySelectorAll("#graphSvg .node-group")];
+		return labels.every((label) =>
+			cards.every((card) => card.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING),
+		);
+	})()`);
+	assert.equal(labelsAboveCards, true);
+});
+
+test("no edge label overlaps a node card", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const overlaps = await evaluate(`(() => {
+		const cards = [...document.querySelectorAll("#nodesLayer .node-group")].map((group) => {
+			const [x, y] = group.getAttribute("transform").match(/-?[0-9.]+/g).map(Number);
+			const box = group.querySelector(".node-card").getBBox();
+			return { title: group.dataset.id, left: x + box.x, top: y + box.y, right: x + box.x + box.width, bottom: y + box.y + box.height };
+		});
+		const found = [];
+		for (const label of document.querySelectorAll("#edgeLabelsLayer .edge-label-group")) {
+			const box = label.querySelector(".edge-label-bg").getBBox();
+			for (const card of cards) {
+				const overlaps = box.x < card.right && box.x + box.width > card.left && box.y < card.bottom && box.y + box.height > card.top;
+				if (overlaps) found.push(label.dataset.id + " over " + card.title);
+			}
+		}
+		return found;
+	})()`);
+	assert.deepEqual(overlaps, []);
+});
+
+test("no two edge labels overlap", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const overlaps = await evaluate(`(() => {
+		const boxes = [...document.querySelectorAll("#edgeLabelsLayer .edge-label-group")].map((label) => ({
+			id: label.dataset.id,
+			box: label.querySelector(".edge-label-bg").getBBox(),
+		}));
+		const found = [];
+		for (const [i, a] of boxes.entries()) {
+			for (const b of boxes.slice(i + 1)) {
+				const overlaps =
+					a.box.x < b.box.x + b.box.width &&
+					a.box.x + a.box.width > b.box.x &&
+					a.box.y < b.box.y + b.box.height &&
+					a.box.y + a.box.height > b.box.y;
+				if (overlaps) found.push(a.id + " over " + b.id);
+			}
+		}
+		return found;
+	})()`);
+	assert.deepEqual(overlaps, []);
+});
+
+function mouse(type, { x, y }) {
+	const pressing = type !== "mouseMoved";
+	return devtools.send("Input.dispatchMouseEvent", {
+		type,
+		x,
+		y,
+		button: pressing ? "left" : "none",
+		clickCount: pressing ? 1 : 0,
+	});
+}
+
+// The first edge label whose center the mouse can reach: inside the window, not covered by anything else. The
+// inspector slides in and out over the canvas, so it waits until no transition is running.
+async function findLabelUnderMouse() {
+	await valueAfterSettling(`document.getAnimations().length`, 0);
+	return evaluate(`(() => {
+		for (const label of document.querySelectorAll("#edgeLabelsLayer .edge-label-group")) {
+			const box = label.querySelector(".edge-label-bg").getBoundingClientRect();
+			const x = box.x + box.width / 2;
+			const y = box.y + box.height / 2;
+			const hit = document.elementFromPoint(x, y)?.closest(".edge-label-group");
+			if (hit === label) return { x, y, text: label.querySelector(".edge-label-text").textContent };
+		}
+		return null;
+	})()`);
+}
+
+test("hovering a shown edge label shows the edge's tooltip, and clicking it selects the edge", async () => {
+	await showGraphWithNothingSelected();
+	await click("#toggleLabelsBtn");
+	const tooltipIsVisible = `document.getElementById("edgeTooltip").classList.contains("visible")`;
+	try {
+		await mouse("mouseMoved", { x: 1, y: 1 });
+		const label = await findLabelUnderMouse();
+		assert.ok(label, "the mouse reaches some shown label");
+
+		await mouse("mouseMoved", label);
+		assert.equal(await valueAfterSettling(tooltipIsVisible, true), true);
+		assert.ok((await text("#ttLabel")).includes(label.text));
+
+		await mouse("mousePressed", label);
+		await mouse("mouseReleased", label);
+		assert.equal(await valueAfterSettling(`document.getElementById("inspTitle").textContent`, label.text), label.text);
+
+		await mouse("mouseMoved", { x: 1, y: 1 });
+		assert.equal(await valueAfterSettling(tooltipIsVisible, false), false);
+	} finally {
+		await click("#toggleLabelsBtn");
+		await mouse("mouseMoved", { x: 1, y: 1 });
+		await evaluate(`document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
+	}
+});
+
+test("an edge's label stays reachable briefly after the pointer leaves the edge", async () => {
+	await showGraphWithNothingSelected();
+	const edgeEvent = (type) =>
+		evaluate(
+			`document.querySelector("#edgesLayer .edge-group").dispatchEvent(new MouseEvent("${type}", { bubbles: false }))`,
+		);
+	const labelCatchesMouse = `[...document.querySelectorAll("#edgeLabelsLayer .edge-label-group")].some(
+		(label) => getComputedStyle(label).pointerEvents === "auto",
+	)`;
+	await edgeEvent("mouseenter");
+	await edgeEvent("mouseleave");
+	assert.equal(await evaluate(`document.getElementById("edgeTooltip").classList.contains("visible")`), false);
+	await new Promise((resolve) => setTimeout(resolve, 30));
+	assert.equal(await evaluate(labelCatchesMouse), true);
+	assert.equal(await valueAfterSettling(labelCatchesMouse, false), false);
+});
+
+test("a hidden edge label does not catch the mouse", async () => {
+	await showGraphWithNothingSelected();
+	const { onScreen, caught } = await evaluate(`(() => {
+		const centers = [...document.querySelectorAll("#edgeLabelsLayer .edge-label-group")].map((label) => {
+			const box = label.querySelector(".edge-label-bg").getBoundingClientRect();
+			return { label, x: box.x + box.width / 2, y: box.y + box.height / 2 };
+		});
+		const onScreen = centers.filter(({ x, y }) => x > 0 && y > 0 && x < innerWidth && y < innerHeight);
+		const caught = onScreen.filter(({ label, x, y }) => document.elementFromPoint(x, y)?.closest(".edge-label-group") === label);
+		return { onScreen: onScreen.length, caught: caught.length };
+	})()`);
+	assert.ok(onScreen > 0, "some label centers are inside the window, so the check means something");
+	assert.equal(caught, 0);
+});
+
+test("hovering an edge shows only its label, and leaving hides it", async () => {
+	await showGraphWithNothingSelected();
+	const hover = (type) =>
+		evaluate(
+			`document.querySelector("#edgesLayer .edge-group").dispatchEvent(new MouseEvent("${type}", { bubbles: false }))`,
+		);
+	assert.equal(await visibleEdgeLabelCount(0), 0);
+	await hover("mouseenter");
+	assert.equal(await visibleEdgeLabelCount(1), 1);
+	await hover("mouseleave");
+	assert.equal(await visibleEdgeLabelCount(0), 0);
+});
+
+test("the Labels button shows a label for each visible edge and none for a hidden layer", async () => {
+	await showGraphWithNothingSelected();
+	const { edges } = await badgeCounts();
+	try {
+		await click("#toggleLabelsBtn");
+		assert.equal(await visibleEdgeLabelCount(edges), edges);
+		await click("#layerPills .pill");
+		const visibleEdges = await evaluate(
+			`[...document.querySelectorAll("#edgesLayer .edge-group")].filter((g) => g.style.display !== "none").length`,
+		);
+		assert.ok(visibleEdges < edges, "turning off a layer hides some edges");
+		assert.equal(await visibleEdgeLabelCount(visibleEdges), visibleEdges);
+	} finally {
+		const pillIsOn = await evaluate(`document.querySelector("#layerPills .pill").classList.contains("active")`);
+		if (!pillIsOn) await click("#layerPills .pill");
+		const labelsAreOn = await evaluate(`document.getElementById("toggleLabelsBtn").classList.contains("active")`);
+		if (labelsAreOn) await click("#toggleLabelsBtn");
+	}
 });
 
 // The edge inspector shows the full subtitle of both endpoints, so clicking every edge collects all of them.

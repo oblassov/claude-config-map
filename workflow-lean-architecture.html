@@ -460,15 +460,21 @@
 
 			.edge-label-group {
 				pointer-events: none;
+				cursor: pointer;
 				opacity: 0;
 				transition: opacity 0.16s ease;
 			}
 
-			.edge-group.show-label .edge-label-group,
-			.edge-group.highlighted .edge-label-group,
-			.edge-group.journey-active .edge-label-group,
-			.edge-group:hover .edge-label-group {
+			.edge-label-group.show-label,
+			.edge-label-group.highlighted,
+			.edge-label-group.journey-active {
 				opacity: 1;
+				pointer-events: auto;
+			}
+
+			.edge-label-leader {
+				stroke-width: 1;
+				stroke-dasharray: 2 2;
 			}
 
 			.edge-label-bg {
@@ -1326,6 +1332,7 @@
 							<g id="zonesLayer"></g>
 							<g id="edgesLayer"></g>
 							<g id="nodesLayer"></g>
+							<g id="edgeLabelsLayer"></g>
 						</g>
 					</svg>
 
@@ -3122,6 +3129,8 @@
 				const zonesLayer = document.getElementById("zonesLayer");
 				const edgesLayer = document.getElementById("edgesLayer");
 				const nodesLayer = document.getElementById("nodesLayer");
+				const edgeLabelsLayer = document.getElementById("edgeLabelsLayer");
+				const edgeLabelEls = new Map();
 				const canvasWrap = document.getElementById("canvasWrap");
 				const graphToolbar = document.getElementById("graphToolbar");
 				const layerPills = document.getElementById("layerPills");
@@ -3236,19 +3245,95 @@
 					const cx = mx + nx * curveOffset;
 					const cy = my + ny * curveOffset;
 
-					const lx = 0.25 * p1.x + 0.5 * cx + 0.25 * p2.x;
-					const ly = 0.25 * p1.y + 0.5 * cy + 0.25 * p2.y;
-
 					return {
 						d: `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`,
-						lx,
-						ly,
+						p1,
+						control: { x: cx, y: cy },
+						p2,
 					};
+				}
+
+				const LABEL_HEIGHT = 20;
+				const LABEL_CLEARANCE = 4;
+
+				function labelClears(x, y, width, obstacles) {
+					return obstacles.every(
+						(o) =>
+							x - width / 2 - LABEL_CLEARANCE >= o.x + o.w ||
+							x + width / 2 + LABEL_CLEARANCE <= o.x ||
+							y - LABEL_HEIGHT / 2 - LABEL_CLEARANCE >= o.y + o.h ||
+							y + LABEL_HEIGHT / 2 + LABEL_CLEARANCE <= o.y,
+					);
+				}
+
+				// Centers the label on the edge's curve, as close to the middle as possible, where it covers no
+				// obstacle. When no point on the curve is clear, it moves the label sideways in growing steps.
+				// `anchor` is the curve point the label belongs to; `moved` is true when the label is not on the curve.
+				function findClearLabelSpot({ p1, control, p2 }, width, obstacles) {
+					const curvePoint = (t) => ({
+						x: (1 - t) * (1 - t) * p1.x + 2 * (1 - t) * t * control.x + t * t * p2.x,
+						y: (1 - t) * (1 - t) * p1.y + 2 * (1 - t) * t * control.y + t * t * p2.y,
+					});
+					const curveTs = Array.from({ length: 41 }, (_, k) => 0.5 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.02);
+					for (let step = 0; step <= 12; step++) {
+						const distance = step * 10;
+						const angles = step === 0 ? [0] : Array.from({ length: 12 }, (_, k) => (k * Math.PI) / 6);
+						for (const t of curveTs) {
+							for (const angle of angles) {
+								const anchor = curvePoint(t);
+								const x = anchor.x + distance * Math.cos(angle);
+								const y = anchor.y + distance * Math.sin(angle);
+								if (labelClears(x, y, width, obstacles)) return { x, y, anchor, moved: distance > 0 };
+							}
+						}
+					}
+					return null;
+				}
+
+				// Avoids the node cards and the labels placed before it. When the labels leave no room, it avoids
+				// only the cards, and when even the cards leave none, it keeps the middle of the curve.
+				function placeEdgeLabel(geom, width, placedLabels) {
+					const place =
+						findClearLabelSpot(geom, width, [...NODES, ...placedLabels]) ?? findClearLabelSpot(geom, width, NODES);
+					if (place) return place;
+					const { p1, control, p2 } = geom;
+					const anchor = {
+						x: 0.25 * p1.x + 0.5 * control.x + 0.25 * p2.x,
+						y: 0.25 * p1.y + 0.5 * control.y + 0.25 * p2.y,
+					};
+					return { x: anchor.x, y: anchor.y, anchor, moved: false };
 				}
 
 				/* =======================================================================
 				6. Build SVG Markers, Zones, Edges & Nodes
 				======================================================================= */
+				// A label may sit away from its curve, so the pointer needs time to travel from the edge to the label.
+				// The highlight and label therefore stay this long after the pointer leaves, unless it enters an edge or
+				// label first. The tooltip hides at once.
+				const EDGE_HOVER_GRACE_MS = 250;
+				let edgeHoverEndTimer = null;
+
+				function bindEdgePointerEvents(el, edge) {
+					el.addEventListener("mouseenter", (ev) => {
+						clearTimeout(edgeHoverEndTimer);
+						state.hoveredEdgeId = edge.id;
+						showEdgeTooltip(edge, ev);
+						updateGraphStyles();
+					});
+					el.addEventListener("mousemove", (ev) => positionEdgeTooltip(ev));
+					el.addEventListener("mouseleave", () => {
+						hideEdgeTooltip();
+						edgeHoverEndTimer = setTimeout(() => {
+							state.hoveredEdgeId = null;
+							updateGraphStyles();
+						}, EDGE_HOVER_GRACE_MS);
+					});
+					el.addEventListener("click", (ev) => {
+						ev.stopPropagation();
+						selectEdge(edge.id);
+					});
+				}
+
 				function buildGraph() {
 					defs.innerHTML = "";
 					for (const [cat, info] of Object.entries(EDGE_CATEGORIES)) {
@@ -3307,6 +3392,9 @@
 					}
 
 					edgesLayer.innerHTML = "";
+					edgeLabelsLayer.innerHTML = "";
+					edgeLabelEls.clear();
+					const placedLabels = [];
 					for (const e of EDGES) {
 						const group = pairGroups.get(pairKey(e));
 						const geom = computeEdgeGeometry(e, group.indexOf(e.id), group.length);
@@ -3328,46 +3416,53 @@
 
 						const labelTextStr = e.label;
 						const approxW = Math.max(54, labelTextStr.length * 6.2 + 14);
-						const lg = svgEl("g", { class: "edge-label-group" });
+						const place = placeEdgeLabel(geom, approxW, placedLabels);
+						placedLabels.push({
+							x: place.x - approxW / 2,
+							y: place.y - LABEL_HEIGHT / 2,
+							w: approxW,
+							h: LABEL_HEIGHT,
+						});
+						const lg = svgEl("g", { class: "edge-label-group", "data-id": e.id });
+						if (place.moved) {
+							lg.appendChild(
+								svgEl("line", {
+									class: "edge-label-leader",
+									x1: place.anchor.x.toFixed(1),
+									y1: place.anchor.y.toFixed(1),
+									x2: place.x.toFixed(1),
+									y2: place.y.toFixed(1),
+									stroke: color,
+								}),
+							);
+						}
 						lg.appendChild(
 							svgEl("rect", {
 								class: "edge-label-bg",
-								x: (geom.lx - approxW / 2).toFixed(1),
-								y: (geom.ly - 10).toFixed(1),
+								x: (place.x - approxW / 2).toFixed(1),
+								y: (place.y - LABEL_HEIGHT / 2).toFixed(1),
 								width: approxW.toFixed(1),
-								height: 20,
+								height: LABEL_HEIGHT,
 								stroke: color,
 							}),
 						);
 						const lt = svgEl("text", {
 							class: "edge-label-text",
-							x: geom.lx.toFixed(1),
-							y: geom.ly.toFixed(1),
+							x: place.x.toFixed(1),
+							y: place.y.toFixed(1),
 						});
 						lt.textContent = labelTextStr;
 						lg.appendChild(lt);
 
 						g.appendChild(hit);
 						g.appendChild(path);
-						g.appendChild(lg);
 
-						g.addEventListener("mouseenter", (ev) => {
-							state.hoveredEdgeId = e.id;
-							showEdgeTooltip(e, ev);
-							updateGraphStyles();
-						});
-						g.addEventListener("mousemove", (ev) => positionEdgeTooltip(ev));
-						g.addEventListener("mouseleave", () => {
-							state.hoveredEdgeId = null;
-							hideEdgeTooltip();
-							updateGraphStyles();
-						});
-						g.addEventListener("click", (ev) => {
-							ev.stopPropagation();
-							selectEdge(e.id);
-						});
+						bindEdgePointerEvents(g, e);
+						bindEdgePointerEvents(lg, e);
 
 						edgesLayer.appendChild(g);
+						edgeLabelsLayer.appendChild(lg);
+						edgeLabelEls.set(e.id, lg);
 					}
 
 					nodesLayer.innerHTML = "";
@@ -3551,8 +3646,10 @@
 						const id = el.dataset.id;
 						const cat = el.dataset.cat;
 						const catVisible = isJourney || state.activeCategories.has(cat);
+						const labelEl = edgeLabelEls.get(id);
 
 						el.style.display = catVisible ? "" : "none";
+						labelEl.style.display = el.style.display;
 						el.classList.remove("dimmed", "highlighted", "journey-active", "show-label");
 
 						if (!catVisible) continue;
@@ -3565,6 +3662,9 @@
 							} else {
 								el.classList.add("dimmed");
 							}
+						}
+						for (const cls of ["show-label", "highlighted", "journey-active"]) {
+							labelEl.classList.toggle(cls, el.classList.contains(cls));
 						}
 					}
 					for (const el of raiseEdges) edgesLayer.appendChild(el);
@@ -3882,7 +3982,7 @@
 				let dragStart = { x: 0, y: 0, tx: 0, ty: 0 };
 
 				canvasWrap.addEventListener("pointerdown", (ev) => {
-					if (ev.target.closest(".node-group, .edge-group, .journey-dock, .canvas-controls")) return;
+					if (ev.target.closest(".node-group, .edge-group, .edge-label-group, .journey-dock, .canvas-controls")) return;
 					dragging = true;
 					canvasWrap.classList.add("dragging");
 					dragStart = { x: ev.clientX, y: ev.clientY, tx: state.tx, ty: state.ty };

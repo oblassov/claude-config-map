@@ -38,8 +38,8 @@ A level of the `claude-config` configuration that this diagram describes: the gl
 `~/.claude/` files) or the project layer (a repository's own `CLAUDE.md`, `.claude/rules/` and
 `.claude/contract`).
 
-- **Not to be confused with:** **Category**; the SVG groups `zonesLayer`, `edgesLayer` and `nodesLayer`, which
-  are drawing order only.
+- **Not to be confused with:** **Category**; the SVG groups `zonesLayer`, `edgesLayer`, `nodesLayer` and
+  `edgeLabelsLayer`, which are drawing order only (the labels layer is last so labels paint over the node cards).
 
 ## Zone
 
