@@ -8,7 +8,7 @@ in conversation, code, comments and commit messages.
 One box in the diagram: a file, profile, skill, artifact or other part of `claude-config`. Each node is an entry
 of `NODES` with an `id`, a `zone`, a **Node type** and a fixed position.
 
-- **Avoid:** "component" (the screen uses it as a label: the overview line "28 components" and the edge
+- **Avoid:** "component" (the screen uses it as a label: the overview line's "components" and the edge
   inspector heading "Connected Components", which lists the edge's two nodes).
 
 ## Node type
@@ -23,7 +23,7 @@ The `type` field of a **Node**: workflow, utility, gate, artifact, safety or con
 A directed connection from one **Node** to another: an entry of `EDGES` with an `id` (`e01`…), `from`, `to`, a
 **Category**, a `label` and a `detail`.
 
-- **Avoid:** "relation" (the screen shows it as a label, for example "73 relations" and "Outgoing Relations").
+- **Avoid:** "relation" (the screen shows it as a label, for example the stats badge's "relations" and "Outgoing Relations").
 
 ## Category
 

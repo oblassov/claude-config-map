@@ -1326,7 +1326,7 @@
 			<main class="workspace">
 				<!-- Interactive SVG Canvas (shared by Full Graph & Journey Walkthrough) -->
 				<section class="canvas-wrap" id="canvasWrap" aria-label="Interactive architecture diagram">
-					<svg id="graphSvg" viewBox="0 0 2200 1450" preserveAspectRatio="xMidYMid meet">
+					<svg id="graphSvg" viewBox="0 0 2200 1630" preserveAspectRatio="xMidYMid meet">
 						<defs id="svgDefs"></defs>
 						<g id="viewport">
 							<g id="zonesLayer"></g>
@@ -1483,7 +1483,7 @@
 					io: {
 						label: "Reads / Writes",
 						color: NODE_COLORS.artifact,
-						desc: "Reads and writes of .scratch/work.md, GLOSSARY.md, docs/adr/, git & rule files",
+						desc: "Reads, writes and deletions of the .scratch/ files, GLOSSARY.md, docs/adr/, git & rule files",
 					},
 					make: {
 						label: "Make Targets",
@@ -1493,7 +1493,7 @@
 					gate: {
 						label: "Human Gates",
 						color: NODE_COLORS.gate,
-						desc: "Briefs, approval waits, reviews, handoff choice & permissions.ask",
+						desc: "Wargaming rounds, approval waits, briefs, reviews & permissions.ask",
 					},
 					safety: {
 						label: "Safety & Hooks",
@@ -1520,7 +1520,7 @@
 					{
 						id: "z2",
 						title: "ZONE 2 // MAIN HUMAN-STEERED WORKFLOW",
-						sub: "Human steers every edit · Brief -> Vertical TDD -> Review & Optional Handoff -> Explicit Commit",
+						sub: "Human steers every edit · /frame, /prospect, /clear, /implement, review, /ship, then /retro",
 						x: 40,
 						y: 236,
 						w: 1450,
@@ -1538,18 +1538,18 @@
 					{
 						id: "z4",
 						title: "ZONE 4 // PROJECT LAYER & STATE ARTIFACTS",
-						sub: "Repository-local files & git state (only .scratch/work.md + git survive /clear)",
+						sub: "Repository-local files & git state (only the .scratch/ files and git survive /clear)",
 						x: 40,
 						y: 644,
 						w: 2120,
-						h: 244,
+						h: 424,
 					},
 					{
 						id: "z5",
 						title: "ZONE 5 // SAFETY, HOOKS & SANDBOX BOUNDARY",
 						sub: "Defense-in-depth: PreToolUse gitleaks + ask prompts + Read denies + OS sandbox denyRead",
 						x: 40,
-						y: 940,
+						y: 1120,
 						w: 1210,
 						h: 468,
 					},
@@ -1558,7 +1558,7 @@
 						title: "ZONE 6 // SOURCE REPO & INSTALL PIPELINE",
 						sub: "POSIX sh + jq deep-merge from claude-config into live config dir (never edited in-session)",
 						x: 1290,
-						y: 940,
+						y: 1120,
 						w: 870,
 						h: 468,
 					},
@@ -1658,42 +1658,86 @@
 						type: "gate",
 						badge: "DRIVER",
 						title: "Human",
-						subtitle: "Steers every edit · approves briefs, fixes, handoffs & commits",
+						subtitle: "Steers every edit · approves specs, tickets, briefs & commits",
 						meta: "Chooses model/effort per session · runs ./install.sh",
 						path: "CLAUDE.global.md § Steering",
-						x: 560,
+						x: 520,
 						y: 282,
 						w: 410,
 						h: 90,
 						summary:
-							"The central steering authority. Approves plans, pre-edit briefs, diagnosis fixes, handoff writes, Makefile edits, commits, pushes, and offline installs.",
+							"The central steering authority. Answers the wargaming rounds, approves the spec, the blueprint and the tickets, each brief, diagnosis fixes, Makefile edits, commits and pushes, and runs the offline install.",
 						rules: [
 							"Chooses model and effort per session (no skill sets <code>model</code> or <code>effort</code> frontmatter).",
-							"Approves plans, briefs (unless exact edit or agreed earlier in session), diagnosis fixes, and optional handoff updates.",
+							"Answers the rounds of <code>/frame</code> and <code>/prospect</code>, approves the spec, the blueprint and the tickets, and approves each brief unless the request names the exact edit or the change was agreed earlier in the session.",
 							"Runs <code>./install.sh</code> from a normal terminal with no Claude Code session open.",
 						],
 					},
 					{
-						id: "skill-blueprint",
+						id: "skill-retro",
 						zone: "z2",
 						type: "workflow",
 						badge: "USER-INVOKED",
-						title: "/blueprint",
-						subtitle: "Uncapped Qs/rounds -> chunks in .scratch/work.md",
-						meta: "disable-model-invocation: true · writes no code/tests",
-						path: "skills/blueprint/SKILL.md",
-						x: 70,
+						title: "/retro",
+						subtitle: "After-action review of a session & its commits",
+						meta: "disable-model-invocation: true · loads agent-writing",
+						path: "skills/retro/SKILL.md",
+						x: 1100,
+						y: 282,
+						w: 340,
+						h: 90,
+						summary:
+							"Reviews what was supposed to happen, what happened, why, and what to keep or change in the agent's environment.",
+						rules: [
+							"Reads the session and <code>git log -p</code> over the range the request names, or else the current branch against the default branch. A human change to code the agent wrote shows a rule the agent lacked.",
+							"Finds the costliest moments, such as a mistake, a correction by the human, a repeated question, an expensive tool call or an ignored instruction, and their cause in the environment.",
+							"Proposes, most costly first, a check that <code>make lint</code> runs, a rule in the project <code>CLAUDE.md</code>, a global edit or a deletion, and writes only the ones the human approves.",
+						],
+					},
+					{
+						id: "skill-frame",
+						zone: "z2",
+						type: "workflow",
+						badge: "USER-INVOKED",
+						title: "/frame",
+						subtitle: "Wargames the what -> .scratch/spec.md",
+						meta: "disable-model-invocation: true · no code or test",
+						path: "skills/frame/SKILL.md",
+						x: 65,
 						y: 446,
-						w: 245,
+						w: 200,
 						h: 118,
 						summary:
-							"Turns a request into an agreed, self-contained plan in .scratch/work.md so later sessions can build each chunk after /clear.",
+							"Turns a request into an agreed spec in .scratch/spec.md: what the change does, what it leaves out, and why. It settles the what and leaves the how to /prospect.",
 						rules: [
-							"Reads touched code, tests, <code>GLOSSARY.md</code>, <code>docs/adr/</code>, and any existing <code>.scratch/work.md</code> (asks replace vs. extend).",
-							'Asks every open question whose prerequisites are settled, with no cap on questions or rounds; worded so "yes" accepts the recommendation.',
-							"Preparatory refactor is chunk 1; each chunk keeps <code>make test</code> passing and specifies <code>Approach</code>, <code>Seam</code>, and <code>Verify</code>.",
-							"When the human reopens a decision or asks for analysis, it answers and shows the changed part of the plan; it asks for approval once, when no question is open.",
-							"Writes <code>.scratch/work.md</code> (even for a 1-chunk change) only after approval; writes zero production or test code.",
+							"Reads the code the request touches, <code>GLOSSARY.md</code>, <code>docs/adr/</code> and <code>.scratch/deferred.md</code>. When <code>.scratch/spec.md</code> exists, asks whether the request replaces it and names the tickets left in <code>.scratch/tickets/</code>.",
+							"Loads <code>wargaming</code> and <code>domain-modeling</code>, asks about behaviour, edge cases, failure handling, scope and names, and offers each deferred entry that fits as a scope question.",
+							"Shows the spec (Goal, Decisions, Scope, Out of scope) and writes nothing until the human approves.",
+							"Then writes <code>.scratch/spec.md</code> and the approved glossary entries and decision records, deletes the deferred entries the spec takes up, and appends the items it rules out to <code>.scratch/deferred.md</code>.",
+							"Ends by offering <code>/prospect</code> in the same session or after <code>/clear</code>.",
+						],
+					},
+					{
+						id: "skill-prospect",
+						zone: "z2",
+						type: "workflow",
+						badge: "USER-INVOKED",
+						title: "/prospect",
+						subtitle: "Wargames the how -> blueprint & tickets",
+						meta: "disable-model-invocation: true · no code or test",
+						path: "skills/prospect/SKILL.md",
+						x: 305,
+						y: 446,
+						w: 200,
+						h: 118,
+						summary:
+							"Cuts the spec into tickets, each built by /implement in one session after /clear and committed by /ship. It settles the how only.",
+						rules: [
+							"Reads <code>.scratch/spec.md</code> and stops when it is missing, then the code and tests the spec touches, <code>GLOSSARY.md</code> and <code>docs/adr/</code>. When tickets remain, asks whether the new ones go after them or replace them.",
+							"Loads <code>wargaming</code> and <code>domain-modeling</code> and asks about the seams, the ticket order and the refactors. Edits <code>.scratch/spec.md</code> once the human answers a question that changes it, and recommends <code>/frame</code> when the goal or the scope boundary changes.",
+							"Ends by offering <code>/clear</code> and then <code>/implement</code>, or <code>/implement</code> in the same session.",
+							"A preparatory refactor is the first ticket. Each ticket fits one session after <code>/clear</code> and leaves <code>make test</code> passing.",
+							"Shows the blueprint and the tickets, writes nothing until the human approves, then writes <code>.scratch/blueprint.md</code> and <code>.scratch/tickets/NN-&lt;slug&gt;.md</code>.",
 						],
 					},
 					{
@@ -1702,19 +1746,19 @@
 						type: "gate",
 						badge: "CONTEXT RESET",
 						title: "/clear",
-						subtitle: "Manual context reset between phases & chunks",
+						subtitle: "Manual context reset between pipeline steps",
 						meta: "autoCompact: false · idleCompaction: true · autoMemory: false",
 						path: "settings.snippet.json",
-						x: 355,
-						y: 454,
-						w: 225,
-						h: 102,
+						x: 545,
+						y: 446,
+						w: 200,
+						h: 118,
 						summary:
-							"Clean context boundary between planning and chunks. Prevents context rot while avoiding surprise mid-task compactions.",
+							"Clean context boundary after /prospect and after each /ship. Prevents context rot while avoiding surprise mid-task compactions.",
 						rules: [
-							"<code>.scratch/work.md</code> and <code>git</code> are the ONLY state that survives <code>/clear</code>.",
+							"The files under <code>.scratch/</code> and <code>git</code> are the only state that survives <code>/clear</code> (claude-config README).",
 							"The settings snippet sets <code>autoCompactEnabled: false</code> and <code>autoMemoryEnabled: false</code>; <code>idleCompaction: true</code> compacts only when idle.",
-							"Recommended after <code>/blueprint</code> and optionally after <code>/commit</code> (with handoff written).",
+							"The README pipeline runs it after <code>/prospect</code> and after each <code>/ship</code>, before <code>/implement</code> takes the next ticket.",
 						],
 					},
 					{
@@ -1723,21 +1767,21 @@
 						type: "workflow",
 						badge: "USER-INVOKED",
 						title: "/implement",
-						subtitle: "Brief -> Vertical TDD -> uncommitted (handoff on ask)",
-						meta: "disable-model-invocation: true · red/green/refactor",
+						subtitle: "Next ticket: brief -> test-first -> uncommitted",
+						meta: "disable-model-invocation: true · loads tdd",
 						path: "skills/implement/SKILL.md",
-						x: 620,
+						x: 785,
 						y: 446,
-						w: 265,
+						w: 200,
 						h: 118,
 						summary:
-							"Builds one chunk from .scratch/work.md (or a one-sentence task) test-first in vertical slices and leaves changes uncommitted without touching .scratch/work.md until asked.",
+							"Builds the lowest-numbered ticket in .scratch/tickets/, or the one the request names, one behaviour at a time, and leaves the change uncommitted for review.",
 						rules: [
-							"Reads touched files, tests, <code>GLOSSARY.md</code>, <code>docs/adr/</code>, then shows the Brief (adding what not to abstract and the seam) and waits.",
-							"Vertical slice loop per test case: Red -> Green -> Refactor with the project&rsquo;s own test runner (or runs <code>Verify</code> when brief justifies no tests). Stops to propose a new seam if testing at the seam fails.",
-							"Reports and stops when <code>.scratch/work.md</code> is missing or every chunk is <code>[x]</code>.",
-							"Ends with <code>make test</code> and <code>make lint</code> (reports a failure outside the chunk and stops), leaves tree uncommitted, and does NOT edit <code>.scratch/work.md</code>.",
-							"Only when the human asks to write the handoff does it mark the chunk <code>[x]</code> and rewrite <code>## Handoff</code> (skipped for 1-sentence tasks).",
+							"Reads only that ticket, the spec items its Spec line names in <code>.scratch/spec.md</code>, then <code>.scratch/blueprint.md</code>, then the code and the tests the ticket touches. Says so and stops when no ticket is left.",
+							"Shows the brief (goal, files, approach, what not to abstract yet, the seam, the test cases in order) and waits for approval.",
+							"Loads <code>tdd</code> and builds the test cases in order. Acts on an Open item of the blueprint that bears on the ticket and deletes it from Open.",
+							"Records a change the ticket does not name: in this ticket, in the blueprint's Open section when a later ticket may need it, in <code>.scratch/deferred.md</code> when it lies outside the spec, or asks.",
+							"Ends with <code>make test</code> and <code>make lint</code>, reports a failure outside the ticket and stops, and leaves the tree uncommitted. After one review, applies the accepted fixes and records the deferred findings.",
 						],
 					},
 					{
@@ -1749,39 +1793,39 @@
 						subtitle: "git diff + built-in review vs. 7 Code Shape criteria",
 						meta: "7 active orders in CLAUDE.global.md § Code shape",
 						path: "CLAUDE.global.md § Code shape",
-						x: 925,
+						x: 1025,
 						y: 446,
-						w: 265,
+						w: 200,
 						h: 118,
 						summary:
-							"Human diff review and built-in /code-review & /simplify against the 7 Code Shape criteria in CLAUDE.global.md (also followed while writing code), plus the handoff-vs-commit decision.",
+							"Human diff review, or one built-in /code-review or /simplify, against the 7 Code Shape criteria in CLAUDE.global.md, which code also follows while it is written. Findings are fixed or deferred, never re-reviewed.",
 						rules: [
 							"1–4: One job per function (one pass); abstractions only when needed now + delete pass-through wrappers; handle/propagate errors with context; no dead/debug/out-of-scope edits.",
 							"5–7: Reuse the existing project helper; follow neighbouring patterns (a new pattern needs a reason in the brief); validate external input once where it enters and trust it inside.",
-							"After review: either ask Claude to write the handoff (<code>[x]</code> + <code>## Handoff</code>) then <code>/commit</code> + <code>/clear</code>, or run <code>/commit</code> directly.",
+							"One review per ticket: <code>/implement</code> wargames the findings in one round, applies the fixes the human accepts, records the deferred ones, offers no second review and asks for <code>/ship</code>.",
 						],
 					},
 					{
-						id: "skill-commit",
+						id: "skill-ship",
 						zone: "z2",
 						type: "workflow",
 						badge: "USER-INVOKED",
-						title: "/commit",
-						subtitle: "make lint -> add -- <paths> -> commit",
-						meta: "disable-model-invocation: true · runs make lint",
-						path: "skills/commit/SKILL.md",
-						x: 1230,
+						title: "/ship",
+						subtitle: "make test & lint -> one commit -> delete ticket",
+						meta: "disable-model-invocation: true · never names .scratch/",
+						path: "skills/ship/SKILL.md",
+						x: 1265,
 						y: 446,
-						w: 230,
+						w: 200,
 						h: 118,
 						summary:
-							"Turns the reviewed change into one clean commit explaining why, using separate staging and commit Bash calls.",
+							"Turns the working tree into one commit that works on its own, then deletes the ticket it completes. Git ignores .scratch/, so the tree is everything else.",
 						rules: [
-							"Runs <code>make lint</code> and stops when it fails.",
-							"Selects files changed in session + uncommitted files in handoff + new files; shows file list, left-out files, and message; asks if unexpected files are already staged.",
-							"Stages strictly via <code>git add -- &lt;paths&gt;</code> (verifies <code>git diff --cached --name-only</code>), then commits in a separate Bash call (<code>git commit -F -</code>) and checks <code>git log -1 --stat</code>.",
-							"Stops and reports when the staged files differ from the list, when the hook blocks (it reports the hook output and changes nothing), when the human declines the prompt (files stay staged), and when <code>git log -1 --stat</code> differs from the list.",
-							"Never edits <code>.scratch/work.md</code>, never stages <code>.scratch/</code>, never references <code>.scratch/</code> in messages.",
+							"Runs <code>make test</code> and <code>make lint</code> whatever earlier runs showed. On a failure, reports the output, says whether the change caused it, proposes a fix, and commits only when the human says so.",
+							"Follows <code>git log --oneline -20</code>, or else an imperative subject of about fifty characters and a body wrapped at 72 that says why. Never names a ticket or a file under <code>.scratch/</code>. Shows the files and the message.",
+							"Stages each path by name in one Bash call, then commits in a separate call with <code>git commit -F -</code>. Reports and stops when the human declines the prompt or the secret scan blocks.",
+							"Deletes the shipped ticket from <code>.scratch/tickets/</code>. After the last ticket, appends the blueprint's Open items to <code>.scratch/deferred.md</code> and deletes the blueprint.",
+							"Ends by offering <code>/clear</code> and then <code>/implement</code> for the next ticket, or <code>/frame</code> when no ticket is left.",
 						],
 					},
 
@@ -1874,23 +1918,86 @@
 
 					// --- ZONE 4: Project Layer & State Artifacts ---
 					{
-						id: "art-work",
+						id: "art-spec",
 						zone: "z4",
 						type: "artifact",
-						badge: "STATE FILE",
-						title: ".scratch/work.md",
-						subtitle: "Goal & Decisions · Plan [ ]/[x] · Handoff",
-						meta: "Gitignored in claude-config · sole cross-/clear plan state",
-						path: ".scratch/work.md",
-						x: 70,
+						badge: "SPEC",
+						title: ".scratch/spec.md",
+						subtitle: "Goal · Decisions · Scope · Out of scope",
+						meta: "Written by /frame · changed on the human's answer",
+						path: ".scratch/spec.md",
+						x: 80,
 						y: 710,
-						w: 300,
-						h: 140,
-						summary: "The single ephemeral working file for a planned change. Survives /clear alongside git.",
+						w: 220,
+						h: 120,
+						summary:
+							"The spec written by /frame: the goal, the numbered decisions, the numbered scope items and what is out of scope (claude-config GLOSSARY.md, Spec).",
 						rules: [
-							"<code>claude-config</code> gitignores <code>.scratch/</code>; the global rule is never to stage <code>.scratch/</code> or cite it in commit messages.",
-							"Written by <code>/blueprint</code> after approval; read by <code>/implement</code>, which marks <code>[x]</code> and rewrites <code>## Handoff</code> ONLY when the human asks after review.",
-							"Read-only to <code>/commit</code> (for uncommitted file list and commit-body rationale); never edited by <code>/commit</code>.",
+							"Written by <code>/frame</code> after approval. Only the human, or <code>/prospect</code> on the human's answer, changes it.",
+							"Read by <code>/prospect</code> to cut the tickets, and by <code>/implement</code> for the items a ticket's Spec line names.",
+							"One spec can feed several blueprints. Git's global ignore file keeps <code>.scratch/</code> out of every commit.",
+						],
+					},
+					{
+						id: "art-tickets",
+						zone: "z4",
+						type: "artifact",
+						badge: "TICKETS",
+						title: ".scratch/tickets/",
+						subtitle: "NN-<slug>.md · one per /implement run",
+						meta: "Written by /prospect · deleted by /ship",
+						path: ".scratch/tickets/NN-<slug>.md",
+						x: 380,
+						y: 710,
+						w: 220,
+						h: 120,
+						summary:
+							"One file per ticket: one goal, the spec items it builds, the approach, the seam with its test cases, and the done check (claude-config GLOSSARY.md, Ticket).",
+						rules: [
+							"Written by <code>/prospect</code>, numbered from <code>01</code> in build order. Each ticket fits one session after <code>/clear</code> and leaves <code>make test</code> passing.",
+							"<code>/implement</code> reads only the lowest-numbered ticket, or the one the request names. <code>/frame</code> names the tickets left when a spec exists.",
+							"<code>/ship</code> deletes the ticket once its commit lands.",
+						],
+					},
+					{
+						id: "art-blueprint",
+						zone: "z4",
+						type: "artifact",
+						badge: "BLUEPRINT",
+						title: ".scratch/blueprint.md",
+						subtitle: "Shared technical decisions · Open",
+						meta: "Written by /prospect · deleted with the last ticket",
+						path: ".scratch/blueprint.md",
+						x: 680,
+						y: 710,
+						w: 220,
+						h: 120,
+						summary:
+							"The technical decisions that two or more tickets share, then the Open section. It lists no tickets and holds no status (claude-config GLOSSARY.md, Blueprint).",
+						rules: [
+							"Written by <code>/prospect</code> after approval. A decision that one ticket uses goes in that ticket instead.",
+							"Open holds items that a later ticket of the current spec may take up: <code>/implement</code> appends to it and deletes an item when it acts on it.",
+							"After the last ticket, <code>/ship</code> appends what is left in Open to <code>.scratch/deferred.md</code> and deletes the blueprint.",
+						],
+					},
+					{
+						id: "art-deferred",
+						zone: "z4",
+						type: "artifact",
+						badge: "DEFERRED LIST",
+						title: ".scratch/deferred.md",
+						subtitle: "Later work outside any spec, one line each",
+						meta: "- <date> <what>, <where>, <why it waits>",
+						path: ".scratch/deferred.md",
+						x: 980,
+						y: 710,
+						w: 220,
+						h: 120,
+						summary: "Work worth doing later, outside any spec (claude-config GLOSSARY.md, Deferred list).",
+						rules: [
+							"<code>/frame</code>, <code>/implement</code> and <code>/ship</code> append to it, one line per item: <code>- &lt;date&gt; &lt;what&gt;, &lt;where&gt;, &lt;why it waits&gt;</code>.",
+							"Only <code>/frame</code> takes items out: it reads the list when it starts, offers each entry that fits as a scope question, and deletes the entries the spec takes up.",
+							"Not to be confused with Open, which holds items for a later ticket of the current spec.",
 						],
 					},
 					{
@@ -1902,10 +2009,10 @@
 						subtitle: "make test · make lint",
 						meta: "Defines what passing means · Edit(Makefile) asks",
 						path: "Makefile",
-						x: 410,
+						x: 1330,
 						y: 710,
-						w: 330,
-						h: 140,
+						w: 300,
+						h: 120,
 						summary:
 							"Each repository has a Makefile with two targets: make test runs the test suite and make lint the static checks. They are the only project commands the global layer names.",
 						rules: [
@@ -1923,14 +2030,15 @@
 						subtitle: "Exact domain terms & avoid-lists",
 						meta: "One name for one thing across code & prose",
 						path: "GLOSSARY.md",
-						x: 780,
-						y: 710,
+						x: 300,
+						y: 900,
 						w: 270,
-						h: 140,
+						h: 120,
 						summary:
-							"Project domain vocabulary defining exact meanings and disallowed synonyms (e.g., Brief, Chunk, Seam, Vertical slice).",
+							"Project domain vocabulary defining exact meanings and disallowed synonyms (e.g., Brief, Seam, Ticket, Vertical slice).",
 						rules: [
-							'Read by <code>/blueprint</code> and <code>/implement</code>; enforced by Project knowledge ("use them exactly as defined").',
+							"Read by <code>/frame</code> and <code>/prospect</code>. Changed through <code>domain-modeling</code>, which they load: approved entries are written together with the spec or the blueprint that holds them.",
+							"Enforced in every session by the global Project knowledge section: use the terms exactly as defined.",
 							"Preserved verbatim by <code>/say-what-again</code>.",
 							"When a project term is missing from it or has two senses, Claude asks what it means—whether the human used it or Claude is about to introduce it.",
 						],
@@ -1944,14 +2052,14 @@
 						subtitle: "Optional hard-to-reverse decision records",
 						meta: "Read before changing decided behaviour · write only when asked",
 						path: "docs/adr/",
-						x: 1090,
-						y: 710,
+						x: 700,
+						y: 900,
 						w: 265,
-						h: 140,
+						h: 120,
 						summary: "Optional directory in repositories recording hard-to-reverse decisions and their reasons.",
 						rules: [
-							"Read by <code>/blueprint</code>, <code>/implement</code>, and before changing anything a record decided.",
-							"Written or changed only when the human explicitly asks.",
+							"Read by <code>/frame</code> and <code>/prospect</code>. Changed through <code>domain-modeling</code>, which they load: approved entries are written together with the spec or the blueprint that holds them.",
+							"Read in every session before changing anything a record decided.",
 						],
 					},
 					{
@@ -1964,9 +2072,9 @@
 						meta: "Overrides Global CLAUDE.md · settings merge",
 						path: "CLAUDE.md · .claude/rules/agent-writing.md · .claude/settings.json",
 						x: 1395,
-						y: 710,
+						y: 900,
 						w: 345,
-						h: 140,
+						h: 120,
 						summary:
 							"Repository-specific constraints, path-scoped rules, and local .claude/settings.json. Its CLAUDE.md and rules override Global CLAUDE.md.",
 						rules: [
@@ -1987,12 +2095,12 @@
 						x: 1780,
 						y: 710,
 						w: 345,
-						h: 140,
+						h: 120,
 						summary:
-							"Repository working tree, staging index, and commit history. Together with .scratch/work.md, carries state across /clear.",
+							"Repository working tree, staging index, and commit history. Together with the .scratch/ files, carries state across /clear.",
 						rules: [
 							"Staged strictly with <code>git add -- &lt;path&gt;</code>; never <code>-A</code>, <code>.</code>, <code>-a</code>, or globs.",
-							"<code>git log --oneline -20</code> sets message style; <code>git bisect run</code> finds regressions in <code>diagnose</code>.",
+							"<code>git log --oneline -20</code> sets the message style of <code>/ship</code>; <code>git bisect run</code> finds regressions in <code>diagnose</code>.",
 							"<code>git push</code> always triggers <code>permissions.ask</code>.",
 						],
 					},
@@ -2008,7 +2116,7 @@
 						meta: 'if: "Bash(git commit *)" · onFailure: block',
 						path: "hooks/commit-scan",
 						x: 75,
-						y: 1004,
+						y: 1184,
 						w: 340,
 						h: 132,
 						summary: "Fail-closed PreToolUse hook that scans staged changes before any agent git commit command runs.",
@@ -2028,7 +2136,7 @@
 						meta: "--pre-commit --staged --redact --no-color -l warn -v",
 						path: "tests/commit-scan.test.sh (12 assertions)",
 						x: 475,
-						y: 1004,
+						y: 1184,
 						w: 350,
 						h: 132,
 						summary:
@@ -2048,14 +2156,14 @@
 						meta: "git commit · git push · Edit(Makefile)",
 						path: "settings.snippet.json · .claude/settings.json",
 						x: 880,
-						y: 1004,
+						y: 1184,
 						w: 335,
 						h: 132,
 						summary: "Mechanical approval prompts enforced by Claude Code even under auto mode.",
 						rules: [
 							"Global asks: <code>Bash(git commit *)</code>, <code>Bash(git push *)</code>, <code>Edit(Makefile)</code>.",
 							"Repo-local <code>.claude/settings.json</code> adds Edit asks for <code>.shellcheckrc</code>, <code>.editorconfig</code>, <code>hooks/**</code>, <code>shell/**</code>, <code>tests/**</code>, <code>settings.snippet.json</code>, <code>install.sh</code>.",
-							"<code>CLAUDE.md</code> forbids shell writes to guarded files so prompts cannot be bypassed; diff review before <code>/commit</code> is the backstop.",
+							"<code>CLAUDE.md</code> forbids shell writes to guarded files so prompts cannot be bypassed; diff review before <code>/ship</code> is the backstop.",
 						],
 					},
 					{
@@ -2068,7 +2176,7 @@
 						meta: "21 Read(...) rules · carve-outs for !.env.example/sample/template/dist",
 						path: "settings.snippet.json § permissions.deny",
 						x: 75,
-						y: 1200,
+						y: 1380,
 						w: 525,
 						h: 162,
 						summary:
@@ -2089,7 +2197,7 @@
 						meta: "enabled: true · failIfUnavailable: true · 10 concrete paths",
 						path: "settings.snippet.json § sandbox",
 						x: 650,
-						y: 1200,
+						y: 1380,
 						w: 565,
 						h: 162,
 						summary:
@@ -2112,7 +2220,7 @@
 						meta: "76-line global doc · tests/run.sh + lib.sh + commit-scan.test.sh",
 						path: "~/claude_projects/claude-config",
 						x: 1330,
-						y: 1004,
+						y: 1184,
 						w: 375,
 						h: 140,
 						summary:
@@ -2133,7 +2241,7 @@
 						meta: "Idempotent · backs up CLAUDE.md.bak · warns if gitleaks missing",
 						path: "install.sh",
 						x: 1750,
-						y: 1004,
+						y: 1184,
 						w: 375,
 						h: 140,
 						summary:
@@ -2154,7 +2262,7 @@
 						meta: "Settings and hooks hot-reload in active sessions · NEVER edited from a session",
 						path: "${CLAUDE_CONFIG_DIR:-$HOME/.claude}",
 						x: 1330,
-						y: 1210,
+						y: 1390,
 						w: 795,
 						h: 152,
 						summary:
@@ -2212,37 +2320,13 @@
 						detail: "Opens an untrusted repo when commands must run inside strict OS sandbox containment.",
 					},
 					{
-						id: "e06",
-						from: "human",
-						to: "skill-blueprint",
-						cat: "flow",
-						label: "/blueprint <change>",
-						detail: "Starts planning through numbered decision-tree discovery rounds before writing any code.",
-					},
-					{
-						id: "e07",
-						from: "skill-blueprint",
-						to: "clear",
-						cat: "flow",
-						label: "Next: /clear",
-						detail: "Ends planning with Next: /clear, then /implement.",
-					},
-					{
 						id: "e08",
 						from: "clear",
 						to: "skill-implement",
 						cat: "flow",
-						label: "fresh /implement",
-						detail: "Fresh session reads .scratch/work.md and takes the named chunk or first unchecked [ ] chunk.",
-					},
-					{
-						id: "e09",
-						from: "human",
-						to: "skill-implement",
-						cat: "flow",
-						label: "1-sentence task",
+						label: "/implement next ticket",
 						detail:
-							"Small changes skip /blueprint and invoke /implement <one-sentence task> directly (no .scratch/work.md).",
+							"A fresh session takes the lowest-numbered ticket in .scratch/tickets/, or the one the request names.",
 					},
 					{
 						id: "e10",
@@ -2250,40 +2334,7 @@
 						to: "review",
 						cat: "flow",
 						label: "uncommitted diff",
-						detail:
-							"Stops after make test + make lint with uncommitted changes and untouched .scratch/work.md for review.",
-					},
-					{
-						id: "e11",
-						from: "review",
-						to: "skill-commit",
-						cat: "flow",
-						label: "ready -> /commit",
-						detail: "After diff review (and optional handoff update), human invokes /commit.",
-					},
-					{
-						id: "e12",
-						from: "skill-commit",
-						to: "clear",
-						cat: "flow",
-						label: "Next: /clear or next",
-						detail: "Ends with Next: /implement the next chunk, /blueprint for a new change, or /clear to start fresh.",
-					},
-					{
-						id: "e70",
-						from: "skill-commit",
-						to: "skill-blueprint",
-						cat: "flow",
-						label: "Next: /blueprint",
-						detail: "Ends with a Next line that offers /blueprint for a new change.",
-					},
-					{
-						id: "e71",
-						from: "skill-commit",
-						to: "skill-implement",
-						cat: "flow",
-						label: "Next: /implement",
-						detail: "Ends with a Next line that offers /implement for the next chunk.",
+						detail: "Stops after make test and make lint with the change uncommitted, for the human's review.",
 					},
 					{
 						id: "e13",
@@ -2354,65 +2405,75 @@
 						detail: "Human runs ./install.sh from a normal terminal with no Claude Code session open.",
 					},
 
+					{
+						id: "e75",
+						from: "human",
+						to: "skill-frame",
+						cat: "flow",
+						label: "/frame <change>",
+						detail:
+							"Starts the pipeline: /frame wargames what the change does and what it leaves out before any code is written.",
+					},
+					{
+						id: "e76",
+						from: "skill-frame",
+						to: "skill-prospect",
+						cat: "flow",
+						label: "then /prospect",
+						detail: "After writing the spec, /frame offers /prospect in the same session or after /clear.",
+					},
+					{
+						id: "e77",
+						from: "skill-prospect",
+						to: "clear",
+						cat: "flow",
+						label: "then /clear",
+						detail:
+							"After writing the blueprint and the tickets, /prospect offers /clear and then /implement, or /implement in the same session.",
+					},
+					{
+						id: "e78",
+						from: "review",
+						to: "skill-ship",
+						cat: "flow",
+						label: "/ship",
+						detail: "After the one review, /implement asks the human to run /ship.",
+					},
+					{
+						id: "e79",
+						from: "skill-ship",
+						to: "clear",
+						cat: "flow",
+						label: "/clear, then /implement",
+						detail: "Ends by offering /clear and then /implement for the next ticket.",
+					},
+					{
+						id: "e80",
+						from: "skill-ship",
+						to: "skill-frame",
+						cat: "flow",
+						label: "/frame when none left",
+						detail: "When no ticket is left, /ship offers /frame for the next change.",
+					},
+					{
+						id: "e81",
+						from: "human",
+						to: "skill-retro",
+						cat: "flow",
+						label: "/retro",
+						detail: "The last step of the README pipeline: an after-action review of a session and its commits.",
+					},
+					{
+						id: "e82",
+						from: "adhoc",
+						to: "skill-ship",
+						cat: "flow",
+						label: "then /ship",
+						detail:
+							"A small change skips the pipeline: the human asks for it in plain words, then runs /ship (claude-config README).",
+					},
+
 					// --- READS / WRITES ---
-					{
-						id: "e34",
-						from: "skill-blueprint",
-						to: "art-git",
-						cat: "io",
-						label: "reads code & tests",
-						detail: "Reads touched files and tests before asking so questions ask only for decisions, not code facts.",
-					},
-					{
-						id: "e24",
-						from: "skill-blueprint",
-						to: "art-glossary",
-						cat: "io",
-						label: "reads terms",
-						detail: "Reads GLOSSARY.md before asking; asks whenever a project term is missing or has two senses.",
-					},
-					{
-						id: "e28",
-						from: "skill-blueprint",
-						to: "art-adr",
-						cat: "io",
-						label: "reads constraints",
-						detail: "Reads docs/adr/ when present before cutting chunks.",
-					},
-					{
-						id: "e19",
-						from: "skill-blueprint",
-						to: "art-work",
-						cat: "io",
-						label: "reads / writes plan",
-						detail:
-							"Checks existing .scratch/work.md (asks replace vs. extend); writes Goal & Decisions, Plan ([ ] chunks), and Handoff only after approval.",
-					},
-					{
-						id: "e21",
-						from: "clear",
-						to: "art-work",
-						cat: "io",
-						label: "survives /clear",
-						detail: "Only persistent plan & handoff file across /clear resets.",
-					},
-					{
-						id: "e22",
-						from: "clear",
-						to: "art-git",
-						cat: "io",
-						label: "survives /clear",
-						detail: "Git history and working tree serve as ground truth across /clear.",
-					},
-					{
-						id: "e20",
-						from: "skill-implement",
-						to: "art-work",
-						cat: "io",
-						label: "reads; [x] on ask",
-						detail:
-							"Reads next [ ] chunk; does NOT edit .scratch/work.md until human asks to write the handoff (then marks [x] and rewrites ## Handoff).",
-					},
 					{
 						id: "e25",
 						from: "skill-implement",
@@ -2429,24 +2490,6 @@
 						label: "checks decisions",
 						detail:
 							"Reads relevant docs/adr/ record before changing what it decided; writes/edits ADRs only when asked.",
-					},
-					{
-						id: "e23",
-						from: "skill-commit",
-						to: "art-work",
-						cat: "io",
-						label: "reads files & why (RO)",
-						detail:
-							"Reads uncommitted file list from handoff and rationale for commit body; NEVER edits, stages, or cites .scratch/.",
-					},
-					{
-						id: "e30",
-						from: "skill-commit",
-						to: "art-git",
-						cat: "io",
-						label: "add -- <paths> / commit",
-						detail:
-							"Stages via git add -- <paths> (checks cached diff), commits in a separate Bash call (git commit -F -), verifies git log -1 --stat.",
 					},
 					{
 						id: "e31",
@@ -2501,6 +2544,170 @@
 							".claude/rules/agent-writing.md requires reading and following skills/agent-writing/SKILL.md before editing skills/**, CLAUDE*.md, or .claude/rules/**.",
 					},
 
+					{
+						id: "e86",
+						from: "skill-frame",
+						to: "art-spec",
+						cat: "io",
+						label: "writes the spec",
+						detail:
+							"Asks whether the request replaces an existing .scratch/spec.md, then writes the spec after approval.",
+					},
+					{
+						id: "e87",
+						from: "skill-frame",
+						to: "art-deferred",
+						cat: "io",
+						label: "reads, takes up, appends",
+						detail:
+							"Reads .scratch/deferred.md when it starts, deletes the entries the spec takes up, and appends the items the spec rules out.",
+					},
+					{
+						id: "e88",
+						from: "skill-frame",
+						to: "art-tickets",
+						cat: "io",
+						label: "names tickets left",
+						detail:
+							"When a spec exists, names the tickets left in .scratch/tickets/ while asking whether the request replaces the spec.",
+					},
+					{
+						id: "e89",
+						from: "skill-prospect",
+						to: "art-spec",
+						cat: "io",
+						label: "reads; edits on answer",
+						detail:
+							"Reads .scratch/spec.md and stops when it is missing; edits it once the human answers a question that changes it.",
+					},
+					{
+						id: "e90",
+						from: "skill-prospect",
+						to: "art-blueprint",
+						cat: "io",
+						label: "writes the blueprint",
+						detail: "Writes the decisions that two or more tickets share, then an empty Open section, after approval.",
+					},
+					{
+						id: "e91",
+						from: "skill-prospect",
+						to: "art-tickets",
+						cat: "io",
+						label: "writes tickets",
+						detail:
+							"Writes .scratch/tickets/NN-<slug>.md in build order after approval; asks whether new tickets go after the remaining ones or replace them.",
+					},
+					{
+						id: "e92",
+						from: "skill-implement",
+						to: "art-tickets",
+						cat: "io",
+						label: "reads one ticket",
+						detail: "Reads the lowest-numbered ticket, or the one the request names, and no other ticket.",
+					},
+					{
+						id: "e93",
+						from: "skill-implement",
+						to: "art-spec",
+						cat: "io",
+						label: "reads its spec items",
+						detail: "Reads the spec items that the ticket's Spec line names.",
+					},
+					{
+						id: "e94",
+						from: "skill-implement",
+						to: "art-blueprint",
+						cat: "io",
+						label: "reads; edits Open",
+						detail:
+							"Reads the blueprint, deletes an Open item when it acts on it, and appends an item that a later ticket may need.",
+					},
+					{
+						id: "e95",
+						from: "skill-implement",
+						to: "art-deferred",
+						cat: "io",
+						label: "appends items",
+						detail:
+							"Appends a change that lies outside the spec, and each review finding the human defers there, one line each.",
+					},
+					{
+						id: "e96",
+						from: "skill-ship",
+						to: "art-tickets",
+						cat: "io",
+						label: "deletes the ticket",
+						detail: "Deletes the ticket file once the commit completes it.",
+					},
+					{
+						id: "e97",
+						from: "skill-ship",
+						to: "art-blueprint",
+						cat: "io",
+						label: "deletes after last ticket",
+						detail: "When no ticket is left, moves the Open items to the deferred list and deletes the blueprint.",
+					},
+					{
+						id: "e98",
+						from: "skill-ship",
+						to: "art-deferred",
+						cat: "io",
+						label: "appends Open items",
+						detail:
+							"After the last ticket, appends each Open item as a line of the form - <date> <what>, <where>, <why it waits>.",
+					},
+					{
+						id: "e99",
+						from: "skill-ship",
+						to: "art-git",
+						cat: "io",
+						label: "add -- <paths> / commit",
+						detail:
+							"Stages each changed path by name in one Bash call, then commits in a separate call with git commit -F -.",
+					},
+					{
+						id: "e100",
+						from: "skill-retro",
+						to: "art-git",
+						cat: "io",
+						label: "reads git log -p",
+						detail:
+							"Reads git log -p over the range the request names, or the current branch against the default branch; a human change to code the agent wrote shows a rule the agent lacked.",
+					},
+					{
+						id: "e104",
+						from: "skill-frame",
+						to: "art-glossary",
+						cat: "io",
+						label: "reads terms",
+						detail:
+							"Reads GLOSSARY.md before asking, so each question uses the project's terms in their defined sense.",
+					},
+					{
+						id: "e105",
+						from: "skill-frame",
+						to: "art-adr",
+						cat: "io",
+						label: "reads records",
+						detail: "Reads docs/adr/ before asking, so the spec does not reopen a recorded decision unasked.",
+					},
+					{
+						id: "e106",
+						from: "skill-prospect",
+						to: "art-glossary",
+						cat: "io",
+						label: "reads terms",
+						detail: "Reads GLOSSARY.md with the spec, the code and the tests before asking about seams and order.",
+					},
+					{
+						id: "e107",
+						from: "skill-prospect",
+						to: "art-adr",
+						cat: "io",
+						label: "reads records",
+						detail: "Reads docs/adr/ with the spec, the code and the tests before asking about seams and order.",
+					},
+
 					// --- MAKE TARGETS ---
 					{
 						id: "e35",
@@ -2510,14 +2717,6 @@
 						label: "make test, make lint",
 						detail:
 							"Runs single tests with the project's own test runner while building, then make test and make lint at the end.",
-					},
-					{
-						id: "e36",
-						from: "skill-commit",
-						to: "art-makefile",
-						cat: "make",
-						label: "make lint",
-						detail: "Runs make lint before staging and stops when it fails.",
 					},
 					{
 						id: "e37",
@@ -2538,42 +2737,33 @@
 							"The global CLAUDE.md Commands section: make test runs the project's test suite and make lint its static checks.",
 					},
 
-					// --- HUMAN GATES ---
 					{
-						id: "e39",
-						from: "skill-blueprint",
-						to: "human",
-						cat: "gate",
-						label: "Uncapped Qs & plan approval",
-						detail:
-							"Asks numbered decision-tree rounds (yes accepts recommendation) with no cap, then shows full plan and waits for approval.",
+						id: "e101",
+						from: "skill-ship",
+						to: "art-makefile",
+						cat: "make",
+						label: "make test, make lint",
+						detail: "Runs make test and make lint before committing, whatever earlier runs showed.",
 					},
+
+					// --- HUMAN GATES ---
 					{
 						id: "e40",
 						from: "skill-implement",
 						to: "human",
 						cat: "gate",
-						label: "Brief & handoff gates",
+						label: "brief gate",
 						detail:
-							"Shows Brief (with non-abstractions & seam) before first edit; stops if brief/seam is wrong; after review, writes handoff only if asked.",
+							"Shows the brief (what not to abstract yet, the seam, the test cases in order) before the first edit and waits; stops when the brief or the seam proves wrong.",
 					},
 					{
 						id: "e43",
 						from: "review",
 						to: "human",
 						cat: "gate",
-						label: "diff & handoff choice",
+						label: "diff & findings",
 						detail:
-							"Human inspects diff + /code-review + /simplify, chooses handoff-then-commit or direct /commit, and serves as backstop for guarded files.",
-					},
-					{
-						id: "e68",
-						from: "skill-commit",
-						to: "human",
-						cat: "gate",
-						label: "file list & message",
-						detail:
-							"Shows chosen files, left-out files, and commit message; asks before proceeding if unexpected files are staged or a file’s place is unclear.",
+							"The human reviews the diff or runs one /code-review; /implement wargames the findings in one round, applies the accepted fixes and records the deferred ones, with no second review. The review is the backstop for guarded files.",
 					},
 					{
 						id: "e41",
@@ -2611,15 +2801,35 @@
 						detail: "Every edit to a Makefile prompts the human because the Makefile defines what passing means.",
 					},
 
-					// --- SAFETY & HOOKS ---
 					{
-						id: "e47",
-						from: "skill-commit",
-						to: "hook-commitscan",
-						cat: "safety",
-						label: "PreToolUse trigger",
-						detail: "Issuing Bash(git commit *) fires hooks/commit-scan with onFailure: block before commit executes.",
+						id: "e83",
+						from: "skill-frame",
+						to: "human",
+						cat: "gate",
+						label: "rounds & spec approval",
+						detail:
+							"Wargames the what in rounds of numbered questions, each worded so that yes accepts the recommendation, then shows the spec and writes nothing until the human approves.",
 					},
+					{
+						id: "e84",
+						from: "skill-prospect",
+						to: "human",
+						cat: "gate",
+						label: "rounds & ticket approval",
+						detail:
+							"Wargames the how (seams, order, refactors), asks before changing the spec, then shows the blueprint and the tickets and writes nothing until the human approves.",
+					},
+					{
+						id: "e85",
+						from: "skill-ship",
+						to: "human",
+						cat: "gate",
+						label: "files & message",
+						detail:
+							"Shows the files to commit and the message; when a make target fails, commits only when the human says so.",
+					},
+
+					// --- SAFETY & HOOKS ---
 					{
 						id: "e48",
 						from: "hook-commitscan",
@@ -2639,20 +2849,12 @@
 							"Scans staged diff only (honoring .gitleaks.toml); exit 2 blocks commit without echoing secret values.",
 					},
 					{
-						id: "e50",
-						from: "skill-commit",
-						to: "perm-ask",
-						cat: "safety",
-						label: "Bash(git commit *)",
-						detail: "Harness permission prompt serves as the mechanical approval gate for the exact commit command.",
-					},
-					{
 						id: "e51",
 						from: "art-git",
 						to: "perm-ask",
 						cat: "safety",
 						label: "Bash(git push *)",
-						detail: "Pushing history always triggers an explicit permission prompt; /commit never pushes.",
+						detail: "Pushing history always triggers an explicit permission prompt; no skill pushes.",
 					},
 					{
 						id: "e52",
@@ -2716,6 +2918,24 @@
 						label: "denies settings.json write",
 						detail:
 							"Claude Code's default sandbox denies in-session writes to .claude/settings.json; changes are shown to the human as exact edits to apply.",
+					},
+
+					{
+						id: "e102",
+						from: "skill-ship",
+						to: "hook-commitscan",
+						cat: "safety",
+						label: "PreToolUse trigger",
+						detail: "Issuing Bash(git commit *) fires hooks/commit-scan with onFailure: block before the commit runs.",
+					},
+					{
+						id: "e103",
+						from: "skill-ship",
+						to: "perm-ask",
+						cat: "safety",
+						label: "Bash(git commit *)",
+						detail:
+							"The harness permission prompt is the mechanical approval gate for the commit command; /ship reports and stops when the human declines.",
 					},
 
 					// --- INSTALL & PRECEDENCE ---
@@ -2813,139 +3033,148 @@
 				const JOURNEYS = [
 					{
 						id: "feature",
-						name: "1. Multi-Chunk Feature",
+						name: "1. Pipeline Feature",
 						steps: [
 							{
-								tag: "PLANNING",
-								title: "Start /blueprint & read the codebase",
-								desc: "The human invokes /blueprint <change>. Before asking any question, Claude reads touched code, tests, GLOSSARY.md, docs/adr/, and any existing .scratch/work.md (asking whether to replace or extend it).",
-								guardrail: "Guardrail: Zero production or test code is written during /blueprint.",
-								nodes: ["human", "skill-blueprint", "art-glossary", "art-adr", "art-git", "art-work"],
-								edges: ["e06", "e34", "e24", "e28", "e19"],
+								tag: "FRAME",
+								title: "/frame agrees what the change does",
+								desc: "The human runs /frame <change>. It reads the code the request touches, GLOSSARY.md, docs/adr/ and .scratch/deferred.md, asks whether an existing spec is replaced and names the tickets left, then wargames behaviour, edge cases, failure handling, scope and names. After approval it writes .scratch/spec.md, deletes the deferred entries the spec takes up and appends the items it rules out.",
+								guardrail: "Guardrail: /frame settles the what only and writes no code or test.",
+								nodes: ["human", "skill-frame", "art-spec", "art-deferred", "art-tickets", "art-glossary", "art-adr"],
+								edges: ["e75", "e83", "e86", "e87", "e88", "e104", "e105"],
 							},
 							{
-								tag: "DISCOVERY",
-								title: "Ask in uncapped rounds & confirm the plan",
-								desc: 'Treats the change as a decision tree: asks every open question whose prerequisites are settled, with no cap on questions or rounds, worded so "yes" accepts the recommendation. Shows the chunked plan and waits for approval.',
+								tag: "PROSPECT",
+								title: "/prospect cuts the spec into tickets",
+								desc: "/prospect reads .scratch/spec.md, wargames the seams, the ticket order and the refactors, and edits the spec only on the human's answer. After approval it writes .scratch/blueprint.md, with the decisions two or more tickets share and an empty Open section, and .scratch/tickets/NN-<slug>.md in build order.",
 								guardrail:
-									"Guardrail: Preparatory refactor is chunk 1; every chunk leaves make test passing and defines Approach, Seam, and Verify. A reopened decision is answered and the changed part of the plan is shown.",
-								nodes: ["skill-blueprint", "human"],
-								edges: ["e39"],
-							},
-							{
-								tag: "PLAN WRITE",
-								title: "Write .scratch/work.md & trigger /clear",
-								desc: "Only after approval does /blueprint write .scratch/work.md (Goal & Decisions, Plan with [ ] chunks, and initial Handoff), even for a one-chunk change, ending with Next: /clear, then /implement.",
-								guardrail:
-									"Guardrail: claude-config gitignores .scratch/, the global rule is never to stage it, and .scratch/work.md holds everything a fresh session needs after /clear.",
-								nodes: ["skill-blueprint", "art-work", "clear"],
-								edges: ["e19", "e07"],
+									"Guardrail: A preparatory refactor is the first ticket, and each ticket fits one session after /clear and leaves make test passing.",
+								nodes: [
+									"skill-frame",
+									"skill-prospect",
+									"human",
+									"art-spec",
+									"art-blueprint",
+									"art-tickets",
+									"art-glossary",
+									"art-adr",
+								],
+								edges: ["e76", "e84", "e89", "e90", "e91", "e106", "e107"],
 							},
 							{
 								tag: "CONTEXT RESET",
 								title: "/clear resets the window cleanly",
-								desc: "Clearing flushes discovery context so implementation runs lean. Only .scratch/work.md and git survive the reset. The settings snippet sets autoCompactEnabled: false and autoMemoryEnabled: false (idleCompaction: true handles idle windows).",
-								guardrail: "Guardrail: Only .scratch/work.md + git history/tree carry state across /clear.",
-								nodes: ["clear", "art-work", "art-git", "skill-implement"],
-								edges: ["e21", "e22", "e08"],
+								desc: "Clearing flushes the wargaming context so implementation runs lean. The settings snippet sets autoCompactEnabled: false and autoMemoryEnabled: false (idleCompaction: true handles idle windows).",
+								guardrail: "Guardrail: Only the files under .scratch/ and git carry state across /clear.",
+								nodes: [
+									"skill-prospect",
+									"clear",
+									"skill-implement",
+									"art-spec",
+									"art-tickets",
+									"art-blueprint",
+									"art-deferred",
+									"art-git",
+								],
+								edges: ["e77", "e08"],
 							},
 							{
 								tag: "VERTICAL TDD",
-								title: "/implement builds one chunk test-first",
-								desc: "Reads the next [ ] chunk, GLOSSARY.md, and docs/adr/, shows the Brief (adding non-abstractions & seam) and waits, then loops Red -> Green -> Refactor with the project's own test runner. Reports and stops when the work file is missing or every chunk is [x]. Finishes with make test + make lint, reports a failure outside the chunk and stops, and never edits .scratch/work.md.",
+								title: "/implement builds one ticket test-first",
+								desc: "Reads only the lowest-numbered ticket, its spec items and the blueprint, shows the brief and waits, then loads tdd and builds the test cases in order. A change for a later ticket goes to the blueprint's Open section, and a change outside the spec to .scratch/deferred.md. It finishes with make test and make lint and leaves the tree uncommitted.",
 								guardrail:
-									"Guardrail: Never weaken a failing test; if a test cannot be written at the seam, stop and propose another seam.",
-								nodes: ["skill-implement", "human", "art-work", "art-makefile", "art-glossary", "art-adr"],
-								edges: ["e20", "e25", "e29", "e35", "e40"],
+									"Guardrail: Never weaken a failing test; a failure outside the ticket is reported and stops the run.",
+								nodes: [
+									"skill-implement",
+									"human",
+									"art-tickets",
+									"art-spec",
+									"art-blueprint",
+									"art-deferred",
+									"art-makefile",
+								],
+								edges: ["e92", "e93", "e94", "e95", "e40", "e35"],
 							},
 							{
-								tag: "REVIEW & HANDOFF",
-								title: "Review vs. 7 Code Shape rules & decide handoff",
-								desc: "Human reviews the uncommitted diff and runs built-in /code-review and /simplify against the 7 Code Shape criteria in CLAUDE.global.md. Then chooses: ask Claude to mark [x] and rewrite ## Handoff in .scratch/work.md, or go straight to /commit.",
-								guardrail:
-									"Guardrail: .scratch/work.md is updated only when the human explicitly asks to write the handoff.",
-								nodes: ["skill-implement", "review", "human", "global-layer", "art-work"],
-								edges: ["e10", "e62", "e43", "e20"],
+								tag: "ONE REVIEW",
+								title: "Review against the 7 Code Shape criteria",
+								desc: "The human reviews the uncommitted diff or runs one built-in /code-review against the 7 Code Shape criteria in CLAUDE.global.md. /implement wargames the findings in one round, applies the fixes the human accepts and records the deferred ones, then asks for /ship.",
+								guardrail: "Guardrail: A ticket gets one review; findings are fixed or deferred, never re-reviewed.",
+								nodes: ["skill-implement", "review", "human", "global-layer", "skill-ship"],
+								edges: ["e10", "e62", "e43", "e78"],
 							},
 							{
 								tag: "SAFE COMMIT",
-								title: "/commit lints, stages & scans",
-								desc: "Runs make lint, selects session + handoff uncommitted files, shows file list/left-out/message, stages via git add -- <paths>, then commits in a separate Bash call. hooks/commit-scan runs redacted gitleaks and permissions.ask prompts the human.",
+								title: "/ship tests, stages, scans & commits",
+								desc: "/ship runs make test and make lint, shows the files and a message that says why, stages each path by name in one Bash call and commits in a separate call. hooks/commit-scan runs redacted gitleaks on the staged changes and permissions.ask prompts the human.",
 								guardrail:
-									"Guardrail: Never uses -a/-A/., never edits .scratch/work.md, never references .scratch/ in commit messages. It stops and reports when the staged files differ from the list, when the hook blocks, when the human declines the prompt (files stay staged), and when git log -1 --stat differs from the list.",
+									"Guardrail: The message never names a ticket or a .scratch/ file; /ship reports and stops when the human declines or the secret scan blocks.",
 								nodes: [
-									"review",
-									"skill-commit",
+									"skill-ship",
 									"art-makefile",
-									"art-work",
+									"human",
 									"art-git",
 									"hook-commitscan",
 									"tool-gitleaks",
 									"perm-ask",
-									"human",
-									"clear",
-									"skill-blueprint",
-									"skill-implement",
 								],
-								edges: ["e11", "e36", "e23", "e68", "e30", "e47", "e48", "e49", "e50", "e44", "e12", "e70", "e71"],
+								edges: ["e101", "e85", "e99", "e102", "e48", "e49", "e103", "e44"],
+							},
+							{
+								tag: "CONSUME & NEXT",
+								title: "/ship deletes the ticket and offers the next step",
+								desc: "/ship deletes the shipped ticket. After the last ticket it appends the blueprint's Open items to .scratch/deferred.md and deletes the blueprint. It then offers /clear and /implement for the next ticket, or /frame when no ticket is left.",
+								guardrail: "Guardrail: A .scratch/ file is deleted once its work ships.",
+								nodes: ["skill-ship", "art-tickets", "art-blueprint", "art-deferred", "clear", "skill-frame"],
+								edges: ["e96", "e97", "e98", "e79", "e80"],
+							},
+							{
+								tag: "RETRO",
+								title: "/retro reviews the session and its commits",
+								desc: "The human runs /retro. It reads the session and git log -p over the branch, finds the costliest moments and their cause in the environment, and proposes a check for make lint, a project rule, a global edit or a deletion.",
+								guardrail: "Guardrail: /retro writes only the proposals the human approves.",
+								nodes: ["human", "skill-retro", "art-git"],
+								edges: ["e81", "e100"],
 							},
 						],
 					},
 					{
-						id: "task",
-						name: "2. One-Sentence Task",
+						id: "small",
+						name: "2. Small Change",
 						steps: [
 							{
-								tag: "DIRECT START",
-								title: "Skip /blueprint with /implement <task>",
-								desc: "When one sentence states the change, the human invokes /implement <task> directly (or sends an ad-hoc request). No .scratch/work.md file is created or updated.",
-								guardrail: "Guardrail: One-sentence tasks need no .scratch/work.md or handoff update.",
-								nodes: ["human", "skill-implement", "adhoc"],
-								edges: ["e09", "e13"],
+								tag: "PLAIN REQUEST",
+								title: "Ask in plain words & approve the brief",
+								desc: "A small change skips the pipeline. The human asks for it in plain words, with no slash command, and the global CLAUDE.md Steering section has Claude show a brief (goal, files, simplest approach, test cases or why there are none) and wait.",
+								guardrail:
+									"Guardrail: A request naming the exact edit, or a change agreed earlier in the session, counts as approval.",
+								nodes: ["human", "adhoc"],
+								edges: ["e13", "e41"],
 							},
 							{
 								tag: "MAKE TARGETS",
-								title: "Run make test and make lint",
-								desc: "The global CLAUDE.md Commands section names make test for the test suite and make lint for the static checks. The Makefile defines what passing means, so every edit to it raises the Edit(Makefile) permission prompt. For a repository without a Makefile, the human can ask Claude to write one.",
+								title: "Build with make test and make lint",
+								desc: "The global CLAUDE.md Commands section names make test for the test suite and make lint for the static checks. The Makefile defines what passing means, so every edit to it raises the Edit(Makefile) permission prompt.",
 								guardrail: "Guardrail: Every edit to a Makefile triggers a mechanical permission prompt.",
-								nodes: ["skill-implement", "art-makefile", "perm-ask", "human"],
-								edges: ["e35", "e45", "e44"],
+								nodes: ["adhoc", "art-makefile", "perm-ask", "human", "art-glossary", "art-adr"],
+								edges: ["e38", "e45", "e44", "e72", "e73"],
 							},
 							{
-								tag: "STEERING BRIEF",
-								title: "Show Brief & wait for approval",
-								desc: "Before touching any file, Claude presents goal, files, simplest approach, what not to abstract yet, public seam, and ordered test cases (or why there are none) — then waits for approval.",
-								guardrail:
-									"Guardrail: A request naming the exact edit, or agreed earlier in the session, counts as approval.",
-								nodes: ["skill-implement", "human", "art-glossary"],
-								edges: ["e25", "e40"],
-							},
-							{
-								tag: "SLICE LOOP",
-								title: "Red -> Green -> Refactor -> make test & make lint",
-								desc: "Builds one behaviour at a time at the confirmed public seam with the project's own test runner, writing code to the 7 Code Shape criteria without mocking owned modules or weakening failing tests, then verifies with make test and make lint.",
-								guardrail:
-									"Guardrail: Changes remain uncommitted until reviewed; a failure outside the chunk is reported and stops the run.",
-								nodes: ["skill-implement", "art-makefile", "review"],
-								edges: ["e35", "e10"],
-							},
-							{
-								tag: "REVIEW & COMMIT",
-								title: "Review & commit through staged secret scan",
-								desc: "Human reviews diff, runs /commit -> make lint -> shows file list & message -> separate git add -- <paths> and git commit -F - -> gitleaks staged scan -> harness commit prompt.",
-								guardrail:
-									"Guardrail: /commit stops when make lint fails. It stops and reports when the staged files differ from the list, when the hook blocks, when the human declines the prompt (files stay staged), and when git log -1 --stat differs from the list.",
+								tag: "SHIP",
+								title: "/ship commits through the staged secret scan",
+								desc: "The human runs /ship: make test and make lint, the file list and message, git add -- <paths> and git commit -F - in separate Bash calls, the gitleaks staged scan and the harness commit prompt. With no ticket built, /ship deletes no file.",
+								guardrail: "Guardrail: /ship commits despite a failing make target only when the human says so.",
 								nodes: [
-									"review",
+									"adhoc",
+									"skill-ship",
 									"human",
-									"skill-commit",
 									"art-makefile",
 									"art-git",
 									"hook-commitscan",
 									"tool-gitleaks",
 									"perm-ask",
 								],
-								edges: ["e43", "e11", "e36", "e68", "e30", "e47", "e48", "e49", "e50", "e44"],
+								edges: ["e82", "e101", "e85", "e99", "e102", "e48", "e49", "e103", "e44"],
 							},
 						],
 					},
@@ -4013,7 +4242,7 @@
             <p class="insp-summary">
               Stack-agnostic, human-steered Claude Code configuration: a 76-line <code>CLAUDE.global.md</code>
               (precedence first, 7 Code Shape criteria, 10-rule Communication), 6 single-file skills, one
-              <code>gitleaks</code> staged commit hook, <code>.scratch/work.md</code> handoffs, and OS sandbox isolation.
+              <code>gitleaks</code> staged commit hook, four <code>.scratch/</code> working files, and OS sandbox isolation.
             </p>
           </div>
           <div class="insp-section">
@@ -4025,7 +4254,7 @@
             <ul class="rule-list">
               <li>Zero stack-specific tool names in shipped files; zero <code>model</code>/<code>effort</code> frontmatter; no load-time skill commands.</li>
               <li><code>diagnose</code> is the sole model-invoked skill (trigger-only description).</li>
-              <li>Only <code>.scratch/work.md</code> and <code>git</code> survive <code>/clear</code>; handoff writes happen only when asked.</li>
+              <li>Only the <code>.scratch/</code> files and <code>git</code> survive <code>/clear</code>; <code>/ship</code> deletes each file once its work ships.</li>
               <li>Dual secret containment: <code>permissions.deny</code> for Read + 10 concrete OS sandbox <code>denyRead</code> paths for Bash.</li>
             </ul>
           </div>
@@ -4478,16 +4707,21 @@
 					"profile-ro": "ro",
 					"profile-sandbox": "sbx",
 					human: "human",
-					"skill-blueprint": "bp",
+					"skill-retro": "retro",
+					"skill-frame": "frame",
+					"skill-prospect": "pro",
 					clear: "clr",
 					"skill-implement": "imp",
 					review: "rev",
-					"skill-commit": "cmt",
+					"skill-ship": "ship",
 					"skill-diagnose": "diag",
 					adhoc: "adhoc",
 					"skill-saywhat": "swa",
 					"skill-agentwriting": "aw",
-					"art-work": "work",
+					"art-spec": "spec",
+					"art-tickets": "tix",
+					"art-blueprint": "bpr",
+					"art-deferred": "dfr",
 					"art-makefile": "makefile",
 					"art-glossary": "glossary",
 					"art-adr": "adr",
@@ -4529,9 +4763,9 @@
 						"Stack-agnostic, human-steered Claude Code configuration: 76-line `CLAUDE.global.md` (7 Code Shape criteria,",
 					);
 					lines.push(
-						"precedence first), 6 single-file skills, 1 staged-only `gitleaks` hook (`hooks/commit-scan`), `.scratch/work.md`",
+						"precedence first), 6 single-file skills, 1 staged-only `gitleaks` hook (`hooks/commit-scan`), four `.scratch/`",
 					);
-					lines.push("handoffs, and OS sandbox isolation.");
+					lines.push("working files, and OS sandbox isolation.");
 					lines.push("");
 					lines.push("## Complete Architecture & Relation Diagram");
 					lines.push("");
@@ -4553,11 +4787,13 @@
 					lines.push("  %% Zone 2: Main Human-Steered Workflow");
 					lines.push('  subgraph Z2["2. Main Human-Steered Workflow"]');
 					lines.push('    human(("Human<br/>Driver & Gatekeeper"))');
-					lines.push('    bp["/blueprint<br/>Uncapped Qs/rounds · no code"]');
+					lines.push('    retro["/retro<br/>After-action review of a session & its commits"]');
+					lines.push('    frame["/frame<br/>Wargames the what -> .scratch/spec.md"]');
+					lines.push('    pro["/prospect<br/>Wargames the how -> blueprint & tickets"]');
 					lines.push('    clr["/clear<br/>autoCompact: false · idleCompaction: true · autoMemory: false"]');
-					lines.push('    imp["/implement<br/>Brief -> Vertical TDD -> uncommitted (handoff on ask)"]');
+					lines.push('    imp["/implement<br/>Next ticket: brief -> test-first -> uncommitted"]');
 					lines.push('    rev["Review<br/>git diff · /code-review · /simplify · 7 Code Shape criteria"]');
-					lines.push('    cmt["/commit<br/>make lint -> add -- paths -> commit"]');
+					lines.push('    ship["/ship<br/>make test & lint -> one commit -> delete ticket"]');
 					lines.push("  end");
 					lines.push("");
 					lines.push("  %% Zone 3: Side Loops & Utilities");
@@ -4570,7 +4806,10 @@
 					lines.push("");
 					lines.push("  %% Zone 4: Project Layer & State Artifacts");
 					lines.push('  subgraph Z4["4. Project Layer & State Artifacts"]');
-					lines.push('    work[(".scratch/work.md<br/>Goal · Plan [ ]/[x] · Handoff")]');
+					lines.push('    spec[(".scratch/spec.md<br/>Goal · Decisions · Scope · Out of scope")]');
+					lines.push('    tix[(".scratch/tickets/<br/>NN-slug.md · one per /implement run")]');
+					lines.push('    bpr[(".scratch/blueprint.md<br/>Shared technical decisions · Open")]');
+					lines.push('    dfr[(".scratch/deferred.md<br/>Later work outside any spec")]');
 					lines.push('    makefile[("Makefile<br/>make test · make lint")]');
 					lines.push('    glossary[("GLOSSARY.md<br/>Project domain terms")]');
 					lines.push('    adr[("docs/adr/<br/>Optional decision records")]');

@@ -45,7 +45,7 @@ searching for its banner. All views render from the data in sections 1 and 2:
 - `ZONES`: six background rectangles in SVG coordinates.
 - `NODES`: each node has `id`, `zone`, `type`, `badge`, `title`, `subtitle`, `meta`, `path`, absolute `x/y/w/h`,
   `summary` and `rules`.
-- `EDGES`: each edge has `id` (`e01`…`e74`), `from`, `to`, `cat`, `label` and `detail`.
+- `EDGES`: each edge has `id` (`e01`…`e107`), `from`, `to`, `cat`, `label` and `detail`.
 - `JOURNEYS`: five walkthroughs. Each step lists the node ids and edge ids it highlights.
 
 The four tabs share this data:
@@ -60,7 +60,7 @@ The four tabs share this data:
 
 ## Rules for changing the diagram data
 
-- Node layout is manual. The SVG `viewBox` is `0 0 2200 1450`, and section 10 reads the canvas size from it. Place a
+- Node layout is manual. The SVG `viewBox` is `0 0 2200 1630`, and section 10 reads the canvas size from it. Place a
   node's `x/y/w/h` inside its zone's rectangle, and resize the zone or the `viewBox` together if more room is needed.
 - Adding, removing or renaming a node or edge touches several places. Update `NODES` or `EDGES`, every `JOURNEYS` step
   that refers to the id. Adding or removing a node also needs its hand-written Mermaid declaration line in

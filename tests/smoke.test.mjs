@@ -215,14 +215,14 @@ test("every step of every journey renders without errors", async () => {
 
 test("clicking a node shows it in the inspector", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
-	const node = `#nodesLayer .node-group[data-id="skill-blueprint"]`;
+	const node = `#nodesLayer .node-group[data-id="skill-frame"]`;
 	await assertNoErrorsDuring(() => dispatchClick(node));
 	assert.equal(await text("#inspTitle"), await text(`${node} .node-title`));
 });
 
 test("clicking a relation chip shows the node at its other end", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
-	await assertNoErrorsDuring(() => dispatchClick(`#nodesLayer .node-group[data-id="skill-blueprint"]`));
+	await assertNoErrorsDuring(() => dispatchClick(`#nodesLayer .node-group[data-id="skill-frame"]`));
 	const target = await text("#inspBody .rel-chip .rel-chip-target");
 	await assertNoErrorsDuring(() => click("#inspBody .rel-chip"));
 	assert.equal(await text("#inspTitle"), target.replace(/^[→←] /, ""));
@@ -230,7 +230,7 @@ test("clicking a relation chip shows the node at its other end", async () => {
 
 test("Escape restores the overview inspector", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
-	const node = `#nodesLayer .node-group[data-id="skill-blueprint"]`;
+	const node = `#nodesLayer .node-group[data-id="skill-frame"]`;
 	await assertNoErrorsDuring(() => dispatchClick(node));
 	assert.equal(await text("#inspTitle"), await text(`${node} .node-title`), "the node click selected nothing");
 	await assertNoErrorsDuring(() =>
