@@ -27,16 +27,21 @@ A directed connection from one **Node** to another: an entry of `EDGES` with an 
 
 ## Category
 
-The kind of an **Edge**: flow, io, contract, gate, safety or install. Each is a key of `EDGE_CATEGORIES`, and
+The kind of an **Edge**: flow, io, make, gate, safety or install. Each is a key of `EDGE_CATEGORIES`, and
 the edge's `cat` field holds it. The filter pills show and hide edges by category.
 
 - **Avoid:** "layer" for this meaning (the screen labels categories "Layers", "Relation Layers" and "Layer").
 
+## Leader line
+
+The dashed line from an **Edge**'s label, when the label sits away from its edge's curve, to the point of the
+curve the label belongs to.
+
 ## Layer
 
 A level of the `claude-config` configuration that this diagram describes: the global layer (the installed
-`~/.claude/` files) or the project layer (a repository's own `CLAUDE.md`, `.claude/rules/` and
-`.claude/contract`).
+`~/.claude/` files) or the project layer (a repository's own `Makefile`, `CLAUDE.md`, `GLOSSARY.md`,
+`docs/adr/`, `.claude/rules/` and `.claude/settings.json`).
 
 - **Not to be confused with:** **Category**; the SVG groups `zonesLayer`, `edgesLayer`, `nodesLayer` and
   `edgeLabelsLayer`, which are drawing order only (the labels layer is last so labels paint over the node cards).

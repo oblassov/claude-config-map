@@ -22,8 +22,9 @@ There is no build step. The `Makefile` has two targets:
   mode on the paths in the Makefile's `PRETTIER_PATHS`, with options from `.prettierrc`. When the Prettier check
   fails, run `prettier --write` on the same paths.
 
-The smoke tests catch an edge whose `from` or `to` names a missing node, because drawing it throws. They cannot
-catch a mistyped node id or edge id in a journey step, because the page skips unknown ids without an error.
+The smoke tests catch an edge whose `from` or `to` names a missing node, because drawing it throws. They also catch
+a mistyped node id or edge id in a journey step: at startup, `reportUnknownJourneyIds()` writes a `console.error` for
+each such id, and the "page loads without errors" test fails on it.
 
 `plugins/html-lsp` is a local Claude Code plugin, listed in `.claude-plugin/marketplace.json`. It runs
 `vscode-html-language-server` on `.html` files. After each edit it reports syntax errors in the inline CSS and
@@ -39,7 +40,7 @@ searching for its banner. All views render from the data in sections 1 and 2:
 - `NODE_COLORS`: one color per node `type` (workflow, utility, gate, artifact, safety, config). It is the only place
   with these six hex values. The script writes them onto `:root` as the CSS variables `--c-*` right after defining
   `NODE_COLORS`, and the CSS reads them with `var()` and `color-mix()`. Do not write them again in the CSS.
-- `EDGE_CATEGORIES`: the six relation layers (flow, io, contract, gate, safety, install). The filter pills are built
+- `EDGE_CATEGORIES`: the six categories (flow, io, make, gate, safety, install). The filter pills are built
   from this object. Each color is an entry of `NODE_COLORS`.
 - `ZONES`: six background rectangles in SVG coordinates.
 - `NODES`: each node has `id`, `zone`, `type`, `badge`, `title`, `subtitle`, `meta`, `path`, absolute `x/y/w/h`,

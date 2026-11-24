@@ -1308,7 +1308,7 @@
 							type="text"
 							id="graphSearch"
 							class="search-input"
-							placeholder="Search node, verb, path..."
+							placeholder="Search node, command, path..."
 							aria-label="Search graph"
 						/>
 						<button type="button" id="graphSearchClear" class="search-clear" title="Clear search">×</button>
@@ -1485,10 +1485,10 @@
 						color: NODE_COLORS.artifact,
 						desc: "Reads and writes of .scratch/work.md, GLOSSARY.md, docs/adr/, git & rule files",
 					},
-					contract: {
-						label: "Contract Verbs",
+					make: {
+						label: "Make Targets",
 						color: NODE_COLORS.utility,
-						desc: "check, test_one, test_all, lint, format via .claude/contract",
+						desc: "make test and make lint from the project's Makefile",
 					},
 					gate: {
 						label: "Human Gates",
@@ -1583,7 +1583,7 @@
 							"POSIX shell startup snippet sourced via `. /path/to/claude-config/shell/claude-aliases.sh`. Defines two hardened entry points for untrusted repositories.",
 						rules: [
 							"Sourced live from your shell startup file — changes take effect in new shells without running <code>install.sh</code>.",
-							"Checked by <code>.claude/contract</code> via <code>sh -n</code>, <code>shellcheck -s sh</code>, and <code>shfmt -d</code>.",
+							"Checked by <code>make lint</code>: <code>sh -n</code>, <code>jq empty settings.snippet.json</code>, <code>shellcheck -s sh -x</code>, and <code>shfmt -d</code>.",
 							"Uses <code>_claude_sandbox()</code> subshell + <code>exec</code> to keep POSIX function-name compatibility.",
 						],
 					},
@@ -1605,7 +1605,7 @@
 						rules: [
 							'<code>defaultMode: "auto"</code> reduces routine prompts while explicit <code>ask</code> rules still enforce hard stops.',
 							"<code>sandbox.allowUnsandboxedCommands: true</code> lets a blocked command retry unsandboxed only after auto-mode classifier or prompt approval.",
-							"Loads global <code>CLAUDE.md</code> (76 lines) plus project <code>CLAUDE.md</code>, <code>.claude/rules/</code>, and <code>.claude/contract</code>.",
+							"Loads global <code>CLAUDE.md</code> (76 lines) plus project <code>CLAUDE.md</code> and <code>.claude/rules/</code>.",
 						],
 					},
 					{
@@ -1666,7 +1666,7 @@
 						w: 410,
 						h: 90,
 						summary:
-							"The central steering authority. Approves plans, pre-edit briefs, diagnosis fixes, handoff writes, contract edits, commits, pushes, and offline installs.",
+							"The central steering authority. Approves plans, pre-edit briefs, diagnosis fixes, handoff writes, Makefile edits, commits, pushes, and offline installs.",
 						rules: [
 							"Chooses model and effort per session (no skill sets <code>model</code> or <code>effort</code> frontmatter).",
 							"Approves plans, briefs (unless exact edit or agreed earlier in session), diagnosis fixes, and optional handoff updates.",
@@ -1691,7 +1691,7 @@
 						rules: [
 							"Reads touched code, tests, <code>GLOSSARY.md</code>, <code>docs/adr/</code>, and any existing <code>.scratch/work.md</code> (asks replace vs. extend).",
 							'Asks every open question whose prerequisites are settled, with no cap on questions or rounds; worded so "yes" accepts the recommendation.',
-							"Preparatory refactor is chunk 1; each chunk keeps <code>test_all</code> passing and specifies <code>Approach</code>, <code>Seam</code>, and <code>Verify</code>.",
+							"Preparatory refactor is chunk 1; each chunk keeps <code>make test</code> passing and specifies <code>Approach</code>, <code>Seam</code>, and <code>Verify</code>.",
 							"When the human reopens a decision or asks for analysis, it answers and shows the changed part of the plan; it asks for approval once, when no question is open.",
 							"Writes <code>.scratch/work.md</code> (even for a 1-chunk change) only after approval; writes zero production or test code.",
 						],
@@ -1733,10 +1733,10 @@
 						summary:
 							"Builds one chunk from .scratch/work.md (or a one-sentence task) test-first in vertical slices and leaves changes uncommitted without touching .scratch/work.md until asked.",
 						rules: [
-							"Reads touched files, tests, <code>GLOSSARY.md</code>, <code>docs/adr/</code>, runs <code>check</code>, then shows the Brief (adding what not to abstract and the seam) and waits.",
-							"Vertical slice loop per test case: Red -> Green -> Refactor via <code>test_one</code> (or runs <code>Verify</code> when brief justifies no tests). Stops to propose a new seam if testing at the seam fails.",
-							"Reports and stops when <code>.scratch/work.md</code> is missing or every chunk is <code>[x]</code>; reports a failing <code>check</code> before any edit as a fact about the tree; a declined contract skips the verbs and names them.",
-							"Ends with <code>test_all</code> and <code>lint</code> (reports a failure outside the chunk and stops), leaves tree uncommitted, and does NOT edit <code>.scratch/work.md</code>.",
+							"Reads touched files, tests, <code>GLOSSARY.md</code>, <code>docs/adr/</code>, then shows the Brief (adding what not to abstract and the seam) and waits.",
+							"Vertical slice loop per test case: Red -> Green -> Refactor with the project&rsquo;s own test runner (or runs <code>Verify</code> when brief justifies no tests). Stops to propose a new seam if testing at the seam fails.",
+							"Reports and stops when <code>.scratch/work.md</code> is missing or every chunk is <code>[x]</code>.",
+							"Ends with <code>make test</code> and <code>make lint</code> (reports a failure outside the chunk and stops), leaves tree uncommitted, and does NOT edit <code>.scratch/work.md</code>.",
 							"Only when the human asks to write the handoff does it mark the chunk <code>[x]</code> and rewrite <code>## Handoff</code> (skipped for 1-sentence tasks).",
 						],
 					},
@@ -1767,8 +1767,8 @@
 						type: "workflow",
 						badge: "USER-INVOKED",
 						title: "/commit",
-						subtitle: "format -> check -> add -- <paths> -> commit",
-						meta: "disable-model-invocation: true · skips missing contract",
+						subtitle: "make lint -> add -- <paths> -> commit",
+						meta: "disable-model-invocation: true · runs make lint",
 						path: "skills/commit/SKILL.md",
 						x: 1230,
 						y: 446,
@@ -1777,8 +1777,8 @@
 						summary:
 							"Turns the reviewed change into one clean commit explaining why, using separate staging and commit Bash calls.",
 						rules: [
-							"Runs <code>format</code> then <code>check</code>; skips missing contract or <code>none</code> verb and names it (never proposes a contract here); stops when <code>check</code> fails.",
-							"Selects files changed in session + uncommitted files in handoff + formatted/new files; shows file list, left-out files, and message; asks if unexpected files are already staged.",
+							"Runs <code>make lint</code> and stops when it fails.",
+							"Selects files changed in session + uncommitted files in handoff + new files; shows file list, left-out files, and message; asks if unexpected files are already staged.",
 							"Stages strictly via <code>git add -- &lt;paths&gt;</code> (verifies <code>git diff --cached --name-only</code>), then commits in a separate Bash call (<code>git commit -F -</code>) and checks <code>git log -1 --stat</code>.",
 							"Stops and reports when the staged files differ from the list, when the hook blocks (it reports the hook output and changes nothing), when the human declines the prompt (files stay staged), and when <code>git log -1 --stat</code> differs from the list.",
 							"Never edits <code>.scratch/work.md</code>, never stages <code>.scratch/</code>, never references <code>.scratch/</code> in messages.",
@@ -1803,9 +1803,9 @@
 							"The sole model-invoked skill. Frontmatter lists trigger situations only (no method summary) so the model loads and follows the full root-cause procedure.",
 						rules: [
 							"Triggers: unknown bug/test failure/unexpected behaviour, flaky test/build, regression, fix without reproduction, or function about to gain one more special case.",
-							"States 1 bug sentence; builds a <code>test_one</code> / <code>check</code> loop and minimises. Fails every run: the loop is ready. Fails sometimes: 20 or more runs. Used to work: <code>git bisect run</code>.",
+							"States 1 bug sentence; builds a loop with the project&rsquo;s own test runner (<code>make test</code> for a build failure) and minimises. Fails every run: the loop is ready. Fails sometimes: 20 or more runs. Used to work: <code>git bisect run</code>.",
 							"Shows ≤5 ranked hypotheses; uses <code>DIAGNOSE:</code> tagged logs; reverts ALL experiments before showing root cause + smallest fix and waiting.",
-							"Keeps named regression test, verifies zero <code>DIAGNOSE:</code> lines remain, runs <code>test_all</code>. Stops when the hypotheses run out and reports what was ruled out and the next experiment—never guess-edits production code.",
+							"Keeps named regression test, verifies zero <code>DIAGNOSE:</code> lines remain, runs <code>make test</code>. Stops when the hypotheses run out and reports what was ruled out and the next experiment—never guess-edits production code.",
 						],
 					},
 					{
@@ -1825,7 +1825,7 @@
 							"Everyday questions or direct edits without a slash command, governed by the always-loaded 76-line global CLAUDE.md.",
 						rules: [
 							"Shows a pre-edit brief (goal, files, simplest approach, test cases or why none) and waits unless the request names the exact edit or was agreed earlier.",
-							"Reads commands from <code>.claude/contract</code> (proposes one if missing; skips named verbs if human declines).",
+							"Runs <code>make test</code> and <code>make lint</code>, the project commands the global <code>CLAUDE.md</code> names.",
 							"Follows vertical TDD rules, 7 Code Shape criteria, explicit-path git staging, and the 10-rule Communication standard.",
 						],
 					},
@@ -1894,24 +1894,24 @@
 						],
 					},
 					{
-						id: "art-contract",
+						id: "art-makefile",
 						zone: "z4",
 						type: "artifact",
-						badge: "VERB BINDING",
-						title: ".claude/contract",
-						subtitle: "check · test_all · test_one {target} · lint · format",
-						meta: "contract=1 · stack-agnostic command map",
-						path: ".claude/contract",
+						badge: "MAKE TARGETS",
+						title: "Makefile",
+						subtitle: "make test · make lint",
+						meta: "Defines what passing means · Edit(Makefile) asks",
+						path: "Makefile",
 						x: 410,
 						y: 710,
 						w: 330,
 						h: 140,
 						summary:
-							"Single source of truth binding the 5 universal verbs to one repository’s concrete commands (or none). Keeps the global layer 100% stack-agnostic.",
+							"Each repository has a Makefile with two targets: make test runs the test suite and make lint the static checks. They are the only project commands the global layer names.",
 						rules: [
-							"Read from the file each time a verb is needed; never duplicated into <code>CLAUDE.md</code>.",
-							"If missing: global rule proposes one and asks (if declined, work continues naming skipped verbs); <code>/commit</code> skips verbs and never proposes one.",
-							"Guarded globally by <code>Edit(.claude/contract)</code> in <code>permissions.ask</code> because it defines what passing means.",
+							"The global <code>CLAUDE.md</code> Commands section names <code>make test</code> and <code>make lint</code>. The files <code>install.sh</code> ships name no other project command and no stack-specific tool (claude-config <code>CLAUDE.md</code>).",
+							"For a repository that lacks a Makefile, the README says to ask the model to write one.",
+							"Guarded globally by <code>Edit(Makefile)</code> in <code>permissions.ask</code> because it defines what passing means.",
 						],
 					},
 					{
@@ -1928,7 +1928,7 @@
 						w: 270,
 						h: 140,
 						summary:
-							"Project domain vocabulary defining exact meanings and disallowed synonyms (e.g., Brief, Chunk, Contract, Seam, Verb, Vertical slice).",
+							"Project domain vocabulary defining exact meanings and disallowed synonyms (e.g., Brief, Chunk, Seam, Vertical slice).",
 						rules: [
 							'Read by <code>/blueprint</code> and <code>/implement</code>; enforced by Project knowledge ("use them exactly as defined").',
 							"Preserved verbatim by <code>/say-what-again</code>.",
@@ -1968,7 +1968,7 @@
 						w: 345,
 						h: 140,
 						summary:
-							"Repository-specific constraints, path-scoped rules, and local .claude/settings.json. Its CLAUDE.md, rules, and contract override Global CLAUDE.md.",
+							"Repository-specific constraints, path-scoped rules, and local .claude/settings.json. Its CLAUDE.md and rules override Global CLAUDE.md.",
 						rules: [
 							"In <code>claude-config</code>, <code>.claude/rules/agent-writing.md</code> activates on <code>skills/**</code>, <code>CLAUDE*.md</code>, <code>.claude/rules/**</code>.",
 							"<code>CLAUDE.md</code> orders: never touch live config dir; source <code>tests/lib.sh</code>; only <code>git</code>/<code>jq</code> (+<code>gitleaks</code>) in shipped scripts; reread shipped files for tool names; edit <code>ask</code>-guarded files via file tools only.",
@@ -2045,7 +2045,7 @@
 						badge: "PERMISSION ASK",
 						title: "permissions.ask",
 						subtitle: "Mandatory prompts for high-impact actions",
-						meta: "git commit · git push · Edit(.claude/contract)",
+						meta: "git commit · git push · Edit(Makefile)",
 						path: "settings.snippet.json · .claude/settings.json",
 						x: 880,
 						y: 1004,
@@ -2053,7 +2053,7 @@
 						h: 132,
 						summary: "Mechanical approval prompts enforced by Claude Code even under auto mode.",
 						rules: [
-							"Global asks: <code>Bash(git commit *)</code>, <code>Bash(git push *)</code>, <code>Edit(.claude/contract)</code>.",
+							"Global asks: <code>Bash(git commit *)</code>, <code>Bash(git push *)</code>, <code>Edit(Makefile)</code>.",
 							"Repo-local <code>.claude/settings.json</code> adds Edit asks for <code>.shellcheckrc</code>, <code>.editorconfig</code>, <code>hooks/**</code>, <code>shell/**</code>, <code>tests/**</code>, <code>settings.snippet.json</code>, <code>install.sh</code>.",
 							"<code>CLAUDE.md</code> forbids shell writes to guarded files so prompts cannot be bypassed; diff review before <code>/commit</code> is the backstop.",
 						],
@@ -2116,10 +2116,10 @@
 						w: 375,
 						h: 140,
 						summary:
-							"Version-controlled source of the global layer, also governed by that same global layer, .claude/contract, and isolated POSIX shell tests.",
+							"Version-controlled source of the global layer, also governed by that same global layer, its Makefile, and isolated POSIX shell tests.",
 						rules: [
 							"Ships: <code>CLAUDE.global.md</code> (76 lines), 6 single-file skills, <code>hooks/commit-scan</code>, <code>settings.snippet.json</code>.",
-							"<code>install.sh</code> and <code>hooks/commit-scan</code> call only <code>git</code> and <code>jq</code> (+ <code>gitleaks</code> in <code>commit-scan</code>); ask before adding another. <code>shellcheck -s sh</code> and <code>shfmt -d</code> run in <code>lint</code>.",
+							"<code>install.sh</code> and <code>hooks/commit-scan</code> call only <code>git</code> and <code>jq</code> (+ <code>gitleaks</code> in <code>commit-scan</code>); ask before adding another. <code>shellcheck -s sh</code> and <code>shfmt -d</code> run in <code>make lint</code>.",
 							"Every test sources <code>tests/lib.sh</code> first to isolate <code>HOME</code>, <code>CLAUDE_CONFIG_DIR</code>, and <code>TMPDIR</code>.",
 						],
 					},
@@ -2160,7 +2160,7 @@
 						summary:
 							"Live user-level Claude Code configuration directory shared across every repository. Preserves personal skills and extra user settings keys alongside synced defaults.",
 						rules: [
-							"<code>CLAUDE.md</code> (76 lines): the precedence paragraph first, Steering, Commands come from the contract, Tests, 7 Code shape criteria, Project knowledge, Git, 10-rule Communication.",
+							"<code>CLAUDE.md</code> (76 lines): the precedence paragraph first, Steering, Commands name make test and make lint, Tests, 7 Code shape criteria, Project knowledge, Git, 10-rule Communication.",
 							"Merged <code>settings.json</code>: privacy env, empty commit/PR <code>attribution</code>, <code>defaultMode: auto</code>, deny/ask, OS sandbox, <code>commit-scan</code> hook, <code>skillOverrides</code>, <code>idleCompaction: true</code>, <code>autoCompact/autoMemory/awaySummary/switchModelsOnFlag/autoContinueAtUsageLimit: false</code>.",
 							"Never edited, installed into, or tested against from inside a session because settings and hooks hot-reload mid-session.",
 						],
@@ -2250,7 +2250,8 @@
 						to: "review",
 						cat: "flow",
 						label: "uncommitted diff",
-						detail: "Stops after test_all + lint with uncommitted changes and untouched .scratch/work.md for review.",
+						detail:
+							"Stops after make test + make lint with uncommitted changes and untouched .scratch/work.md for review.",
 					},
 					{
 						id: "e11",
@@ -2341,7 +2342,8 @@
 						to: "review",
 						cat: "flow",
 						label: "fix + regression test",
-						detail: "After approved root-cause fix passes test_all and DIAGNOSE: logs are removed, proceeds to review.",
+						detail:
+							"After approved root-cause fix passes make test and DIAGNOSE: logs are removed, proceeds to review.",
 					},
 					{
 						id: "e46",
@@ -2499,42 +2501,41 @@
 							".claude/rules/agent-writing.md requires reading and following skills/agent-writing/SKILL.md before editing skills/**, CLAUDE*.md, or .claude/rules/**.",
 					},
 
-					// --- CONTRACT VERBS ---
+					// --- MAKE TARGETS ---
 					{
 						id: "e35",
 						from: "skill-implement",
-						to: "art-contract",
-						cat: "contract",
-						label: "check/test_one/all/lint",
+						to: "art-makefile",
+						cat: "make",
+						label: "make test, make lint",
 						detail:
-							"Runs check -> vertical test_one {target} -> test_all -> lint. Proposes contract if missing; if declined, skips and names verbs.",
+							"Runs single tests with the project's own test runner while building, then make test and make lint at the end.",
 					},
 					{
 						id: "e36",
 						from: "skill-commit",
-						to: "art-contract",
-						cat: "contract",
-						label: "format -> check (skip if missing)",
-						detail:
-							"Runs format then check; skips missing contract or none verb and names it (never proposes a contract); stops when check fails.",
+						to: "art-makefile",
+						cat: "make",
+						label: "make lint",
+						detail: "Runs make lint before staging and stops when it fails.",
 					},
 					{
 						id: "e37",
 						from: "skill-diagnose",
-						to: "art-contract",
-						cat: "contract",
-						label: "test_one / check / all",
+						to: "art-makefile",
+						cat: "make",
+						label: "make test",
 						detail:
-							"Builds feedback loop with test_one (or check for build failures) and finishes with test_all (proposes contract per global rule if missing).",
+							"Runs the reproduction alone with the project's own test runner (make test for a build failure), and runs make test after the fix.",
 					},
 					{
 						id: "e38",
 						from: "adhoc",
-						to: "art-contract",
-						cat: "contract",
-						label: "reads 5 verbs",
+						to: "art-makefile",
+						cat: "make",
+						label: "make test, make lint",
 						detail:
-							"Reads commands from .claude/contract each time; proposes starter contract if missing; skips named verbs if declined.",
+							"The global CLAUDE.md Commands section: make test runs the project's test suite and make lint its static checks.",
 					},
 
 					// --- HUMAN GATES ---
@@ -2599,15 +2600,15 @@
 						cat: "gate",
 						label: "harness prompt",
 						detail:
-							"Mechanical permission prompt for git commit, git push, Edit(.claude/contract), and repo-local guarded files, enforced even in auto mode.",
+							"Mechanical permission prompt for git commit, git push, Edit(Makefile), and repo-local guarded files, enforced even in auto mode.",
 					},
 					{
 						id: "e45",
-						from: "art-contract",
+						from: "art-makefile",
 						to: "perm-ask",
 						cat: "gate",
-						label: "Edit(.claude/contract)",
-						detail: "Every edit to .claude/contract prompts the human because the contract defines what passing means.",
+						label: "Edit(Makefile)",
+						detail: "Every edit to a Makefile prompts the human because the Makefile defines what passing means.",
 					},
 
 					// --- SAFETY & HOOKS ---
@@ -2770,7 +2771,7 @@
 						cat: "install",
 						label: "overrides CLAUDE.md",
 						detail:
-							"Lines 1–2 of CLAUDE.global.md: project CLAUDE.md, .claude/rules/, and .claude/contract override Global CLAUDE.md. Project settings merge with global settings, so a global deny or ask rule still applies (claude-config GLOSSARY.md, Project layer).",
+							"Line 1 of CLAUDE.global.md: project CLAUDE.md and .claude/rules/ override Global CLAUDE.md. Project settings merge with global settings, so a global deny or ask rule still applies (claude-config GLOSSARY.md, Project layer).",
 					},
 					{
 						id: "e64",
@@ -2802,7 +2803,7 @@
 						to: "perm-ask",
 						cat: "install",
 						label: "configures asks",
-						detail: "Installs global commit, push, and contract-edit ask prompts into settings.json.",
+						detail: "Installs global commit, push, and Makefile-edit ask prompts into settings.json.",
 					},
 				];
 
@@ -2827,7 +2828,7 @@
 								title: "Ask in uncapped rounds & confirm the plan",
 								desc: 'Treats the change as a decision tree: asks every open question whose prerequisites are settled, with no cap on questions or rounds, worded so "yes" accepts the recommendation. Shows the chunked plan and waits for approval.',
 								guardrail:
-									"Guardrail: Preparatory refactor is chunk 1; every chunk leaves test_all passing and defines Approach, Seam, and Verify. A reopened decision is answered and the changed part of the plan is shown.",
+									"Guardrail: Preparatory refactor is chunk 1; every chunk leaves make test passing and defines Approach, Seam, and Verify. A reopened decision is answered and the changed part of the plan is shown.",
 								nodes: ["skill-blueprint", "human"],
 								edges: ["e39"],
 							},
@@ -2851,10 +2852,10 @@
 							{
 								tag: "VERTICAL TDD",
 								title: "/implement builds one chunk test-first",
-								desc: "Reads the next [ ] chunk, GLOSSARY.md, and docs/adr/, runs check, shows the Brief (adding non-abstractions & seam) and waits, then loops Red -> Green -> Refactor via test_one. Reports and stops when the work file is missing or every chunk is [x]; reports a failing check before any edit as a fact about the tree. Finishes with test_all + lint, reports a failure outside the chunk and stops, and never edits .scratch/work.md.",
+								desc: "Reads the next [ ] chunk, GLOSSARY.md, and docs/adr/, shows the Brief (adding non-abstractions & seam) and waits, then loops Red -> Green -> Refactor with the project's own test runner. Reports and stops when the work file is missing or every chunk is [x]. Finishes with make test + make lint, reports a failure outside the chunk and stops, and never edits .scratch/work.md.",
 								guardrail:
 									"Guardrail: Never weaken a failing test; if a test cannot be written at the seam, stop and propose another seam.",
-								nodes: ["skill-implement", "human", "art-work", "art-contract", "art-glossary", "art-adr"],
+								nodes: ["skill-implement", "human", "art-work", "art-makefile", "art-glossary", "art-adr"],
 								edges: ["e20", "e25", "e29", "e35", "e40"],
 							},
 							{
@@ -2868,14 +2869,14 @@
 							},
 							{
 								tag: "SAFE COMMIT",
-								title: "/commit formats, checks, stages & scans",
-								desc: "Runs format and check (skipping missing contract or none verbs), selects session + handoff uncommitted files, shows file list/left-out/message, stages via git add -- <paths>, then commits in a separate Bash call. hooks/commit-scan runs redacted gitleaks and permissions.ask prompts the human.",
+								title: "/commit lints, stages & scans",
+								desc: "Runs make lint, selects session + handoff uncommitted files, shows file list/left-out/message, stages via git add -- <paths>, then commits in a separate Bash call. hooks/commit-scan runs redacted gitleaks and permissions.ask prompts the human.",
 								guardrail:
 									"Guardrail: Never uses -a/-A/., never edits .scratch/work.md, never references .scratch/ in commit messages. It stops and reports when the staged files differ from the list, when the hook blocks, when the human declines the prompt (files stay staged), and when git log -1 --stat differs from the list.",
 								nodes: [
 									"review",
 									"skill-commit",
-									"art-contract",
+									"art-makefile",
 									"art-work",
 									"art-git",
 									"hook-commitscan",
@@ -2903,11 +2904,11 @@
 								edges: ["e09", "e13"],
 							},
 							{
-								tag: "CONTRACT CHECK",
-								title: "Read .claude/contract (or propose one)",
-								desc: "Claude reads the 5 verbs from .claude/contract and runs check. If no contract exists, it proposes one from repo files and asks before writing (protected by Edit(.claude/contract)). If the human declines, it works without one and names the verbs skipped.",
-								guardrail: "Guardrail: Every edit to .claude/contract triggers a mechanical permission prompt.",
-								nodes: ["skill-implement", "art-contract", "perm-ask", "human"],
+								tag: "MAKE TARGETS",
+								title: "Run make test and make lint",
+								desc: "The global CLAUDE.md Commands section names make test for the test suite and make lint for the static checks. The Makefile defines what passing means, so every edit to it raises the Edit(Makefile) permission prompt. For a repository without a Makefile, the human can ask Claude to write one.",
+								guardrail: "Guardrail: Every edit to a Makefile triggers a mechanical permission prompt.",
+								nodes: ["skill-implement", "art-makefile", "perm-ask", "human"],
 								edges: ["e35", "e45", "e44"],
 							},
 							{
@@ -2921,24 +2922,24 @@
 							},
 							{
 								tag: "SLICE LOOP",
-								title: "Red -> Green -> Refactor -> test_all & lint",
-								desc: "Builds one behaviour at a time at the confirmed public seam via test_one, writing code to the 7 Code Shape criteria without mocking owned modules or weakening failing tests, then verifies with test_all and lint.",
+								title: "Red -> Green -> Refactor -> make test & make lint",
+								desc: "Builds one behaviour at a time at the confirmed public seam with the project's own test runner, writing code to the 7 Code Shape criteria without mocking owned modules or weakening failing tests, then verifies with make test and make lint.",
 								guardrail:
 									"Guardrail: Changes remain uncommitted until reviewed; a failure outside the chunk is reported and stops the run.",
-								nodes: ["skill-implement", "art-contract", "review"],
+								nodes: ["skill-implement", "art-makefile", "review"],
 								edges: ["e35", "e10"],
 							},
 							{
 								tag: "REVIEW & COMMIT",
 								title: "Review & commit through staged secret scan",
-								desc: "Human reviews diff, runs /commit -> format & check -> shows file list & message -> separate git add -- <paths> and git commit -F - -> gitleaks staged scan -> harness commit prompt.",
+								desc: "Human reviews diff, runs /commit -> make lint -> shows file list & message -> separate git add -- <paths> and git commit -F - -> gitleaks staged scan -> harness commit prompt.",
 								guardrail:
-									"Guardrail: If .claude/contract is missing at commit time, /commit skips format/check and names them (never proposes a contract); stops when check fails. It stops and reports when the staged files differ from the list, when the hook blocks, when the human declines the prompt (files stay staged), and when git log -1 --stat differs from the list.",
+									"Guardrail: /commit stops when make lint fails. It stops and reports when the staged files differ from the list, when the hook blocks, when the human declines the prompt (files stay staged), and when git log -1 --stat differs from the list.",
 								nodes: [
 									"review",
 									"human",
 									"skill-commit",
-									"art-contract",
+									"art-makefile",
 									"art-git",
 									"hook-commitscan",
 									"tool-gitleaks",
@@ -2964,9 +2965,9 @@
 							{
 								tag: "FEEDBACK LOOP",
 								title: "State 1-sentence bug & build deterministic loop",
-								desc: "Picks one bug if several are reported, writes an automated test at a public seam via test_one (or check for build failures). Fails every run: the loop is ready. Fails sometimes: 20 or more runs. Used to work: git bisect run.",
+								desc: "Picks one bug if several are reported, writes an automated test at a public seam, run with the project's own test runner (make test for build failures). Fails every run: the loop is ready. Fails sometimes: 20 or more runs. Used to work: git bisect run.",
 								guardrail: "Guardrail: Never attempt a fix without a repeatable automated reproduction.",
-								nodes: ["skill-diagnose", "art-contract", "art-git"],
+								nodes: ["skill-diagnose", "art-makefile", "art-git"],
 								edges: ["e37", "e31"],
 							},
 							{
@@ -2987,11 +2988,11 @@
 							},
 							{
 								tag: "REGRESSION TEST",
-								title: "Apply fix, keep test, strip DIAGNOSE: & run test_all",
-								desc: "Applies the approved fix, confirms the loop turns green, keeps the reproduction as a behaviour-named regression test, verifies zero DIAGNOSE: lines remain, and runs test_all before Review.",
+								title: "Apply fix, keep test, strip DIAGNOSE: & run make test",
+								desc: "Applies the approved fix, confirms the loop turns green, keeps the reproduction as a behaviour-named regression test, verifies zero DIAGNOSE: lines remain, and runs make test before Review.",
 								guardrail:
 									"Guardrail: If hypotheses run out, stop with ruled-out evidence and next experiment—never ship a guess.",
-								nodes: ["skill-diagnose", "art-contract", "review", "human"],
+								nodes: ["skill-diagnose", "art-makefile", "review", "human"],
 								edges: ["e37", "e18", "e43"],
 							},
 						],
@@ -3078,14 +3079,15 @@
 								tag: "GLOBAL ACTIVATION",
 								title: "~/.claude/ wires hooks, denies, asks & defaults",
 								desc: "Live ~/.claude/ activates 76-line CLAUDE.md (7 Code Shape criteria), defaultMode: auto, commit-scan hook, permissions.deny/ask, OS sandbox denyRead, privacy env, attribution strip, skillOverrides, and idleCompaction.",
-								guardrail: "Guardrail: Global layer stays 100% stack-agnostic and speaks only in contract verbs.",
+								guardrail:
+									"Guardrail: Global layer stays 100% stack-agnostic and names only make test and make lint as project commands.",
 								nodes: ["global-layer", "profile-trusted", "hook-commitscan", "perm-deny", "sandbox-bwrap", "perm-ask"],
 								edges: ["e60", "e64", "e65", "e66", "e67"],
 							},
 							{
 								tag: "PRECEDENCE",
 								title: "Project layer overrides Global CLAUDE.md",
-								desc: "Lines 1–2 of CLAUDE.global.md state precedence up front: project CLAUDE.md, .claude/rules/, and .claude/contract override Global CLAUDE.md for that repo. Project settings merge with global settings, so a global deny or ask rule still applies (claude-config GLOSSARY.md, Project layer).",
+								desc: "Line 1 of CLAUDE.global.md states precedence up front: project CLAUDE.md and .claude/rules/ override Global CLAUDE.md for that repo. Project settings merge with global settings, so a global deny or ask rule still applies (claude-config GLOSSARY.md, Project layer).",
 								guardrail:
 									"Guardrail: Inside claude-config, .claude/rules/agent-writing.md routes skills/**, CLAUDE*.md, and .claude/rules/** edits through /agent-writing.",
 								nodes: ["art-projrules", "global-layer", "skill-agentwriting"],
@@ -4486,7 +4488,7 @@
 					"skill-saywhat": "swa",
 					"skill-agentwriting": "aw",
 					"art-work": "work",
-					"art-contract": "contract",
+					"art-makefile": "makefile",
 					"art-glossary": "glossary",
 					"art-adr": "adr",
 					"art-projrules": "proj",
@@ -4503,7 +4505,7 @@
 				const MERMAID_ARROWS = {
 					flow: "-->",
 					io: "-.->",
-					contract: "==>",
+					make: "==>",
 					gate: "-.->",
 					safety: "-->",
 					install: "-->",
@@ -4555,7 +4557,7 @@
 					lines.push('    clr["/clear<br/>autoCompact: false · idleCompaction: true · autoMemory: false"]');
 					lines.push('    imp["/implement<br/>Brief -> Vertical TDD -> uncommitted (handoff on ask)"]');
 					lines.push('    rev["Review<br/>git diff · /code-review · /simplify · 7 Code Shape criteria"]');
-					lines.push('    cmt["/commit<br/>format -> check (skip if missing) -> add -- paths -> commit"]');
+					lines.push('    cmt["/commit<br/>make lint -> add -- paths -> commit"]');
 					lines.push("  end");
 					lines.push("");
 					lines.push("  %% Zone 3: Side Loops & Utilities");
@@ -4569,7 +4571,7 @@
 					lines.push("  %% Zone 4: Project Layer & State Artifacts");
 					lines.push('  subgraph Z4["4. Project Layer & State Artifacts"]');
 					lines.push('    work[(".scratch/work.md<br/>Goal · Plan [ ]/[x] · Handoff")]');
-					lines.push('    contract[(".claude/contract<br/>check · test_all · test_one · lint · format")]');
+					lines.push('    makefile[("Makefile<br/>make test · make lint")]');
 					lines.push('    glossary[("GLOSSARY.md<br/>Project domain terms")]');
 					lines.push('    adr[("docs/adr/<br/>Optional decision records")]');
 					lines.push(
@@ -4582,7 +4584,7 @@
 					lines.push('  subgraph Z5["5. Safety, Hooks & Sandbox Boundary"]');
 					lines.push('    cscan["hooks/commit-scan<br/>PreToolUse Bash(git commit *) · onFailure: block"]');
 					lines.push('    gitleaks["gitleaks<br/>--pre-commit --staged --redact · exit 2 blocks"]');
-					lines.push('    ask{"permissions.ask<br/>git commit · git push · Edit(.claude/contract)"}');
+					lines.push('    ask{"permissions.ask<br/>git commit · git push · Edit(Makefile)"}');
 					lines.push(
 						'    deny["permissions.deny (Read Tool)<br/>21 rules · carve-outs !.env.example/sample/template/dist"]',
 					);
@@ -4680,7 +4682,21 @@
 				/* =======================================================================
 				15. Initialization
 				======================================================================= */
+				function reportUnknownJourneyIds() {
+					JOURNEYS.forEach((j) => {
+						j.steps.forEach((step) => {
+							step.nodes.forEach((id) => {
+								if (!nodeMap.has(id)) console.error(`journey "${j.name}" step "${step.title}" names no node "${id}"`);
+							});
+							step.edges.forEach((id) => {
+								if (!edgeMap.has(id)) console.error(`journey "${j.name}" step "${step.title}" names no edge "${id}"`);
+							});
+						});
+					});
+				}
+
 				function init() {
+					reportUnknownJourneyIds();
 					buildGraph();
 					buildFilterPills(layerPills, state.activeCategories, updateGraphStyles);
 					buildFilterPills(matrixPills, state.matrixCategories, renderMatrix);
