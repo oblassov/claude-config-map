@@ -285,25 +285,74 @@ test("edge labels paint above every node card", async () => {
 	assert.equal(labelsAboveCards, true);
 });
 
+// Returns each node card's rectangle as drawn, in SVG coordinates.
+function cardBoxes() {
+	return evaluate(`[...document.querySelectorAll("#nodesLayer .node-group")].map((group) => {
+		const [x, y] = group.getAttribute("transform").match(/-?[0-9.]+/g).map(Number);
+		const box = group.querySelector(".node-card").getBBox();
+		return { id: group.dataset.id, left: x + box.x, top: y + box.y, right: x + box.x + box.width, bottom: y + box.y + box.height };
+	})`);
+}
+
+function strictlyInside(point, card) {
+	return point.x > card.left && point.x < card.right && point.y > card.top && point.y < card.bottom;
+}
+
 test("no edge label overlaps a node card", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
-	const overlaps = await evaluate(`(() => {
-		const cards = [...document.querySelectorAll("#nodesLayer .node-group")].map((group) => {
-			const [x, y] = group.getAttribute("transform").match(/-?[0-9.]+/g).map(Number);
-			const box = group.querySelector(".node-card").getBBox();
-			return { title: group.dataset.id, left: x + box.x, top: y + box.y, right: x + box.x + box.width, bottom: y + box.y + box.height };
-		});
-		const found = [];
-		for (const label of document.querySelectorAll("#edgeLabelsLayer .edge-label-group")) {
-			const box = label.querySelector(".edge-label-bg").getBBox();
-			for (const card of cards) {
-				const overlaps = box.x < card.right && box.x + box.width > card.left && box.y < card.bottom && box.y + box.height > card.top;
-				if (overlaps) found.push(label.dataset.id + " over " + card.title);
-			}
+	const cards = await cardBoxes();
+	const labels = await evaluate(`[...document.querySelectorAll("#edgeLabelsLayer .edge-label-group")].map((label) => {
+		const { x, y, width, height } = label.querySelector(".edge-label-bg").getBBox();
+		return { id: label.dataset.id, x, y, width, height };
+	})`);
+	const overlaps = [];
+	for (const box of labels) {
+		for (const card of cards) {
+			const overlap =
+				box.x < card.right && box.x + box.width > card.left && box.y < card.bottom && box.y + box.height > card.top;
+			if (overlap) overlaps.push(`${box.id} over ${card.id}`);
 		}
-		return found;
-	})()`);
+	}
 	assert.deepEqual(overlaps, []);
+});
+
+test("no leader line crosses a card", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const cards = await cardBoxes();
+	const leaders = await evaluate(`[...document.querySelectorAll("#edgeLabelsLayer .edge-label-leader")].map((line) => ({
+		id: line.closest(".edge-label-group").dataset.id,
+		from: { x: line.x1.baseVal.value, y: line.y1.baseVal.value },
+		to: { x: line.x2.baseVal.value, y: line.y2.baseVal.value },
+	}))`);
+	const crossings = new Set();
+	for (const { id, from, to } of leaders) {
+		const length = Math.hypot(to.x - from.x, to.y - from.y);
+		const steps = Math.ceil(length / 2);
+		for (let k = 0; k <= steps; k++) {
+			const point = { x: from.x + ((to.x - from.x) * k) / steps, y: from.y + ((to.y - from.y) * k) / steps };
+			for (const card of cards) if (strictlyInside(point, card)) crossings.add(`${id} over ${card.id}`);
+		}
+	}
+	assert.deepEqual([...crossings], []);
+});
+
+// Samples every 0.5 px rather than every 2 px, so the sampling gap stays well inside the 1 px tolerance.
+test("each leader line starts on its edge's drawn path, within 1 px", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const offPath =
+		await evaluate(`[...document.querySelectorAll("#edgeLabelsLayer .edge-label-leader")].flatMap((line) => {
+		const id = line.closest(".edge-label-group").dataset.id;
+		const path = document.querySelector('#edgesLayer .edge-group[data-id="' + id + '"] .edge-path');
+		const start = { x: line.x1.baseVal.value, y: line.y1.baseVal.value };
+		const length = path.getTotalLength();
+		let nearest = Infinity;
+		for (let at = 0; at <= length; at += 0.5) {
+			const point = path.getPointAtLength(at);
+			nearest = Math.min(nearest, Math.hypot(point.x - start.x, point.y - start.y));
+		}
+		return nearest <= 1 ? [] : [id + " starts " + nearest.toFixed(2) + " px from its path"];
+	})`);
+	assert.deepEqual(offPath, []);
 });
 
 test("no two edge labels overlap", async () => {

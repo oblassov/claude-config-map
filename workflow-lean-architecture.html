@@ -3266,10 +3266,38 @@
 					);
 				}
 
+				// True when the leader line from `anchor` to the label center keeps LABEL_CLEARANCE from every node card.
+				// It clips the segment against each card grown by the clearance (Liang–Barsky).
+				function leaderClears(anchor, label) {
+					const dx = label.x - anchor.x;
+					const dy = label.y - anchor.y;
+					return NODES.every((n) => {
+						let enter = 0;
+						let leave = 1;
+						const bounds = [
+							[-dx, anchor.x - (n.x - LABEL_CLEARANCE)],
+							[dx, n.x + n.w + LABEL_CLEARANCE - anchor.x],
+							[-dy, anchor.y - (n.y - LABEL_CLEARANCE)],
+							[dy, n.y + n.h + LABEL_CLEARANCE - anchor.y],
+						];
+						for (const [p, q] of bounds) {
+							if (p === 0) {
+								if (q <= 0) return true;
+							} else if (p < 0) {
+								enter = Math.max(enter, q / p);
+							} else {
+								leave = Math.min(leave, q / p);
+							}
+						}
+						return enter >= leave;
+					});
+				}
+
 				// Centers the label on the edge's curve, as close to the middle as possible, where it covers no
-				// obstacle. When no point on the curve is clear, it moves the label sideways in growing steps.
-				// `anchor` is the curve point the label belongs to; `moved` is true when the label is not on the curve.
-				function findClearLabelSpot({ p1, control, p2 }, width, obstacles) {
+				// obstacle. When no point on the curve is clear, it moves the label sideways in growing steps. With
+				// `withLeader`, a spot off the curve counts only when its leader line clears every card.
+				// `anchor` is the curve point the label belongs to; `leader` is true when the page draws a leader line.
+				function findClearLabelSpot({ p1, control, p2 }, width, obstacles, withLeader) {
 					const curvePoint = (t) => ({
 						x: (1 - t) * (1 - t) * p1.x + 2 * (1 - t) * t * control.x + t * t * p2.x,
 						y: (1 - t) * (1 - t) * p1.y + 2 * (1 - t) * t * control.y + t * t * p2.y,
@@ -3283,25 +3311,31 @@
 								const anchor = curvePoint(t);
 								const x = anchor.x + distance * Math.cos(angle);
 								const y = anchor.y + distance * Math.sin(angle);
-								if (labelClears(x, y, width, obstacles)) return { x, y, anchor, moved: distance > 0 };
+								if (!labelClears(x, y, width, obstacles)) continue;
+								const moved = distance > 0;
+								if (moved && withLeader && !leaderClears(anchor, { x, y })) continue;
+								return { x, y, anchor, leader: moved && withLeader };
 							}
 						}
 					}
 					return null;
 				}
 
-				// Avoids the node cards and the labels placed before it. When the labels leave no room, it avoids
-				// only the cards, and when even the cards leave none, it keeps the middle of the curve.
+				// Avoids the node cards and the labels placed before it, with a leader line that crosses no card. When
+				// the labels leave no room, it avoids only the cards. When no leader line clears the cards, it draws the
+				// label without one, and when even the cards leave no room, it keeps the middle of the curve.
 				function placeEdgeLabel(geom, width, placedLabels) {
 					const place =
-						findClearLabelSpot(geom, width, [...NODES, ...placedLabels]) ?? findClearLabelSpot(geom, width, NODES);
+						findClearLabelSpot(geom, width, [...NODES, ...placedLabels], true) ??
+						findClearLabelSpot(geom, width, NODES, true) ??
+						findClearLabelSpot(geom, width, NODES, false);
 					if (place) return place;
 					const { p1, control, p2 } = geom;
 					const anchor = {
 						x: 0.25 * p1.x + 0.5 * control.x + 0.25 * p2.x,
 						y: 0.25 * p1.y + 0.5 * control.y + 0.25 * p2.y,
 					};
-					return { x: anchor.x, y: anchor.y, anchor, moved: false };
+					return { x: anchor.x, y: anchor.y, anchor, leader: false };
 				}
 
 				/* =======================================================================
@@ -3424,7 +3458,7 @@
 							h: LABEL_HEIGHT,
 						});
 						const lg = svgEl("g", { class: "edge-label-group", "data-id": e.id });
-						if (place.moved) {
+						if (place.leader) {
 							lg.appendChild(
 								svgEl("line", {
 									class: "edge-label-leader",
