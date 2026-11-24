@@ -34,8 +34,9 @@ the edge's `cat` field holds it. The filter pills show and hide edges by categor
 
 ## Leader line
 
-The dashed line from an **Edge**'s label, when the label sits away from its edge's curve, to the point of the
-curve the label belongs to.
+The dashed line from an **Edge**'s label to the point of its curve the label belongs to. `placeEdgeLabel()` draws one
+when it moves the label off the curve and the line crosses no card. When every such line would cross a card, it places
+the label off the curve without one.
 
 ## Layer
 

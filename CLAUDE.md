@@ -60,8 +60,8 @@ The four tabs share this data:
 
 ## Rules for changing the diagram data
 
-- Node layout is manual. The SVG `viewBox` is `0 0 2200 1790`, and section 10 reads the canvas size from it. Place a
-  node's `x/y/w/h` inside its zone's rectangle, and resize the zone or the `viewBox` together if more room is needed.
+- Node layout is manual. Place a node's `x/y/w/h` inside its zone's rectangle, and resize the zone or the `viewBox` of
+  `#graphSvg` together if more room is needed. Section 10 reads the canvas size from that `viewBox`.
 - Adding, removing or renaming a node or edge touches several places. Update `NODES` or `EDGES`, every `JOURNEYS` step
   that refers to the id. Adding or removing a node also needs its hand-written Mermaid declaration line in
   `generateWorkflowMarkdown()` and its `MERMAID_IDS` entry. The Mermaid lines use their own short ids, such as
