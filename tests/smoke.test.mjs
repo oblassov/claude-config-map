@@ -3,11 +3,12 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 
-const PAGE_URL = new URL("../workflow-lean-architecture.html", import.meta.url).href;
+const PAGE_URL = new URL("../workflow-lean-architecture.html", import.meta.url);
 
 let chromium;
 let profileDir;
@@ -142,10 +143,34 @@ before(async () => {
 	await devtools.send("Runtime.enable");
 	await devtools.send("Log.enable");
 	await devtools.send("Page.enable");
-	const loaded = new Promise((resolve) => devtools.on((msg) => msg.method === "Page.loadEventFired" && resolve()));
-	await devtools.send("Page.navigate", { url: PAGE_URL });
-	await loaded;
+	await loadPage(PAGE_URL.href);
 });
+
+async function loadPage(url) {
+	const loaded = new Promise((resolve) => devtools.on((msg) => msg.method === "Page.loadEventFired" && resolve()));
+	await devtools.send("Page.navigate", { url });
+	await loaded;
+}
+
+// Loads a copy of the page that runs the JavaScript statements `edit` on the data just before init(), and returns the
+// errors the copy reported. It then loads the real page again, and the copy's errors leave pageErrors.
+async function loadPageWithData(edit) {
+	const page = await readFile(PAGE_URL, "utf8");
+	const marker = "\n\t\t\t\tinit();\n";
+	assert.ok(page.includes(marker), "the page has no init() call to insert the edit before");
+	const copy = join(profileDir, "page-with-data.html");
+	await writeFile(
+		copy,
+		page.replace(marker, () => `\n${edit}\n${marker.slice(1)}`),
+	);
+	const start = pageErrors.length;
+	try {
+		await loadPage(pathToFileURL(copy).href);
+		return pageErrors.splice(start);
+	} finally {
+		await loadPage(PAGE_URL.href);
+	}
+}
 
 after(async () => {
 	devtools?.close();
@@ -161,6 +186,32 @@ after(async () => {
 
 test("page loads without errors", () => {
 	assert.deepEqual(pageErrors, [], "the page reported errors while loading");
+});
+
+test("the page reports an edge from a node to itself", async () => {
+	const errors = await loadPageWithData(`EDGES.find((e) => e.id === "e01").to = "aliases";`);
+	const expected = `edge "e01" runs from node "aliases" to itself`;
+	assert.ok(errors.includes(expected), `no "${expected}" among:\n${errors.join("\n")}`);
+});
+
+test("the page reports two nodes sharing a cell", async () => {
+	const errors = await loadPageWithData(`NODES.find((n) => n.id === "skill-prospect").col = 12;`);
+	const expected = `nodes "skill-frame" and "skill-prospect" share a cell`;
+	assert.ok(errors.includes(expected), `no "${expected}" among:\n${errors.join("\n")}`);
+});
+
+test("the page reports two zones whose regions share a cell", async () => {
+	const errors = await loadPageWithData(
+		`Object.assign(NODES.find((n) => n.id === "art-gitignore"), { col: 12, row: 18 });`,
+	);
+	const expected = `zones "z4" and "z6" share a cell`;
+	assert.ok(errors.includes(expected), `no "${expected}" among:\n${errors.join("\n")}`);
+});
+
+// Drawing an empty zone wrote NaN and Infinity into SVG attributes, and Chromium reported each one as an error.
+test("the page reports a zone with no nodes and no other error", async () => {
+	const errors = await loadPageWithData(`ZONES.push({ id: "empty", title: "EMPTY", sub: "no nodes" });`);
+	assert.deepEqual(errors, [`zone "empty" has no nodes`]);
 });
 
 test("canvas draws every node and edge counted in the stats badge", async () => {

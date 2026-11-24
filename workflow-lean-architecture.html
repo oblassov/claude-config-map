@@ -3961,6 +3961,11 @@
 					}
 				}
 
+				// A zone with no nodes has no region, so the canvas, the outlines and the overlap check skip it.
+				function zoneHasNodes(zone) {
+					return NODES.some((n) => n.zone === zone.id);
+				}
+
 				// A zone's region in cells: the smallest rectangle around its nodes' cells, plus a title row above it across
 				// its full width.
 				function zoneRegion(zone) {
@@ -3972,10 +3977,15 @@
 					return { col: left, row: top, cols: right - left, rows: bottom - top };
 				}
 
+				// Whether two rectangles of cells, each with col/row/cols/rows, share at least one cell.
+				function cellsOverlap(a, b) {
+					return a.col < b.col + b.cols && b.col < a.col + a.cols && a.row < b.row + b.rows && b.row < a.row + a.rows;
+				}
+
 				// The canvas spans the grid from its origin to the last cell of any zone, plus one cell. The layout leaves the
 				// first column and row empty, so the margin is one cell on every side.
 				function setCanvasSize() {
-					const regions = ZONES.map(zoneRegion);
+					const regions = ZONES.filter(zoneHasNodes).map(zoneRegion);
 					const cols = Math.max(...regions.map((r) => r.col + r.cols)) + 1;
 					const rows = Math.max(...regions.map((r) => r.row + r.rows)) + 1;
 					svg.setAttribute("viewBox", `0 0 ${cols * CELL_W} ${rows * CELL_H}`);
@@ -4017,7 +4027,7 @@
 					defs.appendChild(filter);
 
 					zonesLayer.innerHTML = "";
-					for (const z of ZONES) {
+					for (const z of ZONES.filter(zoneHasNodes)) {
 						const region = zoneRegion(z);
 						const left = region.col * CELL_W;
 						const top = region.row * CELL_H;
@@ -5141,7 +5151,26 @@
 				/* =======================================================================
 				15. Initialization
 				======================================================================= */
-				function reportUnknownJourneyIds() {
+				// Each data error is one console.error that names the ids involved, so the smoke test "page loads without
+				// errors" fails on it.
+				function reportDataErrors() {
+					for (const e of EDGES) {
+						if (e.from === e.to) console.error(`edge "${e.id}" runs from node "${e.from}" to itself`);
+					}
+					NODES.forEach((a, i) => {
+						for (const b of NODES.slice(i + 1)) {
+							if (cellsOverlap(a, b)) console.error(`nodes "${a.id}" and "${b.id}" share a cell`);
+						}
+					});
+					for (const z of ZONES) {
+						if (!zoneHasNodes(z)) console.error(`zone "${z.id}" has no nodes`);
+					}
+					const regions = ZONES.filter(zoneHasNodes).map((z) => ({ id: z.id, ...zoneRegion(z) }));
+					regions.forEach((a, i) => {
+						for (const b of regions.slice(i + 1)) {
+							if (cellsOverlap(a, b)) console.error(`zones "${a.id}" and "${b.id}" share a cell`);
+						}
+					});
 					JOURNEYS.forEach((j) => {
 						j.steps.forEach((step) => {
 							step.nodes.forEach((id) => {
@@ -5155,8 +5184,8 @@
 				}
 
 				function init() {
-					reportUnknownJourneyIds();
 					placeNodesOnGrid();
+					reportDataErrors();
 					setCanvasSize();
 					buildGraph();
 					buildFilterPills(layerPills, state.activeCategories, updateGraphStyles);

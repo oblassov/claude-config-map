@@ -23,8 +23,11 @@ There is no build step. The `Makefile` has two targets:
   fails, run `prettier --write` on the same paths.
 
 The smoke tests catch an edge whose `from` or `to` names a missing node, because drawing it throws. They also catch
-a mistyped node id or edge id in a journey step: at startup, `reportUnknownJourneyIds()` writes a `console.error` for
-each such id, and the "page loads without errors" test fails on it.
+data errors that `reportDataErrors()` writes as one `console.error` each at startup: a mistyped node id or edge id
+in a journey step, an edge from a node to itself, two nodes sharing a cell, a zone with no nodes and two zones whose
+regions share a cell. The "page loads without errors" test fails on each of them. To test a check, call
+`loadPageWithData(edit)` in the smoke tests. It loads a copy of the page that runs the statements `edit` on the
+data before `init()`, and returns the errors.
 
 `plugins/html-lsp` is a local Claude Code plugin, listed in `.claude-plugin/marketplace.json`. It runs
 `vscode-html-language-server` on `.html` files. After each edit it reports syntax errors in the inline CSS and
