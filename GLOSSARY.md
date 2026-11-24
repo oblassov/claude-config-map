@@ -40,8 +40,8 @@ curve the label belongs to.
 ## Layer
 
 A level of the `claude-config` configuration that this diagram describes: the global layer (the installed
-`~/.claude/` files) or the project layer (a repository's own `Makefile`, `CLAUDE.md`, `GLOSSARY.md`,
-`docs/adr/`, `.claude/rules/` and `.claude/settings.json`).
+`~/.claude/` files and the `.scratch/` line in git's global ignore file) or the project layer (a repository's own
+`Makefile`, `CLAUDE.md`, `GLOSSARY.md`, `docs/adr/`, `.claude/rules/` and `.claude/settings.json`).
 
 - **Not to be confused with:** **Category**; the SVG groups `zonesLayer`, `edgesLayer`, `nodesLayer` and
   `edgeLabelsLayer`, which are drawing order only (the labels layer is last so labels paint over the node cards).
