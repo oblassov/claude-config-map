@@ -13,14 +13,14 @@ the tinted backgrounds.
 
 ## Commands
 
-There is no build step. `.claude/contract` binds the verbs:
+There is no build step. The `Makefile` has two targets:
 
-- `check`: a Node syntax check of the embedded script.
-- `test_all` and `test_one`: the smoke tests in `tests/smoke.test.mjs`, run with `node --test`. They start
-  headless Chromium and drive the page through its tabs and buttons over the Chrome DevTools Protocol, with no npm
-  packages. Chromium needs sockets that the sandbox blocks, so run them outside the sandbox.
-- `lint` and `format`: the system Prettier (`/usr/bin/prettier`) in check and write mode, with options from
-  `.prettierrc`.
+- `make test`: the smoke tests in `tests/smoke.test.mjs`, run with `node --test`. They start headless Chromium and
+  drive the page through its tabs and buttons over the Chrome DevTools Protocol, with no npm packages. Chromium
+  needs sockets that the sandbox blocks, so run `make test` outside the sandbox.
+- `make lint`: a Node syntax check of the inline script, then the system Prettier (`/usr/bin/prettier`) in check
+  mode on the paths in the Makefile's `PRETTIER_PATHS`, with options from `.prettierrc`. When the Prettier check
+  fails, run `prettier --write` on the same paths.
 
 The smoke tests catch an edge whose `from` or `to` names a missing node, because drawing it throws. They cannot
 catch a mistyped node id or edge id in a journey step, because the page skips unknown ids without an error.
