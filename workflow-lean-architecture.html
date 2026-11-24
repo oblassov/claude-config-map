@@ -3202,9 +3202,50 @@
 					return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 				}
 
-				function computeEdgeGeometry(edge, pairIndex, pairTotal) {
-					const a = nodeMap.get(edge.from);
-					const b = nodeMap.get(edge.to);
+				// A point as the "x y" pair of an SVG path command.
+				function xy(p) {
+					return `${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
+				}
+
+				// True when p lies strictly inside rect grown by margin on every side.
+				function pointInRect(p, rect, margin) {
+					return (
+						p.x > rect.x - margin &&
+						p.x < rect.x + rect.w + margin &&
+						p.y > rect.y - margin &&
+						p.y < rect.y + rect.h + margin
+					);
+				}
+
+				// A path of quadratic pieces, each `{ p1, c, p2 }` starting where the one before it ends. pointAt(t) gives
+				// each piece an equal share of t.
+				function quadraticRoute(pieces) {
+					return {
+						d: `M ${xy(pieces[0].p1)} ` + pieces.map(({ c, p2 }) => `Q ${xy(c)} ${xy(p2)}`).join(" "),
+						pointAt: (t) => {
+							const index = Math.min(Math.floor(t * pieces.length), pieces.length - 1);
+							const u = t * pieces.length - index;
+							const { p1, c, p2 } = pieces[index];
+							return {
+								x: (1 - u) * (1 - u) * p1.x + 2 * (1 - u) * u * c.x + u * u * p2.x,
+								y: (1 - u) * (1 - u) * p1.y + 2 * (1 - u) * u * c.y + u * u * p2.y,
+							};
+						},
+					};
+				}
+
+				function cubicRoute(p1, c1, c2, p2) {
+					const f = (t, k) =>
+						(1 - t) ** 3 * p1[k] + 3 * (1 - t) ** 2 * t * c1[k] + 3 * (1 - t) * t * t * c2[k] + t ** 3 * p2[k];
+					return {
+						d: `M ${xy(p1)} C ${xy(c1)} ${xy(c2)} ${xy(p2)}`,
+						pointAt: (t) => ({ x: f(t, "x"), y: f(t, "y") }),
+					};
+				}
+
+				// The curve straight from card a toward card b, bent sideways; edges between the same two cards spread apart.
+				// The bend follows the normal of the edge's direction, so an edge running the other way flips its spread.
+				function directRoute(edge, a, b, pairIndex, pairTotal) {
 					const ax = a.x + a.w / 2;
 					const ay = a.y + a.h / 2;
 					const bx = b.x + b.w / 2;
@@ -3236,21 +3277,194 @@
 					let curveOffset = Math.min(48, Math.max(16, dist * 0.085));
 					if (pairTotal > 1) {
 						const spread = (pairIndex - (pairTotal - 1) / 2) * 52;
-						curveOffset = spread + (spread >= 0 ? 18 : -18);
+						curveOffset = (spread + (spread >= 0 ? 18 : -18)) * (edge.from < edge.to ? 1 : -1);
 					} else {
 						const hash = (edge.id.charCodeAt(1) + edge.id.charCodeAt(2)) % 2 === 0 ? 1 : -1;
 						curveOffset *= hash * 0.65;
 					}
 
-					const cx = mx + nx * curveOffset;
-					const cy = my + ny * curveOffset;
+					return quadraticRoute([{ p1, c: { x: mx + nx * curveOffset, y: my + ny * curveOffset }, p2 }]);
+				}
 
+				const CARD_SIDES = [
+					{ x: 0, y: -1 },
+					{ x: 1, y: 0 },
+					{ x: 0, y: 1 },
+					{ x: -1, y: 0 },
+				];
+				const HANDLE_LENGTHS = [40, 90, 160, 260];
+				const PAIR_SPACING = 24;
+
+				// The point `pad` outside the middle of one side of a card, moved `shift` along the side: rightwards on
+				// the top and bottom sides, downwards on the left and right sides.
+				function sidePoint(rect, side, pad, shift) {
 					return {
-						d: `M ${p1.x.toFixed(1)} ${p1.y.toFixed(1)} Q ${cx.toFixed(1)} ${cy.toFixed(1)} ${p2.x.toFixed(1)} ${p2.y.toFixed(1)}`,
-						p1,
-						control: { x: cx, y: cy },
-						p2,
+						x: rect.x + rect.w / 2 + side.x * (rect.w / 2 + pad) + Math.abs(side.y) * shift,
+						y: rect.y + rect.h / 2 + side.y * (rect.h / 2 + pad) + Math.abs(side.x) * shift,
 					};
+				}
+
+				// Cubic curves that leave a side of card a and enter a side of card b, each at a right angle, at the side
+				// points moved by `shift`: one per pair of sides and handle length.
+				function sideRoutes(a, b, shift) {
+					const routes = [];
+					for (const sideA of CARD_SIDES) {
+						for (const sideB of CARD_SIDES) {
+							const p1 = sidePoint(a, sideA, 2, shift);
+							const p2 = sidePoint(b, sideB, 8, shift);
+							for (const h of HANDLE_LENGTHS) {
+								const c1 = { x: p1.x + sideA.x * h, y: p1.y + sideA.y * h };
+								const c2 = { x: p2.x + sideB.x * h, y: p2.y + sideB.y * h };
+								routes.push(cubicRoute(p1, c1, c2, p2));
+							}
+						}
+					}
+					return routes;
+				}
+
+				// True when the segment from p to q passes through the inside of rect grown by margin. It clips the
+				// segment against the four sides (Liang–Barsky); a segment that only touches the border stays outside.
+				function segmentEntersRect(p, q, rect, margin) {
+					const dx = q.x - p.x;
+					const dy = q.y - p.y;
+					let enter = 0;
+					let leave = 1;
+					const bounds = [
+						[-dx, p.x - (rect.x - margin)],
+						[dx, rect.x + rect.w + margin - p.x],
+						[-dy, p.y - (rect.y - margin)],
+						[dy, rect.y + rect.h + margin - p.y],
+					];
+					for (const [d, gap] of bounds) {
+						if (d === 0) {
+							if (gap <= 0) return false;
+						} else if (d < 0) {
+							enter = Math.max(enter, gap / d);
+						} else {
+							leave = Math.min(leave, gap / d);
+						}
+					}
+					return enter < leave;
+				}
+
+				const ROUTE_CLEARANCE = 8;
+				const ROUTE_SAMPLES = 256;
+				const WAYPOINT_OFFSET = 20;
+				const CORNER_RADIUS = 40;
+
+				// The shortest chain of straight segments from a side point of card a to a side point of card b, both
+				// moved by `shift`, through the corners of the cards grown by WAYPOINT_OFFSET, that keeps ROUTE_CLEARANCE
+				// from every other card and stays out of a and b. The chain reaches b through a point WAYPOINT_OFFSET
+				// straight out from the side, so the arrow enters square to it. Each inner corner is rounded with a
+				// quadratic piece of up to CORNER_RADIUS. Null when no chain exists.
+				function waypointRoute(a, b, shift) {
+					const margin = (n) => (n === a || n === b ? 0 : ROUTE_CLEARANCE);
+					const inCard = (p) => NODES.some((n) => pointInRect(p, n, margin(n)));
+					const blocked = (p, q) => NODES.some((n) => segmentEntersRect(p, q, n, margin(n)));
+					const { width, height } = svg.viewBox.baseVal;
+					const corners = NODES.flatMap((n) =>
+						[
+							{ x: n.x - WAYPOINT_OFFSET, y: n.y - WAYPOINT_OFFSET },
+							{ x: n.x + n.w + WAYPOINT_OFFSET, y: n.y - WAYPOINT_OFFSET },
+							{ x: n.x - WAYPOINT_OFFSET, y: n.y + n.h + WAYPOINT_OFFSET },
+							{ x: n.x + n.w + WAYPOINT_OFFSET, y: n.y + n.h + WAYPOINT_OFFSET },
+						].filter((p) => p.x > 0 && p.x < width && p.y > 0 && p.y < height && !inCard(p)),
+					);
+					const starts = CARD_SIDES.map((side) => sidePoint(a, side, 2, shift));
+					const arrivals = CARD_SIDES.map((side) => ({
+						approach: sidePoint(b, side, 8 + WAYPOINT_OFFSET, shift),
+						end: sidePoint(b, side, 8, shift),
+					})).filter(({ approach, end }) => !inCard(approach) && !blocked(approach, end));
+					const points = [...starts, ...corners, ...arrivals.map(({ approach }) => approach)];
+					const firstArrival = points.length - arrivals.length;
+
+					// Dijkstra from all four starts at once; a segment exists where it is not blocked.
+					const dist = points.map((_, i) => (i < starts.length ? 0 : Infinity));
+					const prev = points.map(() => -1);
+					const done = points.map(() => false);
+					for (;;) {
+						let i = -1;
+						for (let k = 0; k < points.length; k++) if (!done[k] && (i < 0 || dist[k] < dist[i])) i = k;
+						if (i < 0 || dist[i] === Infinity) return null;
+						if (i >= firstArrival) {
+							const chain = [arrivals[i - firstArrival].end];
+							for (let k = i; k >= 0; k = prev[k]) chain.unshift(points[k]);
+							return roundedRoute(chain);
+						}
+						done[i] = true;
+						for (let k = 0; k < points.length; k++) {
+							if (done[k] || k < starts.length) continue;
+							const d = dist[i] + Math.hypot(points[k].x - points[i].x, points[k].y - points[i].y);
+							if (d < dist[k] && !blocked(points[i], points[k])) {
+								dist[k] = d;
+								prev[k] = i;
+							}
+						}
+					}
+				}
+
+				// Straight segments through the points, each inner corner replaced by a quadratic piece that starts and
+				// ends up to CORNER_RADIUS from it, and never past the middle of a segment.
+				function roundedRoute(points) {
+					const toward = (from, to, r) => {
+						const len = Math.hypot(to.x - from.x, to.y - from.y);
+						return { x: from.x + ((to.x - from.x) * r) / len, y: from.y + ((to.y - from.y) * r) / len };
+					};
+					const line = (p1, p2) => ({ p1, c: { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 }, p2 });
+					const pieces = [];
+					let from = points[0];
+					for (let i = 1; i < points.length - 1; i++) {
+						const [before, corner, after] = [points[i - 1], points[i], points[i + 1]];
+						const r = Math.min(
+							CORNER_RADIUS,
+							Math.hypot(corner.x - before.x, corner.y - before.y) / 2,
+							Math.hypot(after.x - corner.x, after.y - corner.y) / 2,
+						);
+						const entry = toward(corner, before, r);
+						const exit = toward(corner, after, r);
+						pieces.push(line(from, entry), { p1: entry, c: corner, p2: exit });
+						from = exit;
+					}
+					pieces.push(line(from, points[points.length - 1]));
+					return quadraticRoute(pieces);
+				}
+
+				// Samples the route and returns its length, how many cards other than a and b it enters, and whether it
+				// stays ROUTE_CLEARANCE from those cards and out of a and b.
+				function scoreRoute(route, a, b) {
+					const entered = new Set();
+					let clear = true;
+					let length = 0;
+					let prev = route.pointAt(0);
+					for (let k = 0; k <= ROUTE_SAMPLES; k++) {
+						const p = route.pointAt(k / ROUTE_SAMPLES);
+						length += Math.hypot(p.x - prev.x, p.y - prev.y);
+						prev = p;
+						for (const n of NODES) {
+							const own = n === a || n === b;
+							if (!pointInRect(p, n, own ? 0 : ROUTE_CLEARANCE)) continue;
+							clear = false;
+							if (!own && pointInRect(p, n, 0)) entered.add(n.id);
+						}
+					}
+					return { route, length, clear, entered: entered.size };
+				}
+
+				// Keeps the direct curve when it clears the other cards. Otherwise it takes the shortest side route that
+				// clears them, then the waypoint route if it clears them, and when none does, the route that enters the
+				// fewest of them.
+				function computeEdgeGeometry(edge, pairIndex, pairTotal) {
+					const a = nodeMap.get(edge.from);
+					const b = nodeMap.get(edge.to);
+					const byRank = (p, q) => q.clear - p.clear || p.entered - q.entered || p.length - q.length;
+					const direct = scoreRoute(directRoute(edge, a, b, pairIndex, pairTotal), a, b);
+					if (direct.clear) return direct.route;
+					const shift = (pairIndex - (pairTotal - 1) / 2) * PAIR_SPACING;
+					const scored = [direct, ...sideRoutes(a, b, shift).map((route) => scoreRoute(route, a, b))].sort(byRank);
+					if (scored[0].clear) return scored[0].route;
+					const waypoint = waypointRoute(a, b, shift);
+					if (waypoint) scored.push(scoreRoute(waypoint, a, b));
+					return scored.sort(byRank)[0].route;
 				}
 
 				const LABEL_HEIGHT = 20;
@@ -3267,48 +3481,22 @@
 				}
 
 				// True when the leader line from `anchor` to the label center keeps LABEL_CLEARANCE from every node card.
-				// It clips the segment against each card grown by the clearance (Liang–Barsky).
 				function leaderClears(anchor, label) {
-					const dx = label.x - anchor.x;
-					const dy = label.y - anchor.y;
-					return NODES.every((n) => {
-						let enter = 0;
-						let leave = 1;
-						const bounds = [
-							[-dx, anchor.x - (n.x - LABEL_CLEARANCE)],
-							[dx, n.x + n.w + LABEL_CLEARANCE - anchor.x],
-							[-dy, anchor.y - (n.y - LABEL_CLEARANCE)],
-							[dy, n.y + n.h + LABEL_CLEARANCE - anchor.y],
-						];
-						for (const [p, q] of bounds) {
-							if (p === 0) {
-								if (q <= 0) return true;
-							} else if (p < 0) {
-								enter = Math.max(enter, q / p);
-							} else {
-								leave = Math.min(leave, q / p);
-							}
-						}
-						return enter >= leave;
-					});
+					return NODES.every((n) => !segmentEntersRect(anchor, label, n, LABEL_CLEARANCE));
 				}
 
 				// Centers the label on the edge's curve, as close to the middle as possible, where it covers no
 				// obstacle. When no point on the curve is clear, it moves the label sideways in growing steps. With
 				// `withLeader`, a spot off the curve counts only when its leader line clears every card.
 				// `anchor` is the curve point the label belongs to; `leader` is true when the page draws a leader line.
-				function findClearLabelSpot({ p1, control, p2 }, width, obstacles, withLeader) {
-					const curvePoint = (t) => ({
-						x: (1 - t) * (1 - t) * p1.x + 2 * (1 - t) * t * control.x + t * t * p2.x,
-						y: (1 - t) * (1 - t) * p1.y + 2 * (1 - t) * t * control.y + t * t * p2.y,
-					});
+				function findClearLabelSpot({ pointAt }, width, obstacles, withLeader) {
 					const curveTs = Array.from({ length: 41 }, (_, k) => 0.5 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.02);
-					for (let step = 0; step <= 12; step++) {
+					for (let step = 0; step <= 20; step++) {
 						const distance = step * 10;
 						const angles = step === 0 ? [0] : Array.from({ length: 12 }, (_, k) => (k * Math.PI) / 6);
 						for (const t of curveTs) {
 							for (const angle of angles) {
-								const anchor = curvePoint(t);
+								const anchor = pointAt(t);
 								const x = anchor.x + distance * Math.cos(angle);
 								const y = anchor.y + distance * Math.sin(angle);
 								if (!labelClears(x, y, width, obstacles)) continue;
@@ -3330,11 +3518,7 @@
 						findClearLabelSpot(geom, width, NODES, true) ??
 						findClearLabelSpot(geom, width, NODES, false);
 					if (place) return place;
-					const { p1, control, p2 } = geom;
-					const anchor = {
-						x: 0.25 * p1.x + 0.5 * control.x + 0.25 * p2.x,
-						y: 0.25 * p1.y + 0.5 * control.y + 0.25 * p2.y,
-					};
+					const anchor = geom.pointAt(0.5);
 					return { x: anchor.x, y: anchor.y, anchor, leader: false };
 				}
 
@@ -3438,6 +3622,8 @@
 							class: `edge-group cat-${e.cat}`,
 							"data-id": e.id,
 							"data-cat": e.cat,
+							"data-from": e.from,
+							"data-to": e.to,
 						});
 
 						const hit = svgEl("path", { class: "edge-hit", d: geom.d });

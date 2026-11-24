@@ -316,6 +316,46 @@ test("no edge label overlaps a node card", async () => {
 	assert.deepEqual(overlaps, []);
 });
 
+test("no edge passes under a card other than its own two", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const cards = await cardBoxes();
+	const edges = await evaluate(`[...document.querySelectorAll("#edgesLayer .edge-group")].map((group) => {
+		const path = group.querySelector(".edge-path");
+		const length = path.getTotalLength();
+		const points = [];
+		for (let at = 0; at <= length; at += 2) {
+			const { x, y } = path.getPointAtLength(at);
+			points.push({ x, y });
+		}
+		return { id: group.dataset.id, from: group.dataset.from, to: group.dataset.to, points };
+	})`);
+	const crossings = new Set();
+	for (const { id, from, to, points } of edges) {
+		for (const card of cards) {
+			if (card.id === from || card.id === to) continue;
+			if (points.some((point) => strictlyInside(point, card))) crossings.add(`${id} under ${card.id}`);
+		}
+	}
+	assert.deepEqual([...crossings], []);
+});
+
+test("edges between the same two cards draw apart", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const edges = await evaluate(`[...document.querySelectorAll("#edgesLayer .edge-group")].map((group) => {
+		const path = group.querySelector(".edge-path");
+		const { x, y } = path.getPointAtLength(path.getTotalLength() / 2);
+		return { id: group.dataset.id, cards: [group.dataset.from, group.dataset.to].sort().join(" "), middle: { x, y } };
+	})`);
+	const together = [];
+	for (const [i, a] of edges.entries()) {
+		for (const b of edges.slice(i + 1)) {
+			const gap = Math.hypot(a.middle.x - b.middle.x, a.middle.y - b.middle.y);
+			if (a.cards === b.cards && gap < 12) together.push(`${a.id} on ${b.id}`);
+		}
+	}
+	assert.deepEqual(together, []);
+});
+
 test("no leader line crosses a card", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
 	const cards = await cardBoxes();
