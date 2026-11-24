@@ -1326,7 +1326,7 @@
 			<main class="workspace">
 				<!-- Interactive SVG Canvas (shared by Full Graph & Journey Walkthrough) -->
 				<section class="canvas-wrap" id="canvasWrap" aria-label="Interactive architecture diagram">
-					<svg id="graphSvg" viewBox="0 0 2200 1630" preserveAspectRatio="xMidYMid meet">
+					<svg id="graphSvg" viewBox="0 0 2200 1790" preserveAspectRatio="xMidYMid meet">
 						<defs id="svgDefs"></defs>
 						<g id="viewport">
 							<g id="zonesLayer"></g>
@@ -1524,23 +1524,23 @@
 						x: 40,
 						y: 236,
 						w: 1450,
-						h: 358,
+						h: 518,
 					},
 					{
 						id: "z3",
 						title: "ZONE 3 // SIDE LOOPS & UTILITIES",
-						sub: "Model-invoked diagnosis, ad-hoc steering & read-only utilities",
+						sub: "Model-invoked skills, ad-hoc steering & read-only utilities",
 						x: 1530,
 						y: 236,
 						w: 630,
-						h: 358,
+						h: 518,
 					},
 					{
 						id: "z4",
 						title: "ZONE 4 // PROJECT LAYER & STATE ARTIFACTS",
 						sub: "Repository-local files & git state (only the .scratch/ files and git survive /clear)",
 						x: 40,
-						y: 644,
+						y: 804,
 						w: 2120,
 						h: 424,
 					},
@@ -1549,7 +1549,7 @@
 						title: "ZONE 5 // SAFETY, HOOKS & SANDBOX BOUNDARY",
 						sub: "Defense-in-depth: PreToolUse gitleaks + ask prompts + Read denies + OS sandbox denyRead",
 						x: 40,
-						y: 1120,
+						y: 1280,
 						w: 1210,
 						h: 468,
 					},
@@ -1558,7 +1558,7 @@
 						title: "ZONE 6 // SOURCE REPO & INSTALL PIPELINE",
 						sub: "POSIX sh + jq deep-merge from claude-config into live config dir (never edited in-session)",
 						x: 1290,
-						y: 1120,
+						y: 1280,
 						w: 870,
 						h: 468,
 					},
@@ -1837,14 +1837,14 @@
 						badge: "MODEL-INVOKED",
 						title: "diagnose",
 						subtitle: "Feedback loop -> minimise -> ≤5 hypotheses -> fix",
-						meta: "ONLY model-invoked skill · trigger-only description",
+						meta: "Model-invoked · trigger-only description",
 						path: "skills/diagnose/SKILL.md",
 						x: 1560,
 						y: 286,
 						w: 278,
 						h: 124,
 						summary:
-							"The sole model-invoked skill. Frontmatter lists trigger situations only (no method summary) so the model loads and follows the full root-cause procedure.",
+							"A model-invoked skill. Its frontmatter lists trigger situations only (no method summary), so the model loads and follows the full root-cause procedure.",
 						rules: [
 							"Triggers: unknown bug/test failure/unexpected behaviour, flaky test/build, regression, fix without reproduction, or function about to gain one more special case.",
 							"States 1 bug sentence; builds a loop with the project&rsquo;s own test runner (<code>make test</code> for a build failure) and minimises. Fails every run: the loop is ready. Fails sometimes: 20 or more runs. Used to work: <code>git bisect run</code>.",
@@ -1898,21 +1898,87 @@
 						id: "skill-agentwriting",
 						zone: "z3",
 						type: "utility",
-						badge: "USER-INVOKED",
-						title: "/agent-writing",
-						subtitle: "Guides writing skills, CLAUDE.md & rules",
-						meta: "Single-file · 8-item pre-save checklist · no model/effort",
+						badge: "MODEL-INVOKED",
+						title: "agent-writing",
+						subtitle: "Rules for writing skills, CLAUDE.md & rule files",
+						meta: "5-item pre-save check · no model/effort",
 						path: "skills/agent-writing/SKILL.md",
 						x: 1862,
 						y: 446,
 						w: 268,
 						h: 118,
 						summary:
-							"Authoring guide for agent-loaded instruction files. The user invokes it, and inside claude-config the rule file .claude/rules/agent-writing.md makes the agent read it before editing skills/**, CLAUDE*.md or .claude/rules/**.",
+							"Authoring rules for agent-loaded instruction files. Its description triggers on writing or editing a skill, a CLAUDE.md or a .claude/rules/ file in any project, and /retro loads it because it defines what earns a place in a skill or a CLAUDE.md.",
 						rules: [
-							"Write orders with targets, lead with deciding words, point to sources instead of copying, and cut anything the agent already follows untold.",
-							'Keep a "done" line only when listing all checkable end conditions; handle missing prerequisites via partial work + named skip.',
-							"Keep each skill in one <code>SKILL.md</code>; main use first in <code>description</code> (1,536-char cut); never set <code>model</code>/<code>effort</code> or load-time commands.",
+							"Adds text only for an observed failure: a transcript, a run or a commit where the agent failed without it. Deletes a sentence the agent already obeys untold.",
+							"Gives orders with a target, uses leading words, points to a source instead of copying it, and orders the text by need, ending each step on a condition the agent can check.",
+							"Makes a skill model-invoked only when the agent or another skill must reach it, and otherwise sets <code>disable-model-invocation: true</code>. Keeps each skill in one <code>SKILL.md</code> under 5,000 tokens, puts the main use first in <code>description</code> (1,536-char cut) and never sets <code>model</code> or <code>effort</code>.",
+						],
+					},
+					{
+						id: "skill-wargaming",
+						zone: "z3",
+						type: "utility",
+						badge: "MODEL-INVOKED",
+						title: "wargaming",
+						subtitle: "Numbered rounds over a decision tree",
+						meta: "trigger-only description",
+						path: "skills/wargaming/SKILL.md",
+						x: 1560,
+						y: 606,
+						w: 174,
+						h: 118,
+						summary:
+							"Stress-tests a plan, a design or a decision with the human until both share one understanding of it. /frame and /prospect load it for their rounds of questions.",
+						rules: [
+							"Triggers: a plan, a design or a decision stress-tested with the human, a request to wargame something, and the rounds of questions of <code>/frame</code> and <code>/prospect</code>.",
+							"Finds every fact itself in the code, the docs and the history, and asks the human only for decisions: behaviour, edge cases, failure handling, scope and names.",
+							"Asks the whole frontier of open decisions in one round. Each question is numbered, has a bold title and is worded so that &ldquo;yes&rdquo; accepts the recommendation, which comes with a one-line reason.",
+							"Answers each challenge with evidence and its source, changes the recommendation when the evidence favours the human, and stops when every decision has an answer or a recorded default.",
+						],
+					},
+					{
+						id: "skill-domainmodeling",
+						zone: "z3",
+						type: "utility",
+						badge: "MODEL-INVOKED",
+						title: "domain-modeling",
+						subtitle: "Challenges terms · offers decision records",
+						meta: "trigger-only description",
+						path: "skills/domain-modeling/SKILL.md",
+						x: 1758,
+						y: 606,
+						w: 174,
+						h: 118,
+						summary:
+							"The skill that changes GLOSSARY.md and docs/adr/. /frame and /prospect load it when they settle terms and decisions. Reading both files is a habit of every session.",
+						rules: [
+							"Triggers: a project term introduced, challenged or used in two senses, a change to <code>GLOSSARY.md</code> or <code>docs/adr/</code>, and <code>/frame</code> or <code>/prospect</code> settling terms and decisions.",
+							"Names a term used in a sense other than the one <code>GLOSSARY.md</code> gives, proposes one precise term for a vague one, checks the human's account of the code against the code, and puts each new term to the human in the current round.",
+							"Offers a decision record only when the decision is hard to reverse, surprising without context and the result of a real trade-off.",
+							"Writes the approved terms and records only together with the approved spec or blueprint: a <code>## &lt;Term&gt;</code> entry with an <code>Avoid:</code> line, and <code>docs/adr/NNNN-&lt;slug&gt;.md</code> numbered one above the highest.",
+						],
+					},
+					{
+						id: "skill-tdd",
+						zone: "z3",
+						type: "utility",
+						badge: "MODEL-INVOKED",
+						title: "tdd",
+						subtitle: "Red -> green -> refactor at a seam",
+						meta: "trigger-only description",
+						path: "skills/tdd/SKILL.md",
+						x: 1956,
+						y: 606,
+						w: 174,
+						h: 118,
+						summary:
+							"Builds one behaviour at a time, each proven by a test at a seam the brief names. /implement loads it to build the ticket's test cases in order.",
+						rules: [
+							"Triggers: building a feature or fixing a bug test-first, <code>/implement</code> building a ticket, and the human mentioning red-green-refactor.",
+							"For each test case of the brief: red (one test that fails because the behaviour is missing), green (the least code that passes), refactor (undo a change that turns the test red).",
+							"Runs single tests with the project&rsquo;s own test runner while working, and <code>make test</code> when the slices are done.",
+							"Tests behaviour through the seam against an independent expected value, one test at a time. A change to documentation, configuration or static content gets no test, and the brief says so.",
 						],
 					},
 
@@ -1927,7 +1993,7 @@
 						meta: "Written by /frame · changed on the human's answer",
 						path: ".scratch/spec.md",
 						x: 80,
-						y: 710,
+						y: 870,
 						w: 220,
 						h: 120,
 						summary:
@@ -1948,7 +2014,7 @@
 						meta: "Written by /prospect · deleted by /ship",
 						path: ".scratch/tickets/NN-<slug>.md",
 						x: 380,
-						y: 710,
+						y: 870,
 						w: 220,
 						h: 120,
 						summary:
@@ -1969,7 +2035,7 @@
 						meta: "Written by /prospect · deleted with the last ticket",
 						path: ".scratch/blueprint.md",
 						x: 680,
-						y: 710,
+						y: 870,
 						w: 220,
 						h: 120,
 						summary:
@@ -1990,7 +2056,7 @@
 						meta: "- <date> <what>, <where>, <why it waits>",
 						path: ".scratch/deferred.md",
 						x: 980,
-						y: 710,
+						y: 870,
 						w: 220,
 						h: 120,
 						summary: "Work worth doing later, outside any spec (claude-config GLOSSARY.md, Deferred list).",
@@ -2010,7 +2076,7 @@
 						meta: "Defines what passing means · Edit(Makefile) asks",
 						path: "Makefile",
 						x: 1330,
-						y: 710,
+						y: 870,
 						w: 300,
 						h: 120,
 						summary:
@@ -2031,7 +2097,7 @@
 						meta: "One name for one thing across code & prose",
 						path: "GLOSSARY.md",
 						x: 300,
-						y: 900,
+						y: 1060,
 						w: 270,
 						h: 120,
 						summary:
@@ -2053,7 +2119,7 @@
 						meta: "Read before changing decided behaviour · write only when asked",
 						path: "docs/adr/",
 						x: 700,
-						y: 900,
+						y: 1060,
 						w: 265,
 						h: 120,
 						summary: "Optional directory in repositories recording hard-to-reverse decisions and their reasons.",
@@ -2070,15 +2136,14 @@
 						title: "Project CLAUDE.md & .claude/rules/",
 						subtitle: "Repo constraints, rules & local settings.json",
 						meta: "Overrides Global CLAUDE.md · settings merge",
-						path: "CLAUDE.md · .claude/rules/agent-writing.md · .claude/settings.json",
+						path: "CLAUDE.md · .claude/rules/ · .claude/settings.json",
 						x: 1395,
-						y: 900,
+						y: 1060,
 						w: 345,
 						h: 120,
 						summary:
 							"Repository-specific constraints, path-scoped rules, and local .claude/settings.json. Its CLAUDE.md and rules override Global CLAUDE.md.",
 						rules: [
-							"In <code>claude-config</code>, <code>.claude/rules/agent-writing.md</code> activates on <code>skills/**</code>, <code>CLAUDE*.md</code>, <code>.claude/rules/**</code>.",
 							"<code>CLAUDE.md</code> orders: never touch live config dir; source <code>tests/lib.sh</code>; only <code>git</code>/<code>jq</code> (+<code>gitleaks</code>) in shipped scripts; reread shipped files for tool names; edit <code>ask</code>-guarded files via file tools only.",
 							"Claude Code's default sandbox denies in-session writes to <code>.claude/settings.json</code> (show exact edit to human); skipped by <code>claude-sandbox</code>.",
 						],
@@ -2093,7 +2158,7 @@
 						meta: "Survives /clear · diff is ground truth",
 						path: ".git/",
 						x: 1780,
-						y: 710,
+						y: 870,
 						w: 345,
 						h: 120,
 						summary:
@@ -2116,7 +2181,7 @@
 						meta: 'if: "Bash(git commit *)" · onFailure: block',
 						path: "hooks/commit-scan",
 						x: 75,
-						y: 1184,
+						y: 1344,
 						w: 340,
 						h: 132,
 						summary: "Fail-closed PreToolUse hook that scans staged changes before any agent git commit command runs.",
@@ -2136,7 +2201,7 @@
 						meta: "--pre-commit --staged --redact --no-color -l warn -v",
 						path: "tests/commit-scan.test.sh (12 assertions)",
 						x: 475,
-						y: 1184,
+						y: 1344,
 						w: 350,
 						h: 132,
 						summary:
@@ -2156,7 +2221,7 @@
 						meta: "git commit · git push · Edit(Makefile)",
 						path: "settings.snippet.json · .claude/settings.json",
 						x: 880,
-						y: 1184,
+						y: 1344,
 						w: 335,
 						h: 132,
 						summary: "Mechanical approval prompts enforced by Claude Code even under auto mode.",
@@ -2176,7 +2241,7 @@
 						meta: "21 Read(...) rules · carve-outs for !.env.example/sample/template/dist",
 						path: "settings.snippet.json § permissions.deny",
 						x: 75,
-						y: 1380,
+						y: 1540,
 						w: 525,
 						h: 162,
 						summary:
@@ -2197,7 +2262,7 @@
 						meta: "enabled: true · failIfUnavailable: true · 10 concrete paths",
 						path: "settings.snippet.json § sandbox",
 						x: 650,
-						y: 1380,
+						y: 1540,
 						w: 565,
 						h: 162,
 						summary:
@@ -2220,7 +2285,7 @@
 						meta: "76-line global doc · tests/run.sh + lib.sh + commit-scan.test.sh",
 						path: "~/claude_projects/claude-config",
 						x: 1330,
-						y: 1184,
+						y: 1344,
 						w: 375,
 						h: 140,
 						summary:
@@ -2241,7 +2306,7 @@
 						meta: "Idempotent · backs up CLAUDE.md.bak · warns if gitleaks missing",
 						path: "install.sh",
 						x: 1750,
-						y: 1184,
+						y: 1344,
 						w: 375,
 						h: 140,
 						summary:
@@ -2262,7 +2327,7 @@
 						meta: "Settings and hooks hot-reload in active sessions · NEVER edited from a session",
 						path: "${CLAUDE_CONFIG_DIR:-$HOME/.claude}",
 						x: 1330,
-						y: 1390,
+						y: 1550,
 						w: 795,
 						h: 152,
 						summary:
@@ -2362,14 +2427,6 @@
 							"Zero-tool, read-only ASD-STE100 restatement adding/dropping nothing and keeping closing question or Next: line.",
 					},
 					{
-						id: "e15",
-						from: "human",
-						to: "skill-agentwriting",
-						cat: "flow",
-						label: "/agent-writing",
-						detail: "User-invoked authoring guide when writing or revising skills, CLAUDE.md, or rules.",
-					},
-					{
 						id: "e16",
 						from: "adhoc",
 						to: "skill-diagnose",
@@ -2395,6 +2452,58 @@
 						label: "fix + regression test",
 						detail:
 							"After approved root-cause fix passes make test and DIAGNOSE: logs are removed, proceeds to review.",
+					},
+					{
+						id: "e108",
+						from: "skill-frame",
+						to: "skill-wargaming",
+						cat: "flow",
+						label: "loads",
+						detail:
+							"Loads wargaming and follows it: rounds of numbered questions about behaviour, edge cases, failure handling, scope and names.",
+					},
+					{
+						id: "e109",
+						from: "skill-frame",
+						to: "skill-domainmodeling",
+						cat: "flow",
+						label: "loads",
+						detail:
+							"Loads domain-modeling and follows it to settle new glossary terms and decision records with the spec.",
+					},
+					{
+						id: "e110",
+						from: "skill-prospect",
+						to: "skill-wargaming",
+						cat: "flow",
+						label: "loads",
+						detail:
+							"Loads wargaming and follows it: rounds of numbered questions about the seams, the order of the tickets and the refactors.",
+					},
+					{
+						id: "e111",
+						from: "skill-prospect",
+						to: "skill-domainmodeling",
+						cat: "flow",
+						label: "loads",
+						detail:
+							"Loads domain-modeling and follows it to settle new glossary terms and decision records with the blueprint.",
+					},
+					{
+						id: "e112",
+						from: "skill-implement",
+						to: "skill-tdd",
+						cat: "flow",
+						label: "loads",
+						detail: "Loads tdd and builds the brief's test cases in order, one behaviour at a time.",
+					},
+					{
+						id: "e113",
+						from: "skill-retro",
+						to: "skill-agentwriting",
+						cat: "flow",
+						label: "loads",
+						detail: "Loads agent-writing, because it defines what earns a place in a skill or a CLAUDE.md.",
 					},
 					{
 						id: "e46",
@@ -2488,8 +2597,7 @@
 						to: "art-adr",
 						cat: "io",
 						label: "checks decisions",
-						detail:
-							"Reads relevant docs/adr/ record before changing what it decided; writes/edits ADRs only when asked.",
+						detail: "Project knowledge: reads the relevant docs/adr/ record before changing what it decided.",
 					},
 					{
 						id: "e31",
@@ -2505,8 +2613,7 @@
 						to: "art-glossary",
 						cat: "io",
 						label: "uses terms",
-						detail:
-							"Project knowledge: uses GLOSSARY.md terms exactly as defined; when a term is missing or has two senses, asks what it means.",
+						detail: "Project knowledge: uses the GLOSSARY.md terms exactly as defined.",
 					},
 					{
 						id: "e73",
@@ -2514,8 +2621,7 @@
 						to: "art-adr",
 						cat: "io",
 						label: "checks decisions",
-						detail:
-							"Project knowledge: reads the relevant docs/adr/ record before changing what it decided; writes or changes a record only when the human asks.",
+						detail: "Project knowledge: reads the relevant docs/adr/ record before changing what it decided.",
 					},
 					{
 						id: "e74",
@@ -2533,15 +2639,6 @@
 						cat: "io",
 						label: "keeps verbatim",
 						detail: "Preserves GLOSSARY.md terms exactly as defined and explains every other label on first use.",
-					},
-					{
-						id: "e32",
-						from: "art-projrules",
-						to: "skill-agentwriting",
-						cat: "io",
-						label: "path-scoped rule",
-						detail:
-							".claude/rules/agent-writing.md requires reading and following skills/agent-writing/SKILL.md before editing skills/**, CLAUDE*.md, or .claude/rules/**.",
 					},
 
 					{
@@ -2706,6 +2803,24 @@
 						cat: "io",
 						label: "reads records",
 						detail: "Reads docs/adr/ with the spec, the code and the tests before asking about seams and order.",
+					},
+					{
+						id: "e114",
+						from: "skill-domainmodeling",
+						to: "art-glossary",
+						cat: "io",
+						label: "writes terms",
+						detail:
+							"Writes the approved terms only when the human approves the spec or the blueprint that holds them, together with it: ## <Term>, one paragraph and an Avoid: line.",
+					},
+					{
+						id: "e115",
+						from: "skill-domainmodeling",
+						to: "art-adr",
+						cat: "io",
+						label: "writes records",
+						detail:
+							"Writes the approved records together with the approved spec or blueprint, as docs/adr/NNNN-<slug>.md numbered one above the highest; creates docs/adr/ with the first record.",
 					},
 
 					// --- MAKE TARGETS ---
@@ -3040,8 +3155,18 @@
 								title: "/frame agrees what the change does",
 								desc: "The human runs /frame <change>. It reads the code the request touches, GLOSSARY.md, docs/adr/ and .scratch/deferred.md, asks whether an existing spec is replaced and names the tickets left, then wargames behaviour, edge cases, failure handling, scope and names. After approval it writes .scratch/spec.md, deletes the deferred entries the spec takes up and appends the items it rules out.",
 								guardrail: "Guardrail: /frame settles the what only and writes no code or test.",
-								nodes: ["human", "skill-frame", "art-spec", "art-deferred", "art-tickets", "art-glossary", "art-adr"],
-								edges: ["e75", "e83", "e86", "e87", "e88", "e104", "e105"],
+								nodes: [
+									"human",
+									"skill-frame",
+									"skill-wargaming",
+									"skill-domainmodeling",
+									"art-spec",
+									"art-deferred",
+									"art-tickets",
+									"art-glossary",
+									"art-adr",
+								],
+								edges: ["e75", "e83", "e86", "e87", "e88", "e104", "e105", "e108", "e109", "e114", "e115"],
 							},
 							{
 								tag: "PROSPECT",
@@ -3052,6 +3177,8 @@
 								nodes: [
 									"skill-frame",
 									"skill-prospect",
+									"skill-wargaming",
+									"skill-domainmodeling",
 									"human",
 									"art-spec",
 									"art-blueprint",
@@ -3059,7 +3186,7 @@
 									"art-glossary",
 									"art-adr",
 								],
-								edges: ["e76", "e84", "e89", "e90", "e91", "e106", "e107"],
+								edges: ["e76", "e84", "e89", "e90", "e91", "e106", "e107", "e110", "e111"],
 							},
 							{
 								tag: "CONTEXT RESET",
@@ -3086,6 +3213,7 @@
 									"Guardrail: Never weaken a failing test; a failure outside the ticket is reported and stops the run.",
 								nodes: [
 									"skill-implement",
+									"skill-tdd",
 									"human",
 									"art-tickets",
 									"art-spec",
@@ -3093,7 +3221,7 @@
 									"art-deferred",
 									"art-makefile",
 								],
-								edges: ["e92", "e93", "e94", "e95", "e40", "e35"],
+								edges: ["e92", "e93", "e94", "e95", "e40", "e35", "e112"],
 							},
 							{
 								tag: "ONE REVIEW",
@@ -3133,8 +3261,8 @@
 								title: "/retro reviews the session and its commits",
 								desc: "The human runs /retro. It reads the session and git log -p over the branch, finds the costliest moments and their cause in the environment, and proposes a check for make lint, a project rule, a global edit or a deletion.",
 								guardrail: "Guardrail: /retro writes only the proposals the human approves.",
-								nodes: ["human", "skill-retro", "art-git"],
-								edges: ["e81", "e100"],
+								nodes: ["human", "skill-retro", "skill-agentwriting", "art-git"],
+								edges: ["e81", "e100", "e113"],
 							},
 						],
 					},
@@ -3185,7 +3313,7 @@
 							{
 								tag: "AUTO-INVOKE",
 								title: "Model loads diagnose on trigger only",
-								desc: "diagnose is the ONLY model-invoked skill. Its description lists triggers only (unknown bug/failure, flaky test/build, regression, unverified fix, or function about to gain another special case) so the model reads the body.",
+								desc: "diagnose is one of five model-invoked skills, and no other skill names it. Its description lists triggers only (unknown bug/failure, flaky test/build, regression, unverified fix, or function about to gain another special case) so the model reads the body.",
 								guardrail:
 									"Guardrail: No method summary in description prevents the model from skipping the procedure.",
 								nodes: ["adhoc", "skill-implement", "skill-diagnose"],
@@ -3318,9 +3446,9 @@
 								title: "Project layer overrides Global CLAUDE.md",
 								desc: "Line 1 of CLAUDE.global.md states precedence up front: project CLAUDE.md and .claude/rules/ override Global CLAUDE.md for that repo. Project settings merge with global settings, so a global deny or ask rule still applies (claude-config GLOSSARY.md, Project layer).",
 								guardrail:
-									"Guardrail: Inside claude-config, .claude/rules/agent-writing.md routes skills/**, CLAUDE*.md, and .claude/rules/** edits through /agent-writing.",
-								nodes: ["art-projrules", "global-layer", "skill-agentwriting"],
-								edges: ["e63", "e32"],
+									"Guardrail: To change .claude/settings.json, the agent shows the human the exact edit, because the sandbox denies the session's writes to it (claude-config CLAUDE.md).",
+								nodes: ["art-projrules", "global-layer"],
+								edges: ["e63"],
 							},
 						],
 					},
@@ -4253,7 +4381,7 @@
             <h3 class="insp-section-title">Design Guarantees</h3>
             <ul class="rule-list">
               <li>Zero stack-specific tool names in shipped files; zero <code>model</code>/<code>effort</code> frontmatter; no load-time skill commands.</li>
-              <li><code>diagnose</code> is the sole model-invoked skill (trigger-only description).</li>
+              <li>Five model-invoked skills (<code>wargaming</code>, <code>domain-modeling</code>, <code>tdd</code>, <code>diagnose</code>, <code>agent-writing</code>) with trigger-only descriptions; every other skill sets <code>disable-model-invocation: true</code>.</li>
               <li>Only the <code>.scratch/</code> files and <code>git</code> survive <code>/clear</code>; <code>/ship</code> deletes each file once its work ships.</li>
               <li>Dual secret containment: <code>permissions.deny</code> for Read + 10 concrete OS sandbox <code>denyRead</code> paths for Bash.</li>
             </ul>
@@ -4718,6 +4846,9 @@
 					adhoc: "adhoc",
 					"skill-saywhat": "swa",
 					"skill-agentwriting": "aw",
+					"skill-wargaming": "war",
+					"skill-domainmodeling": "dm",
+					"skill-tdd": "tdd",
 					"art-spec": "spec",
 					"art-tickets": "tix",
 					"art-blueprint": "bpr",
@@ -4798,10 +4929,13 @@
 					lines.push("");
 					lines.push("  %% Zone 3: Side Loops & Utilities");
 					lines.push('  subgraph Z3["3. Side Loops & Utilities"]');
-					lines.push('    diag["diagnose (ONLY model-invoked)<br/>loop -> minimise -> ≤5 hypotheses -> fix"]');
+					lines.push('    diag["diagnose (model-invoked)<br/>loop -> minimise -> ≤5 hypotheses -> fix"]');
 					lines.push('    adhoc["Ad-hoc Request<br/>76-line CLAUDE.global.md Steering brief"]');
 					lines.push('    swa["/say-what-again<br/>0 tools · ASD-STE100 plain English"]');
-					lines.push('    aw["/agent-writing<br/>skills · CLAUDE.md · .claude/rules"]');
+					lines.push('    aw["agent-writing (model-invoked)<br/>skills · CLAUDE.md · .claude/rules"]');
+					lines.push('    war["wargaming (model-invoked)<br/>numbered rounds over a decision tree"]');
+					lines.push('    dm["domain-modeling (model-invoked)<br/>GLOSSARY.md terms · decision records"]');
+					lines.push('    tdd["tdd (model-invoked)<br/>red -> green -> refactor at a seam"]');
 					lines.push("  end");
 					lines.push("");
 					lines.push("  %% Zone 4: Project Layer & State Artifacts");
