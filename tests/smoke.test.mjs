@@ -298,6 +298,69 @@ function strictlyInside(point, card) {
 	return point.x > card.left && point.x < card.right && point.y > card.top && point.y < card.bottom;
 }
 
+// A grid cell is 90 px wide and 60 px tall.
+test("every card's position and size are whole multiples of the cell size", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const offGrid = (await cardBoxes()).filter(
+		(card) =>
+			card.left % 90 !== 0 ||
+			(card.right - card.left) % 90 !== 0 ||
+			card.top % 60 !== 0 ||
+			(card.bottom - card.top) % 60 !== 0,
+	);
+	assert.deepEqual(
+		offGrid.map((card) => card.id),
+		[],
+	);
+});
+
+// Tests each card's four corners, 1 px inside the card, and its center against each zone outline's fill.
+test("each zone outline encloses every card of its zone and no card of another zone", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const misplaced = await evaluate(`(() => {
+		const svg = document.getElementById("graphSvg");
+		const outlines = [...document.querySelectorAll("#zonesLayer .zone-group")].map((group) => ({
+			zone: group.dataset.id,
+			path: group.querySelector(".zone-rect"),
+		}));
+		const found = [];
+		for (const card of document.querySelectorAll("#nodesLayer .node-group")) {
+			const [x, y] = card.getAttribute("transform").match(/-?[0-9.]+/g).map(Number);
+			const { width, height } = card.querySelector(".node-card").getBBox();
+			const points = [
+				[x + 1, y + 1],
+				[x + width - 1, y + 1],
+				[x + 1, y + height - 1],
+				[x + width - 1, y + height - 1],
+				[x + width / 2, y + height / 2],
+			].map(([px, py]) => Object.assign(svg.createSVGPoint(), { x: px, y: py }));
+			for (const { zone, path } of outlines) {
+				const inside = points.filter((point) => path?.isPointInFill(point)).length;
+				const own = zone === card.dataset.zone;
+				if (own && inside < points.length) found.push(card.dataset.id + " outside " + zone);
+				if (!own && inside > 0) found.push(card.dataset.id + " inside " + zone);
+			}
+		}
+		return { zones: outlines.length, found };
+	})()`);
+	assert.deepEqual(misplaced, { zones: 6, found: [] });
+});
+
+test("every card lies inside the viewBox", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const view = await evaluate(`(({ x, y, width, height }) => ({ x, y, width, height }))(
+		document.getElementById("graphSvg").viewBox.baseVal,
+	)`);
+	const outside = (await cardBoxes()).filter(
+		(card) =>
+			card.left < view.x || card.top < view.y || card.right > view.x + view.width || card.bottom > view.y + view.height,
+	);
+	assert.deepEqual(
+		outside.map((card) => card.id),
+		[],
+	);
+});
+
 test("no edge label overlaps a node card", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
 	const cards = await cardBoxes();

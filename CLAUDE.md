@@ -42,9 +42,11 @@ searching for its banner. All views render from the data in sections 1 and 2:
   `NODE_COLORS`, and the CSS reads them with `var()` and `color-mix()`. Do not write them again in the CSS.
 - `EDGE_CATEGORIES`: the six categories (flow, io, make, gate, safety, install). The filter pills are built
   from this object. Each color is an entry of `NODE_COLORS`.
-- `ZONES`: six background rectangles in SVG coordinates.
-- `NODES`: each node has `id`, `zone`, `type`, `badge`, `title`, `subtitle`, `meta`, `path`, absolute `x/y/w/h`,
-  `summary` and `rules`.
+- `UNIT`, `CELL_W` and `CELL_H`: the layout grid. A cell is 90 px wide and 60 px tall.
+- `ZONES`: six zones, each with an `id`, a `title` and a `sub`. A zone has no position of its own.
+- `NODES`: each node has `id`, `zone`, `type`, `badge`, `title`, `subtitle`, `meta`, `path`, the cells
+  `col/row/cols/rows`, `summary` and `rules`. At startup, `placeNodesOnGrid()` writes the pixel `x/y/w/h` from the
+  cells.
 - `EDGES`: each edge has `id` (`e01`…), `from`, `to`, `cat`, `label` and `detail`.
 - `JOURNEYS`: five walkthroughs. Each step lists the node ids and edge ids it highlights.
 
@@ -60,8 +62,13 @@ The four tabs share this data:
 
 ## Rules for changing the diagram data
 
-- Node layout is manual. Place a node's `x/y/w/h` inside its zone's rectangle, and resize the zone or the `viewBox` of
-  `#graphSvg` together if more room is needed. Section 10 reads the canvas size from that `viewBox`.
+- Node layout is manual. Place a node by its `col/row/cols/rows`. A card is 2 rows tall and 2 to 6 columns wide.
+  Leave empty cells between cards: they are the channels the edges run in. Leave column 0 and row 0 empty, and leave
+  the row above a zone's top row free, because the zone's title goes there.
+- `zoneRegion()` computes each zone's region from its nodes: the smallest rectangle around their cells, plus a title
+  row above it across its full width. The zone outline is drawn around that region, so two zones must not share a
+  cell, and no card may sit inside another zone's region. `setCanvasSize()` sets the `viewBox` of `#graphSvg` from the
+  regions, so do not edit it.
 - Adding, removing or renaming a node or edge touches several places. Update `NODES` or `EDGES`, every `JOURNEYS` step
   that refers to the id. Adding or removing a node also needs its hand-written Mermaid declaration line in
   `generateWorkflowMarkdown()` and its `MERMAID_IDS` entry. The Mermaid lines use their own short ids, such as

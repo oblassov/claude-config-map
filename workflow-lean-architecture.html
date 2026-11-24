@@ -1326,7 +1326,7 @@
 			<main class="workspace">
 				<!-- Interactive SVG Canvas (shared by Full Graph & Journey Walkthrough) -->
 				<section class="canvas-wrap" id="canvasWrap" aria-label="Interactive architecture diagram">
-					<svg id="graphSvg" viewBox="0 0 2200 1790" preserveAspectRatio="xMidYMid meet">
+					<svg id="graphSvg" preserveAspectRatio="xMidYMid meet">
 						<defs id="svgDefs"></defs>
 						<g id="viewport">
 							<g id="zonesLayer"></g>
@@ -1474,6 +1474,12 @@
 					document.documentElement.style.setProperty(`--c-${type}`, color);
 				}
 
+				// The layout grid. Each node fills a rectangle of cells, given by its col, row, cols and rows, and the
+				// empty cells between cards form the channels. A cell is 3 base units wide and 2 tall.
+				const UNIT = 30;
+				const CELL_W = 3 * UNIT;
+				const CELL_H = 2 * UNIT;
+
 				const EDGE_CATEGORIES = {
 					flow: {
 						label: "Flow",
@@ -1512,55 +1518,31 @@
 						id: "z1",
 						title: "ZONE 1 // ENTRY PROFILES & TRUST BOUNDARIES",
 						sub: "How sessions launch for trusted vs. untrusted repositories",
-						x: 40,
-						y: 24,
-						w: 2120,
-						h: 176,
 					},
 					{
 						id: "z2",
 						title: "ZONE 2 // MAIN HUMAN-STEERED WORKFLOW",
 						sub: "Human steers every edit · /frame, /prospect, /clear, /implement, review, /ship, then /retro",
-						x: 40,
-						y: 236,
-						w: 1450,
-						h: 518,
 					},
 					{
 						id: "z3",
 						title: "ZONE 3 // SIDE LOOPS & UTILITIES",
 						sub: "Model-invoked skills, ad-hoc steering & read-only utilities",
-						x: 1530,
-						y: 236,
-						w: 630,
-						h: 518,
 					},
 					{
 						id: "z4",
 						title: "ZONE 4 // PROJECT LAYER & STATE ARTIFACTS",
 						sub: "Repository-local files & git state (only the .scratch/ files and git survive /clear)",
-						x: 40,
-						y: 804,
-						w: 2120,
-						h: 424,
 					},
 					{
 						id: "z5",
 						title: "ZONE 5 // SAFETY, HOOKS & SANDBOX BOUNDARY",
 						sub: "Defense-in-depth: PreToolUse gitleaks + ask prompts + Read denies + OS sandbox denyRead",
-						x: 40,
-						y: 1280,
-						w: 1210,
-						h: 468,
 					},
 					{
 						id: "z6",
 						title: "ZONE 6 // SOURCE REPO & INSTALL PIPELINE",
 						sub: "POSIX sh + jq deep-merge from claude-config into live config dir & git's global ignore file (never edited in-session)",
-						x: 1290,
-						y: 1280,
-						w: 870,
-						h: 468,
 					},
 				];
 
@@ -1575,10 +1557,10 @@
 						subtitle: "Sourced by shell startup file for untrusted repos",
 						meta: "POSIX sh · defines claude-ro & claude-sandbox",
 						path: "shell/claude-aliases.sh",
-						x: 585,
-						y: 74,
-						w: 335,
-						h: 102,
+						col: 20,
+						row: 2,
+						cols: 3,
+						rows: 2,
 						summary:
 							"POSIX shell startup snippet sourced via `. /path/to/claude-config/shell/claude-aliases.sh`. Defines two hardened entry points for untrusted repositories.",
 						rules: [
@@ -1596,10 +1578,10 @@
 						subtitle: "auto mode · OS sandbox · unsandboxed retry prompt",
 						meta: "allowUnsandboxed: true · idleCompaction: true · autoCompact: false",
 						path: "~/.claude/settings.json",
-						x: 75,
-						y: 74,
-						w: 465,
-						h: 102,
+						col: 12,
+						row: 2,
+						cols: 3,
+						rows: 2,
 						summary:
 							"Everyday trusted-repository profile. Uses auto mode classifier to approve benign calls while confining Bash inside the OS sandbox and enforcing explicit asks.",
 						rules: [
@@ -1617,10 +1599,10 @@
 						subtitle: "Read & plan only · no commands, settings or MCP",
 						meta: "--restricted --strict-mcp-config --permission-mode plan",
 						path: "shell/claude-aliases.sh",
-						x: 1065,
-						y: 74,
-						w: 465,
-						h: 102,
+						col: 24,
+						row: 2,
+						cols: 3,
+						rows: 2,
 						summary:
 							"Strict read-only inspection profile for untrusted codebases. Disables command execution, loads no settings file or MCP server, and starts in plan mode.",
 						rules: [
@@ -1638,10 +1620,10 @@
 						subtitle: "User settings only · strict sandbox · scrubbed env",
 						meta: "--setting-sources user · allowUnsandboxed: false",
 						path: "shell/claude-aliases.sh",
-						x: 1625,
-						y: 74,
-						w: 495,
-						h: 102,
+						col: 16,
+						row: 2,
+						cols: 3,
+						rows: 2,
 						summary:
 							"Hardened command-execution profile for untrusted repos when you need builds or tests to run inside the OS sandbox.",
 						rules: [
@@ -1661,10 +1643,10 @@
 						subtitle: "Steers every edit · approves specs, tickets, briefs & commits",
 						meta: "Chooses model/effort per session · runs ./install.sh",
 						path: "CLAUDE.global.md § Steering",
-						x: 520,
-						y: 282,
-						w: 410,
-						h: 90,
+						col: 15,
+						row: 7,
+						cols: 4,
+						rows: 2,
 						summary:
 							"The central steering authority. Answers the wargaming rounds, approves the spec, the blueprint and the tickets, each brief, diagnosis fixes, Makefile edits, commits and pushes, and runs the offline install.",
 						rules: [
@@ -1682,10 +1664,10 @@
 						subtitle: "After-action review of a session & its commits",
 						meta: "disable-model-invocation: true · loads agent-writing",
 						path: "skills/retro/SKILL.md",
-						x: 1100,
-						y: 282,
-						w: 340,
-						h: 90,
+						col: 20,
+						row: 7,
+						cols: 2,
+						rows: 2,
 						summary:
 							"Reviews what was supposed to happen, what happened, why, and what to keep or change in the agent's environment.",
 						rules: [
@@ -1703,10 +1685,10 @@
 						subtitle: "Wargames the what -> .scratch/spec.md",
 						meta: "disable-model-invocation: true · no code or test",
 						path: "skills/frame/SKILL.md",
-						x: 65,
-						y: 446,
-						w: 200,
-						h: 118,
+						col: 11,
+						row: 11,
+						cols: 2,
+						rows: 2,
 						summary:
 							"Turns a request into an agreed spec in .scratch/spec.md: what the change does, what it leaves out, and why. It settles the what and leaves the how to /prospect.",
 						rules: [
@@ -1726,10 +1708,10 @@
 						subtitle: "Wargames the how -> blueprint & tickets",
 						meta: "disable-model-invocation: true · no code or test",
 						path: "skills/prospect/SKILL.md",
-						x: 305,
-						y: 446,
-						w: 200,
-						h: 118,
+						col: 14,
+						row: 11,
+						cols: 2,
+						rows: 2,
 						summary:
 							"Cuts the spec into tickets, each built by /implement in one session after /clear and committed by /ship. It settles the how only.",
 						rules: [
@@ -1749,10 +1731,10 @@
 						subtitle: "Manual context reset between pipeline steps",
 						meta: "autoCompact: false · idleCompaction: true · autoMemory: false",
 						path: "settings.snippet.json",
-						x: 545,
-						y: 446,
-						w: 200,
-						h: 118,
+						col: 17,
+						row: 11,
+						cols: 2,
+						rows: 2,
 						summary:
 							"Clean context boundary after /prospect and after each /ship. Prevents context rot while avoiding surprise mid-task compactions.",
 						rules: [
@@ -1770,10 +1752,10 @@
 						subtitle: "Next ticket: brief -> test-first -> uncommitted",
 						meta: "disable-model-invocation: true · loads tdd",
 						path: "skills/implement/SKILL.md",
-						x: 785,
-						y: 446,
-						w: 200,
-						h: 118,
+						col: 20,
+						row: 11,
+						cols: 2,
+						rows: 2,
 						summary:
 							"Builds the lowest-numbered ticket in .scratch/tickets/, or the one the request names, one behaviour at a time, and leaves the change uncommitted for review.",
 						rules: [
@@ -1793,10 +1775,10 @@
 						subtitle: "git diff or one /code-review vs. 7 Code Shape criteria",
 						meta: "7 active orders in CLAUDE.global.md § Code shape",
 						path: "CLAUDE.global.md § Code shape",
-						x: 1025,
-						y: 446,
-						w: 200,
-						h: 118,
+						col: 23,
+						row: 11,
+						cols: 3,
+						rows: 2,
 						summary:
 							"Human diff review, or one built-in /code-review, against the 7 Code Shape criteria that CLAUDE.global.md names for /code-review and /simplify, which code also follows while it is written. Findings are fixed or deferred, never re-reviewed.",
 						rules: [
@@ -1814,10 +1796,10 @@
 						subtitle: "make test & lint -> one commit -> delete ticket",
 						meta: "disable-model-invocation: true · never names .scratch/",
 						path: "skills/ship/SKILL.md",
-						x: 1265,
-						y: 446,
-						w: 200,
-						h: 118,
+						col: 27,
+						row: 11,
+						cols: 2,
+						rows: 2,
 						summary:
 							"Turns the working tree into one commit that works on its own, then deletes the ticket it completes. Git ignores .scratch/, so the tree is everything else.",
 						rules: [
@@ -1839,10 +1821,10 @@
 						subtitle: "Feedback loop -> minimise -> ≤5 hypotheses -> fix",
 						meta: "Model-invoked · trigger-only description",
 						path: "skills/diagnose/SKILL.md",
-						x: 1560,
-						y: 286,
-						w: 278,
-						h: 124,
+						col: 30,
+						row: 11,
+						cols: 2,
+						rows: 2,
 						summary:
 							"A model-invoked skill. Its frontmatter lists trigger situations only (no method summary), so the model loads and follows the full root-cause procedure.",
 						rules: [
@@ -1861,10 +1843,10 @@
 						subtitle: "Direct prompts without slash commands",
 						meta: "Governed by 52-line CLAUDE.global.md",
 						path: "CLAUDE.global.md",
-						x: 1862,
-						y: 286,
-						w: 268,
-						h: 124,
+						col: 30,
+						row: 7,
+						cols: 2,
+						rows: 2,
 						summary:
 							"Everyday questions or direct edits without a slash command, governed by the always-loaded 52-line global CLAUDE.md.",
 						rules: [
@@ -1882,10 +1864,10 @@
 						subtitle: "Restates last reply in ASD-STE100 plain English",
 						meta: "0 tools · read-only · keeps GLOSSARY.md & closing question",
 						path: "skills/say-what-again/SKILL.md",
-						x: 1560,
-						y: 446,
-						w: 278,
-						h: 118,
+						col: 30,
+						row: 19,
+						cols: 2,
+						rows: 2,
 						summary:
 							"Plain-language restatement tool for dense technical replies. Runs zero tools and changes no file.",
 						rules: [
@@ -1903,10 +1885,10 @@
 						subtitle: "Rules for writing skills, CLAUDE.md & rule files",
 						meta: "5-item pre-save check · no model/effort",
 						path: "skills/agent-writing/SKILL.md",
-						x: 1862,
-						y: 446,
-						w: 268,
-						h: 118,
+						col: 33,
+						row: 7,
+						cols: 2,
+						rows: 2,
 						summary:
 							"Authoring rules for agent-loaded instruction files. Its description triggers on writing or editing a skill, a CLAUDE.md or a .claude/rules/ file in any project, and /retro loads it because it defines what earns a place in a skill or a CLAUDE.md.",
 						rules: [
@@ -1924,10 +1906,10 @@
 						subtitle: "Numbered rounds over a decision tree",
 						meta: "trigger-only description",
 						path: "skills/wargaming/SKILL.md",
-						x: 1560,
-						y: 606,
-						w: 174,
-						h: 118,
+						col: 30,
+						row: 15,
+						cols: 2,
+						rows: 2,
 						summary:
 							"Stress-tests a plan, a design or a decision with the human until both share one understanding of it. /frame and /prospect load it for their rounds of questions.",
 						rules: [
@@ -1946,10 +1928,10 @@
 						subtitle: "Challenges terms · offers decision records",
 						meta: "trigger-only description",
 						path: "skills/domain-modeling/SKILL.md",
-						x: 1758,
-						y: 606,
-						w: 174,
-						h: 118,
+						col: 33,
+						row: 15,
+						cols: 2,
+						rows: 2,
 						summary:
 							"The skill that changes GLOSSARY.md and docs/adr/. /frame and /prospect load it when they settle terms and decisions. Reading both files is a habit of every session.",
 						rules: [
@@ -1968,10 +1950,10 @@
 						subtitle: "Red -> green -> refactor at a seam",
 						meta: "trigger-only description",
 						path: "skills/tdd/SKILL.md",
-						x: 1956,
-						y: 606,
-						w: 174,
-						h: 118,
+						col: 33,
+						row: 11,
+						cols: 2,
+						rows: 2,
 						summary:
 							"Builds one behaviour at a time, each proven by a test at a seam the brief names. /implement loads it to build the ticket's test cases in order.",
 						rules: [
@@ -1992,10 +1974,10 @@
 						subtitle: "Goal · Decisions · Scope · Out of scope",
 						meta: "Written by /frame · changed on the human's answer",
 						path: ".scratch/spec.md",
-						x: 80,
-						y: 870,
-						w: 220,
-						h: 120,
+						col: 11,
+						row: 16,
+						cols: 2,
+						rows: 2,
 						summary:
 							"The spec written by /frame: the goal, the numbered decisions, the numbered scope items and what is out of scope (claude-config GLOSSARY.md, Spec).",
 						rules: [
@@ -2013,10 +1995,10 @@
 						subtitle: "NN-<slug>.md · one per /implement run",
 						meta: "Written by /prospect · deleted by /ship",
 						path: ".scratch/tickets/NN-<slug>.md",
-						x: 380,
-						y: 870,
-						w: 220,
-						h: 120,
+						col: 14,
+						row: 16,
+						cols: 2,
+						rows: 2,
 						summary:
 							"One file per ticket: one goal, the spec items it builds, the approach, the seam with its test cases, and the done check (claude-config GLOSSARY.md, Ticket).",
 						rules: [
@@ -2034,10 +2016,10 @@
 						subtitle: "Shared technical decisions · Open",
 						meta: "Written by /prospect · deleted with the last ticket",
 						path: ".scratch/blueprint.md",
-						x: 680,
-						y: 870,
-						w: 220,
-						h: 120,
+						col: 17,
+						row: 16,
+						cols: 3,
+						rows: 2,
 						summary:
 							"The technical decisions that two or more tickets share, then the Open section. It lists no tickets and holds no status (claude-config GLOSSARY.md, Blueprint).",
 						rules: [
@@ -2055,10 +2037,10 @@
 						subtitle: "Later work outside any spec, one line each",
 						meta: "- <date> <what>, <where>, <why it waits>",
 						path: ".scratch/deferred.md",
-						x: 980,
-						y: 870,
-						w: 220,
-						h: 120,
+						col: 21,
+						row: 16,
+						cols: 2,
+						rows: 2,
 						summary: "Work worth doing later, outside any spec (claude-config GLOSSARY.md, Deferred list).",
 						rules: [
 							"<code>/frame</code>, <code>/implement</code> and <code>/ship</code> append to it, one line per item: <code>- &lt;date&gt; &lt;what&gt;, &lt;where&gt;, &lt;why it waits&gt;</code>.",
@@ -2075,10 +2057,10 @@
 						subtitle: "make test · make lint",
 						meta: "Defines what passing means · Edit(Makefile) asks",
 						path: "Makefile",
-						x: 1330,
-						y: 870,
-						w: 300,
-						h: 120,
+						col: 24,
+						row: 16,
+						cols: 2,
+						rows: 2,
 						summary:
 							"Each repository has a Makefile with two targets: make test runs the test suite and make lint the static checks. They are the only project commands the global layer names.",
 						rules: [
@@ -2096,10 +2078,10 @@
 						subtitle: "Exact domain terms & avoid-lists",
 						meta: "One name for one thing across code & prose",
 						path: "GLOSSARY.md",
-						x: 300,
-						y: 1060,
-						w: 270,
-						h: 120,
+						col: 16,
+						row: 20,
+						cols: 2,
+						rows: 2,
 						summary:
 							"Project domain vocabulary defining exact meanings and disallowed synonyms (e.g., Brief, Seam, Ticket, Vertical slice).",
 						rules: [
@@ -2118,10 +2100,10 @@
 						subtitle: "Optional hard-to-reverse decision records",
 						meta: "Read before changing decided behaviour · written via domain-modeling",
 						path: "docs/adr/",
-						x: 700,
-						y: 1060,
-						w: 265,
-						h: 120,
+						col: 19,
+						row: 20,
+						cols: 2,
+						rows: 2,
 						summary: "Optional directory in repositories recording hard-to-reverse decisions and their reasons.",
 						rules: [
 							"Read by <code>/frame</code> and <code>/prospect</code>. Changed through <code>domain-modeling</code>, which they load: approved entries are written together with the spec or the blueprint that holds them.",
@@ -2137,10 +2119,10 @@
 						subtitle: "Repo constraints, rules & local settings.json",
 						meta: "Overrides Global CLAUDE.md · settings merge",
 						path: "CLAUDE.md · .claude/rules/ · .claude/settings.json",
-						x: 1395,
-						y: 1060,
-						w: 345,
-						h: 120,
+						col: 11,
+						row: 20,
+						cols: 4,
+						rows: 2,
 						summary:
 							"Repository-specific constraints, path-scoped rules, and local .claude/settings.json. Its CLAUDE.md and rules override Global CLAUDE.md.",
 						rules: [
@@ -2157,10 +2139,10 @@
 						subtitle: "Explicit staging, commits, bisect & push",
 						meta: "Survives /clear · diff is ground truth",
 						path: ".git/",
-						x: 1780,
-						y: 870,
-						w: 345,
-						h: 120,
+						col: 22,
+						row: 20,
+						cols: 4,
+						rows: 2,
 						summary:
 							"Repository working tree, staging index, and commit history. Together with the .scratch/ files, carries state across /clear.",
 						rules: [
@@ -2180,10 +2162,10 @@
 						subtitle: "POSIX sh · PreToolUse on Bash(git commit *)",
 						meta: 'if: "Bash(git commit *)" · onFailure: block',
 						path: "hooks/commit-scan",
-						x: 75,
-						y: 1344,
-						w: 340,
-						h: 132,
+						col: 4,
+						row: 11,
+						cols: 2,
+						rows: 2,
 						summary: "Fail-closed PreToolUse hook that scans staged changes before any agent git commit command runs.",
 						rules: [
 							"Resolves repo root via <code>jq -r '.cwd // empty'</code> + <code>git rev-parse --show-toplevel</code>.",
@@ -2200,10 +2182,10 @@
 						subtitle: "Staged-only redacted scan from repo root",
 						meta: "--pre-commit --staged --redact --no-banner --no-color -l warn -v",
 						path: "tests/commit-scan.test.sh (12 assertions)",
-						x: 475,
-						y: 1344,
-						w: 350,
-						h: 132,
+						col: 1,
+						row: 11,
+						cols: 2,
+						rows: 2,
 						summary:
 							"External secret scanner executed from repository root so per-project .gitleaks.toml allowlists work automatically.",
 						rules: [
@@ -2220,10 +2202,10 @@
 						subtitle: "Mandatory prompts for high-impact actions",
 						meta: "git commit · git push · Edit(Makefile)",
 						path: "settings.snippet.json · .claude/settings.json",
-						x: 880,
-						y: 1344,
-						w: 335,
-						h: 132,
+						col: 7,
+						row: 11,
+						cols: 3,
+						rows: 2,
 						summary: "Mechanical approval prompts enforced by Claude Code even under auto mode.",
 						rules: [
 							"Global asks: <code>Bash(git commit *)</code>, <code>Bash(git push *)</code>, <code>Edit(Makefile)</code>.",
@@ -2240,10 +2222,10 @@
 						subtitle: "Blocks credentials, .env*, keys & certs with carve-outs",
 						meta: "21 Read(...) rules · carve-outs for !.env.example/sample/template/dist",
 						path: "settings.snippet.json § permissions.deny",
-						x: 75,
-						y: 1540,
-						w: 525,
-						h: 162,
+						col: 1,
+						row: 7,
+						cols: 4,
+						rows: 2,
 						summary:
 							"Protects machine-wide credential stores and project secret files from Claude’s built-in Read tools.",
 						rules: [
@@ -2261,10 +2243,10 @@
 						subtitle: "Concrete OS-level read masks & write confinement for Bash",
 						meta: "enabled: true · failIfUnavailable: true · 10 concrete paths",
 						path: "settings.snippet.json § sandbox",
-						x: 650,
-						y: 1540,
-						w: 565,
-						h: 162,
+						col: 6,
+						row: 7,
+						cols: 4,
+						rows: 2,
 						summary:
 							"OS-level containment for Bash and all subprocesses. Uses 10 concrete glob-free credential paths for denyRead. Claude Code's default sandbox also denies session writes to live config and project settings.",
 						rules: [
@@ -2284,10 +2266,10 @@
 						subtitle: "CLAUDE.global.md · 11 skills · commit-scan · snippet",
 						meta: "52-line global doc · tests/run.sh + lib.sh + commit-scan & install tests",
 						path: "~/claude-projects/claude-config",
-						x: 1330,
-						y: 1344,
-						w: 375,
-						h: 140,
+						col: 1,
+						row: 20,
+						cols: 4,
+						rows: 2,
 						summary:
 							"Version-controlled source of the global layer, also governed by that same global layer, its Makefile, and isolated POSIX shell tests.",
 						rules: [
@@ -2305,10 +2287,10 @@
 						subtitle: "POSIX sh copy + jq deep-merge & array union",
 						meta: "Idempotent · backs up CLAUDE.md.bak · warns if gitleaks missing",
 						path: "install.sh",
-						x: 1750,
-						y: 1344,
-						w: 375,
-						h: 140,
+						col: 1,
+						row: 16,
+						cols: 4,
+						rows: 2,
 						summary:
 							"Idempotent POSIX sh installer run by the human from a normal terminal with no Claude Code session open.",
 						rules: [
@@ -2327,10 +2309,10 @@
 						subtitle: "CLAUDE.md · skills/ · hooks/commit-scan · settings.json",
 						meta: "Settings and hooks hot-reload in active sessions · NEVER edited from a session",
 						path: "${CLAUDE_CONFIG_DIR:-$HOME/.claude}",
-						x: 1330,
-						y: 1550,
-						w: 520,
-						h: 152,
+						col: 6,
+						row: 16,
+						cols: 4,
+						rows: 2,
 						summary:
 							"Live user-level Claude Code configuration directory shared across every repository. Preserves personal skills and extra user settings keys alongside synced defaults.",
 						rules: [
@@ -2348,10 +2330,10 @@
 						subtitle: "Holds .scratch/ so no working file enters a commit",
 						meta: "Added by install.sh · once",
 						path: "core.excludesFile · ${XDG_CONFIG_HOME:-$HOME/.config}/git/ignore",
-						x: 1890,
-						y: 1550,
-						w: 235,
-						h: 152,
+						col: 6,
+						row: 20,
+						cols: 3,
+						rows: 2,
 						summary:
 							"Git's global ignore file gains the line .scratch/, so the skills' working files never enter a commit in any repository (claude-config README).",
 						rules: [
@@ -3969,6 +3951,38 @@
 					});
 				}
 
+				// The cards, the routing and the labels read pixel positions, so each node gets them from its cells.
+				function placeNodesOnGrid() {
+					for (const n of NODES) {
+						n.x = n.col * CELL_W;
+						n.y = n.row * CELL_H;
+						n.w = n.cols * CELL_W;
+						n.h = n.rows * CELL_H;
+					}
+				}
+
+				// A zone's region in cells: the smallest rectangle around its nodes' cells, plus a title row above it across
+				// its full width.
+				function zoneRegion(zone) {
+					const nodes = NODES.filter((n) => n.zone === zone.id);
+					const left = Math.min(...nodes.map((n) => n.col));
+					const right = Math.max(...nodes.map((n) => n.col + n.cols));
+					const top = Math.min(...nodes.map((n) => n.row)) - 1;
+					const bottom = Math.max(...nodes.map((n) => n.row + n.rows));
+					return { col: left, row: top, cols: right - left, rows: bottom - top };
+				}
+
+				// The canvas spans the grid from its origin to the last cell of any zone, plus one cell. The layout leaves the
+				// first column and row empty, so the margin is one cell on every side.
+				function setCanvasSize() {
+					const regions = ZONES.map(zoneRegion);
+					const cols = Math.max(...regions.map((r) => r.col + r.cols)) + 1;
+					const rows = Math.max(...regions.map((r) => r.row + r.rows)) + 1;
+					svg.setAttribute("viewBox", `0 0 ${cols * CELL_W} ${rows * CELL_H}`);
+				}
+
+				const ZONE_OUTLINE_OFFSET = 4;
+
 				function buildGraph() {
 					defs.innerHTML = "";
 					for (const [cat, info] of Object.entries(EDGE_CATEGORIES)) {
@@ -4004,12 +4018,23 @@
 
 					zonesLayer.innerHTML = "";
 					for (const z of ZONES) {
-						const g = svgEl("g", { class: "zone-group" });
-						g.appendChild(svgEl("rect", { class: "zone-rect", x: z.x, y: z.y, width: z.w, height: z.h }));
-						const t = svgEl("text", { class: "zone-title", x: z.x + 16, y: z.y + 22 });
+						const region = zoneRegion(z);
+						const left = region.col * CELL_W;
+						const top = region.row * CELL_H;
+						const g = svgEl("g", { class: "zone-group", "data-id": z.id });
+						g.appendChild(
+							svgEl("rect", {
+								class: "zone-rect",
+								x: left - ZONE_OUTLINE_OFFSET,
+								y: top - ZONE_OUTLINE_OFFSET,
+								width: region.cols * CELL_W + 2 * ZONE_OUTLINE_OFFSET,
+								height: region.rows * CELL_H + 2 * ZONE_OUTLINE_OFFSET,
+							}),
+						);
+						const t = svgEl("text", { class: "zone-title", x: left + 12, y: top + 22 });
 						t.textContent = z.title;
 						g.appendChild(t);
-						const s = svgEl("text", { class: "zone-sub", x: z.x + 16, y: z.y + 39 });
+						const s = svgEl("text", { class: "zone-sub", x: left + 12, y: top + 39 });
 						s.textContent = z.sub;
 						g.appendChild(s);
 						zonesLayer.appendChild(g);
@@ -4108,6 +4133,7 @@
 						const g = svgEl("g", {
 							class: "node-group",
 							"data-id": n.id,
+							"data-zone": n.zone,
 							transform: `translate(${n.x}, ${n.y})`,
 						});
 
@@ -5130,6 +5156,8 @@
 
 				function init() {
 					reportUnknownJourneyIds();
+					placeNodesOnGrid();
+					setCanvasSize();
 					buildGraph();
 					buildFilterPills(layerPills, state.activeCategories, updateGraphStyles);
 					buildFilterPills(matrixPills, state.matrixCategories, renderMatrix);

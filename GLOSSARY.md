@@ -6,7 +6,7 @@ in conversation, code, comments and commit messages.
 ## Node
 
 One box in the diagram: a file, profile, skill, artifact or other part of `claude-config`. Each node is an entry
-of `NODES` with an `id`, a `zone`, a **Node type** and a fixed position.
+of `NODES` with an `id`, a `zone`, a **Node type** and a rectangle of **Cell**s.
 
 - **Avoid:** "component" (the screen uses it as a label: the overview line's "components" and the edge
   inspector heading "Connected Components", which lists the edge's two nodes).
@@ -34,9 +34,8 @@ the edge's `cat` field holds it. The filter pills show and hide edges by categor
 
 ## Leader line
 
-The dashed line from an **Edge**'s label to the point of its curve the label belongs to. `placeEdgeLabel()` draws one
-when it moves the label off the curve and the line crosses no card. When every such line would cross a card, it places
-the label off the curve without one.
+The dashed line from an **Edge**'s label to the point of its route that the label belongs to. A label sits off its route
+only together with a leader line, and the line crosses no card and no label.
 
 ## Layer
 
@@ -49,8 +48,28 @@ A level of the `claude-config` configuration that this diagram describes: the gl
 
 ## Zone
 
-One of the six labelled background rectangles in `ZONES`, which group nodes by role. Each **Node** belongs to
-exactly one zone and is placed inside its rectangle.
+One of the six labelled groups in `ZONES`, which group nodes by role. Its outline is the smallest rectangle around the
+**Cell**s of its nodes, with a title row above them. Each **Node** belongs to exactly one zone.
+
+## Cell
+
+One position of the layout grid. A **Node** fills a rectangle of cells, as many columns and rows as its content and
+surroundings need.
+
+## Channel
+
+A run of empty **Cell**s between cards, where edges run. It holds one **Lane** per base unit of its width.
+
+- **Avoid:** "gap" (the code uses it for clearance distances) and "gutter".
+
+## Lane
+
+The track of one **Edge** inside a **Channel**. Two edges share a lane only where their stretches do not overlap.
+
+## Port
+
+The point where an **Edge** leaves or enters a card side. Each edge has its own port at each end, and the ports on a side
+follow the order of the edges' other ends.
 
 ## Journey
 
