@@ -75,8 +75,10 @@ async function connectToPage(browserUrl) {
 			ws.send(JSON.stringify({ id, method, params }));
 			return new Promise((resolve, reject) => pending.set(id, { resolve, reject, method }));
 		},
+		// Returns a function that removes the listener again.
 		on(listener) {
 			listeners.push(listener);
+			return () => listeners.splice(listeners.indexOf(listener), 1);
 		},
 		close() {
 			ws.close();
@@ -147,9 +149,13 @@ before(async () => {
 });
 
 async function loadPage(url) {
-	const loaded = new Promise((resolve) => devtools.on((msg) => msg.method === "Page.loadEventFired" && resolve()));
+	let stopListening;
+	const loaded = new Promise((resolve) => {
+		stopListening = devtools.on((msg) => msg.method === "Page.loadEventFired" && resolve());
+	});
 	await devtools.send("Page.navigate", { url });
 	await loaded;
+	stopListening();
 }
 
 // Loads a copy of the page that runs the JavaScript statements `edit` on the data just before init(), and returns the
@@ -215,6 +221,60 @@ test("the page reports two zones whose regions share a cell", async () => {
 test("the page reports a zone with no nodes and no other error", async () => {
 	const errors = await loadPageWithData(`ZONES.push({ id: "empty", title: "EMPTY", sub: "no nodes" });`);
 	assert.deepEqual(errors, [`zone "empty" has no nodes`]);
+});
+
+// Routing throws on an edge whose card is missing, so the data checks must run before it to name the renamed node.
+test("the page reports a renamed node's old id in journey steps, even though its edges then throw", async () => {
+	const errors = await loadPageWithData(`
+		const frame = nodeMap.get("skill-frame");
+		nodeMap.delete("skill-frame");
+		frame.id = "skill-framing";
+		nodeMap.set(frame.id, frame);
+	`);
+	const named = errors.filter((message) => message.endsWith(`names no node "skill-frame"`));
+	assert.ok(named.length > 0, `no journey step names "skill-frame" among:\n${errors.join("\n")}`);
+});
+
+// Moves aliases, a card of 4 columns by 2 rows, into open space at column 60, row 4, and encloses it in a ring of
+// four cards one empty cell away. Its ports stay free, but no lane leads out of the ring.
+const RING_AROUND_ALIASES = `
+	const aliases = NODES.find((n) => n.id === "aliases");
+	Object.assign(aliases, { col: 60, row: 4 });
+	for (const [id, col, row, cols, rows] of [
+		["ring-top", 58, 2, 8, 1],
+		["ring-bottom", 58, 7, 8, 1],
+		["ring-left", 58, 3, 1, 4],
+		["ring-right", 65, 3, 1, 4],
+	]) {
+		const ring = { ...aliases, id, col, row, cols, rows };
+		NODES.push(ring);
+		nodeMap.set(id, ring);
+	}
+`;
+
+test("the page reports an edge that finds no free lane", async () => {
+	const errors = await loadPageWithData(RING_AROUND_ALIASES);
+	const expected = `edge "e01" finds no free lane from "aliases" to "profile-ro"`;
+	assert.ok(errors.includes(expected), `no "${expected}" among:\n${errors.join("\n")}`);
+});
+
+// A card has one port per 30 px unit along each side: 3 per column on the top and bottom, 2 per row on the left and
+// right. Each edge from aliases to a ring card runs straight across the empty cell to the facing side, so one edge
+// per port uses every port, and the next edge finds none.
+test("the page reports an edge that finds no free port", async () => {
+	const errors = await loadPageWithData(`${RING_AROUND_ALIASES}
+		const targets = [
+			...Array(aliases.cols * 3).fill("ring-top"),
+			...Array(aliases.cols * 3).fill("ring-bottom"),
+			...Array(aliases.rows * 2).fill("ring-left"),
+			...Array(aliases.rows * 2).fill("ring-right"),
+			"ring-top",
+		];
+		targets.forEach((to, k) => EDGES.push({ id: "x" + (k + 1), from: "aliases", to, cat: "flow", label: "", detail: "" }));
+	`);
+	// aliases is 4 columns by 2 rows, so it has 12 + 12 + 4 + 4 = 32 ports, and edge x33 is one more.
+	const expected = `edge "x33" finds no free port on card "aliases"`;
+	assert.ok(errors.includes(expected), `no "${expected}" among:\n${errors.join("\n")}`);
 });
 
 test("canvas draws every node and edge counted in the stats badge", async () => {
@@ -536,10 +596,9 @@ test("no edge label overlaps a node card", async () => {
 	assert.deepEqual(overlaps, []);
 });
 
-test("no edge passes under a card other than its own two", async () => {
-	await click(`.nav-tab[data-view="graph"]`);
-	const cards = await cardBoxes();
-	const edges = await evaluate(`[...document.querySelectorAll("#edgesLayer .edge-group")].map((group) => {
+// Returns each drawn edge's id, its two cards and a point every 2 px along its path.
+function sampleEdgePaths() {
+	return evaluate(`[...document.querySelectorAll("#edgesLayer .edge-group")].map((group) => {
 		const path = group.querySelector(".edge-path");
 		const length = path.getTotalLength();
 		const points = [];
@@ -549,6 +608,12 @@ test("no edge passes under a card other than its own two", async () => {
 		}
 		return { id: group.dataset.id, from: group.dataset.from, to: group.dataset.to, points };
 	})`);
+}
+
+test("no edge passes under a card other than its own two", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const cards = await cardBoxes();
+	const edges = await sampleEdgePaths();
 	const crossings = new Set();
 	for (const { id, from, to, points } of edges) {
 		for (const card of cards) {
@@ -574,6 +639,102 @@ test("edges between the same two cards draw apart", async () => {
 		}
 	}
 	assert.deepEqual(together, []);
+});
+
+// Samples each drawn path every 2 px. Two edges that cross stay within 2 px of each other for 2 or 3 samples, so 6
+// samples in a row within 2 px of one other edge mean the two run along the same stretch.
+test("no two edges run along the same stretch", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const edges = await sampleEdgePaths();
+	const bucket = (x, y) => `${Math.floor(x / 4)} ${Math.floor(y / 4)}`;
+	const samplesByBucket = new Map();
+	for (const { id, points } of edges) {
+		for (const { x, y } of points) {
+			const key = bucket(x, y);
+			if (!samplesByBucket.has(key)) samplesByBucket.set(key, []);
+			samplesByBucket.get(key).push({ id, x, y });
+		}
+	}
+	const edgesNear = ({ x, y }, ownId) => {
+		const near = new Set();
+		for (let dx = -1; dx <= 1; dx++) {
+			for (let dy = -1; dy <= 1; dy++) {
+				for (const s of samplesByBucket.get(bucket(x + dx * 4, y + dy * 4)) ?? []) {
+					if (s.id !== ownId && Math.hypot(s.x - x, s.y - y) <= 2) near.add(s.id);
+				}
+			}
+		}
+		return near;
+	};
+	const shared = new Set();
+	for (const { id, points } of edges) {
+		const runs = new Map();
+		for (const point of points) {
+			const near = edgesNear(point, id);
+			for (const other of runs.keys()) if (!near.has(other)) runs.delete(other);
+			for (const other of near) {
+				runs.set(other, (runs.get(other) ?? 0) + 1);
+				if (runs.get(other) >= 6) shared.add([id, other].sort().join(" with "));
+			}
+		}
+	}
+	assert.deepEqual([...shared], []);
+});
+
+test("no two edges share an end point on a card", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const ends = await evaluate(`[...document.querySelectorAll("#edgesLayer .edge-group")].flatMap((group) => {
+		const path = group.querySelector(".edge-path");
+		return [0, path.getTotalLength()].map((at) => {
+			const { x, y } = path.getPointAtLength(at);
+			return { id: group.dataset.id, x, y };
+		});
+	})`);
+	const shared = [];
+	for (const [i, a] of ends.entries()) {
+		for (const b of ends.slice(i + 1)) {
+			if (Math.hypot(a.x - b.x, a.y - b.y) <= 1) shared.push(`${a.id} with ${b.id}`);
+		}
+	}
+	assert.deepEqual(shared, []);
+});
+
+test("no edge passes over a zone's title or subtitle", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const texts =
+		await evaluate(`[...document.querySelectorAll("#zonesLayer .zone-title, #zonesLayer .zone-sub")].map((text) => {
+		const { x, y, width, height } = text.getBBox();
+		return { id: text.closest(".zone-group").dataset.id + " " + text.getAttribute("class"), left: x, top: y, right: x + width, bottom: y + height };
+	})`);
+	const edges = await sampleEdgePaths();
+	const over = new Set();
+	for (const { id, points } of edges) {
+		for (const text of texts) {
+			if (points.some((point) => strictlyInside(point, text))) over.add(`${id} over ${text.id}`);
+		}
+	}
+	assert.deepEqual([...over], []);
+});
+
+// The arrowhead sits on the last stretch of the path. A corner right next to the card puts it over the curve, so each
+// edge leaves and enters its cards along a straight line of at least one unit, 30 px.
+test("each edge leaves and enters its cards along a straight line of at least 30 px", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const paths = await evaluate(
+		`[...document.querySelectorAll("#edgesLayer .edge-group")].map((group) => ({ id: group.dataset.id, d: group.querySelector(".edge-path").getAttribute("d") }))`,
+	);
+	const short = [];
+	for (const { id, d } of paths) {
+		const commands = [...d.matchAll(/([MLA])([^MLA]*)/g)].map(([, command, args]) => {
+			const [x, y] = args.trim().split(/[ ,]+/).slice(-2).map(Number);
+			return { command, x, y };
+		});
+		const run = (from, to) => (to.command === "L" ? Math.hypot(to.x - from.x, to.y - from.y) : 0);
+		const last = commands.length - 1;
+		if (run(commands[0], commands[1]) < 30) short.push(`${id} leaves`);
+		if (run(commands[last - 1], commands[last]) < 30) short.push(`${id} enters`);
+	}
+	assert.deepEqual(short, []);
 });
 
 test("no leader line crosses a card", async () => {
@@ -963,4 +1124,21 @@ test("a primary button keeps its own hover background", async () => {
 	const [primary] = await hoveredStyle("#copyMdBtn", ["backgroundColor"]);
 	const [plain] = await hoveredStyle("#downloadMdBtn", ["backgroundColor"]);
 	assert.notEqual(primary, plain, "Copy workflow.md hovers like a plain button");
+});
+
+// Chromium resets ScriptDuration, in seconds, on each navigation, so after each load it holds that load's script time.
+test("the median page-script time over 7 reloads is at most 200 ms", async () => {
+	await devtools.send("Performance.enable");
+	const times = [];
+	for (let k = 0; k < 7; k++) {
+		await loadPage(PAGE_URL.href);
+		const { metrics } = await devtools.send("Performance.getMetrics");
+		times.push(metrics.find((m) => m.name === "ScriptDuration").value * 1000);
+	}
+	await devtools.send("Performance.disable");
+	const median = times.sort((a, b) => a - b)[3];
+	assert.ok(
+		median <= 200,
+		`median ${median.toFixed(0)} ms over the reloads ${times.map((t) => t.toFixed(0)).join(", ")} ms`,
+	);
 });

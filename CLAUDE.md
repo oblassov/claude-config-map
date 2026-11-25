@@ -23,10 +23,12 @@ There is no build step. The `Makefile` has two targets:
   mode on the paths in the Makefile's `PRETTIER_PATHS`, with options from `.prettierrc`. When the Prettier check
   fails, run `prettier --write` on the same paths.
 
-The smoke tests catch an edge whose `from` or `to` names a missing node, because drawing it throws. They also catch
-data errors that `reportDataErrors()` writes as one `console.error` each at startup: a mistyped node id or edge id
-in a journey step, an edge from a node to itself, two nodes sharing a cell, a zone with no nodes and two zones whose
-regions share a cell. The "page loads without errors" test fails on each of them. To test a check, call
+The smoke tests catch an edge whose `from` or `to` names a missing node, because routing it throws. They also catch
+data errors that `reportDataErrors()` writes as one `console.error` each at startup, before routing: a mistyped node
+id or edge id in a journey step, an edge from a node to itself, two nodes sharing a cell, a zone with no nodes and
+two zones whose regions share a cell. After routing, `init()` writes one `console.error` for each edge that finds no
+free port on a card or no free lane, and the page does not draw that edge. The "page loads without errors" test
+fails on each of them. To test a check, call
 `loadPageWithData(edit)` in the smoke tests. It loads a copy of the page that runs the statements `edit` on the
 data before `init()`, and returns the errors.
 
@@ -70,7 +72,9 @@ The four tabs share this data:
   Within a zone, cards have at most two sizes: one size for most cards and a larger one for at most two cards that
   need more room. Leave empty cells between cards: they are the channels the edges run in. Leave column 0 and row 0
   empty, and leave the row above a zone's top row free, because the zone's title goes there. Make each zone wide
-  enough for its title and subtitle, which must lie inside its outline.
+  enough for its title and subtitle, which must lie inside its outline. Edges may run through a title row, but
+  `routeEdges()` keeps them off the title and subtitle text. When an edge finds no free port or lane, widen, heighten
+  or move cards apart until it does.
 - `zoneRegion()` computes each zone's region from its nodes: the smallest rectangle around their cells, plus a title
   row above it across its full width. The zone outline is drawn around that region, so two zones must not share a
   cell, and no card may sit inside another zone's region. `setCanvasSize()` sets the `viewBox` of `#graphSvg` from the

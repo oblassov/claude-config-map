@@ -49,7 +49,8 @@ A level of the `claude-config` configuration that this diagram describes: the gl
 ## Zone
 
 One of the six labelled groups in `ZONES`, which group nodes by role. Its outline is the smallest rectangle around the
-**Cell**s of its nodes, with a title row above them. Each **Node** belongs to exactly one zone.
+**Cell**s of its nodes, with a title row above them. Edges may run through the title row, but not over the zone's
+title and subtitle text. Each **Node** belongs to exactly one zone.
 
 ## Cell
 
