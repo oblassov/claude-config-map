@@ -195,7 +195,10 @@ test("the page reports an edge from a node to itself", async () => {
 });
 
 test("the page reports two nodes sharing a cell", async () => {
-	const errors = await loadPageWithData(`NODES.find((n) => n.id === "skill-prospect").col = 12;`);
+	const errors = await loadPageWithData(`
+		const frame = NODES.find((n) => n.id === "skill-frame");
+		Object.assign(NODES.find((n) => n.id === "skill-prospect"), { col: frame.col, row: frame.row });
+	`);
 	const expected = `nodes "skill-frame" and "skill-prospect" share a cell`;
 	assert.ok(errors.includes(expected), `no "${expected}" among:\n${errors.join("\n")}`);
 });
@@ -298,8 +301,10 @@ test("a matrix node button opens the full graph with that node selected", async 
 	assert.equal(await text("#inspTitle"), nodeTitle);
 });
 
+// A matrix node button zooms the canvas onto its node, so the view is fitted to the whole canvas again.
 async function showGraphWithNothingSelected() {
 	await click(`.nav-tab[data-view="graph"]`);
+	await click("#fitBtn");
 	await evaluate(`document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
 }
 
@@ -336,12 +341,12 @@ test("edge labels paint above every node card", async () => {
 	assert.equal(labelsAboveCards, true);
 });
 
-// Returns each node card's rectangle as drawn, in SVG coordinates.
+// Returns each node card's id, zone and rectangle as drawn, in SVG coordinates.
 function cardBoxes() {
 	return evaluate(`[...document.querySelectorAll("#nodesLayer .node-group")].map((group) => {
 		const [x, y] = group.getAttribute("transform").match(/-?[0-9.]+/g).map(Number);
 		const box = group.querySelector(".node-card").getBBox();
-		return { id: group.dataset.id, left: x + box.x, top: y + box.y, right: x + box.x + box.width, bottom: y + box.y + box.height };
+		return { id: group.dataset.id, zone: group.dataset.zone, left: x + box.x, top: y + box.y, right: x + box.x + box.width, bottom: y + box.y + box.height };
 	})`);
 }
 
@@ -410,6 +415,107 @@ test("every card lies inside the viewBox", async () => {
 		outside.map((card) => card.id),
 		[],
 	);
+});
+
+// Most cards of a zone share one size, and one or two cards that need more room share a larger one.
+test("each zone has at most two card sizes, and at most two cards have the larger one", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const sizesByZone = {};
+	for (const card of await cardBoxes()) {
+		const size = `${card.right - card.left} x ${card.bottom - card.top}`;
+		const sizes = (sizesByZone[card.zone] ??= {});
+		sizes[size] = (sizes[size] ?? 0) + 1;
+	}
+	const area = (size) => size.split(" x ").reduce((w, h) => w * h);
+	const broken = Object.entries(sizesByZone).filter(([, sizes]) => {
+		const bySize = Object.keys(sizes).sort((a, b) => area(a) - area(b));
+		return bySize.length > 2 || (bySize.length === 2 && sizes[bySize[1]] > 2);
+	});
+	assert.deepEqual(broken, []);
+});
+
+// The smallest card is 4 columns by 2 rows: 360 x 120 px.
+test("every card is at least 4 columns wide and 2 rows tall", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const small = (await cardBoxes()).filter((card) => card.right - card.left < 360 || card.bottom - card.top < 120);
+	assert.deepEqual(
+		small.map((card) => card.id),
+		[],
+	);
+});
+
+// Zones side by side line up at the top or the bottom, and stacked zones at the left or the right. The top zone, which
+// shares rows with no other zone, may instead be centered on the canvas, within half a cell (45 px).
+test("zones that share rows or columns line up along one side, or the top zone is centered", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const zones = await evaluate(`[...document.querySelectorAll("#zonesLayer .zone-group")].map((group) => {
+		const box = group.querySelector(".zone-rect").getBBox();
+		return { id: group.dataset.id, left: box.x, top: box.y, right: box.x + box.width, bottom: box.y + box.height };
+	})`);
+	const canvasCenter = await evaluate(
+		`(({ x, width }) => x + width / 2)(document.getElementById("graphSvg").viewBox.baseVal)`,
+	);
+	const shareRows = (a, b) => a.top < b.bottom && b.top < a.bottom;
+	const top = zones.reduce((a, b) => (b.top < a.top ? b : a));
+	const topIsCentered =
+		zones.every((zone) => zone === top || !shareRows(top, zone)) &&
+		Math.abs((top.left + top.right) / 2 - canvasCenter) <= 45;
+	const misaligned = [];
+	for (const [i, a] of zones.entries()) {
+		for (const b of zones.slice(i + 1)) {
+			const shareColumns = a.left < b.right && b.left < a.right;
+			const centeredOnTop = topIsCentered && (a === top || b === top);
+			if (shareRows(a, b) && a.top !== b.top && a.bottom !== b.bottom)
+				misaligned.push(`${a.id} and ${b.id} share rows`);
+			if (shareColumns && !centeredOnTop && a.left !== b.left && a.right !== b.right)
+				misaligned.push(`${a.id} and ${b.id} share columns`);
+		}
+	}
+	assert.deepEqual(misaligned, []);
+});
+
+test("the pipeline skills from /frame to /ship read in order, left to right or top to bottom", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const cards = new Map((await cardBoxes()).map((card) => [card.id, card]));
+	const pipeline = ["skill-frame", "skill-prospect", "clear", "skill-implement", "review", "skill-ship"];
+	const outOfOrder = [];
+	for (let i = 1; i < pipeline.length; i++) {
+		const before = cards.get(pipeline[i - 1]);
+		const card = cards.get(pipeline[i]);
+		const rightInRow = card.top === before.top && card.left >= before.right;
+		const below = card.top >= before.bottom;
+		if (!rightInRow && !below) outOfOrder.push(`${card.id} after ${before.id}`);
+	}
+	assert.deepEqual(outOfOrder, []);
+});
+
+test("human, Ad-hoc Request and /retro share a row", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const tops = Object.fromEntries(
+		(await cardBoxes())
+			.filter((card) => ["human", "adhoc", "skill-retro"].includes(card.id))
+			.map((card) => [card.id, card.top]),
+	);
+	assert.deepEqual(tops, { human: tops.human, adhoc: tops.human, "skill-retro": tops.human });
+});
+
+test("each zone's title and subtitle lie inside its outline", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const outside = await evaluate(`[...document.querySelectorAll("#zonesLayer .zone-group")].flatMap((group) => {
+		const outline = group.querySelector(".zone-rect").getBBox();
+		return [".zone-title", ".zone-sub"]
+			.filter((selector) => {
+				const box = group.querySelector(selector).getBBox();
+				return (
+					box.x < outline.x ||
+					box.y < outline.y ||
+					box.x + box.width > outline.x + outline.width ||
+					box.y + box.height > outline.y + outline.height
+				);
+			})
+			.map((selector) => group.dataset.id + " " + selector);
+	})`);
+	assert.deepEqual(outside, []);
 });
 
 test("no edge label overlaps a node card", async () => {

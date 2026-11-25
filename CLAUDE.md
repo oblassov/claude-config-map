@@ -17,7 +17,8 @@ There is no build step. The `Makefile` has two targets:
 
 - `make test`: the smoke tests in `tests/smoke.test.mjs`, run with `node --test`. They start headless Chromium and
   drive the page through its tabs and buttons over the Chrome DevTools Protocol, with no npm packages. Chromium
-  needs sockets that the sandbox blocks, so run `make test` outside the sandbox.
+  needs sockets that the sandbox blocks, so run `make test` outside the sandbox. Write probe and screenshot files to
+  `.scratch/probe/`, because a command run outside the sandbox sees a different `$TMPDIR`.
 - `make lint`: a Node syntax check of the inline script, then the system Prettier (`/usr/bin/prettier`) in check
   mode on the paths in the Makefile's `PRETTIER_PATHS`, with options from `.prettierrc`. When the Prettier check
   fails, run `prettier --write` on the same paths.
@@ -65,9 +66,11 @@ The four tabs share this data:
 
 ## Rules for changing the diagram data
 
-- Node layout is manual. Place a node by its `col/row/cols/rows`. A card is 2 rows tall and 2 to 6 columns wide.
-  Leave empty cells between cards: they are the channels the edges run in. Leave column 0 and row 0 empty, and leave
-  the row above a zone's top row free, because the zone's title goes there.
+- Node layout is manual. Place a node by its `col/row/cols/rows`. A card is at least 2 rows tall and 4 columns wide.
+  Within a zone, cards have at most two sizes: one size for most cards and a larger one for at most two cards that
+  need more room. Leave empty cells between cards: they are the channels the edges run in. Leave column 0 and row 0
+  empty, and leave the row above a zone's top row free, because the zone's title goes there. Make each zone wide
+  enough for its title and subtitle, which must lie inside its outline.
 - `zoneRegion()` computes each zone's region from its nodes: the smallest rectangle around their cells, plus a title
   row above it across its full width. The zone outline is drawn around that region, so two zones must not share a
   cell, and no card may sit inside another zone's region. `setCanvasSize()` sets the `viewBox` of `#graphSvg` from the
