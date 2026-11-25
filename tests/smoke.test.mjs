@@ -578,6 +578,60 @@ test("each zone's title and subtitle lie inside its outline", async () => {
 	assert.deepEqual(outside, []);
 });
 
+// Returns each zone's id and its outline's rectangle as drawn.
+function zoneBoxes() {
+	return evaluate(`[...document.querySelectorAll("#zonesLayer .zone-group")].map((group) => {
+		const { x, y, width, height } = group.querySelector(".zone-rect").getBBox();
+		return { id: group.dataset.id, left: x, top: y, right: x + width, bottom: y + height };
+	})`);
+}
+
+// The gap between two rectangles: the larger of their horizontal and vertical gaps, negative when they overlap.
+function gapBetween(a, b) {
+	return Math.max(a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom);
+}
+
+test("no two cards, no two zone outlines, and no card and another zone's outline are closer than 720 px", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const cards = await cardBoxes();
+	const zones = await zoneBoxes();
+	const close = [];
+	for (const [i, a] of cards.entries()) {
+		for (const b of cards.slice(i + 1)) if (gapBetween(a, b) < 720) close.push(`${a.id} and ${b.id}`);
+		for (const zone of zones) if (zone.id !== a.zone && gapBetween(a, zone) < 720) close.push(`${a.id} and ${zone.id}`);
+	}
+	for (const [i, a] of zones.entries()) {
+		for (const b of zones.slice(i + 1)) if (gapBetween(a, b) < 720) close.push(`${a.id} and ${b.id}`);
+	}
+	assert.deepEqual(close, []);
+});
+
+test("an edge between two cards of one zone stays inside that zone's outline", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const zoneOf = new Map((await cardBoxes()).map((card) => [card.id, card.zone]));
+	const outlines = new Map((await zoneBoxes()).map((zone) => [zone.id, zone]));
+	const outside = [];
+	for (const { id, from, to, points } of await sampleEdgePaths()) {
+		const zone = zoneOf.get(from);
+		if (zone === zoneOf.get(to) && points.some((point) => !strictlyInside(point, outlines.get(zone)))) outside.push(id);
+	}
+	assert.deepEqual(outside, []);
+});
+
+test("no edge passes through a zone other than its cards' zones", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const zoneOf = new Map((await cardBoxes()).map((card) => [card.id, card.zone]));
+	const zones = await zoneBoxes();
+	const through = [];
+	for (const { id, from, to, points } of await sampleEdgePaths()) {
+		for (const zone of zones) {
+			if (zone.id === zoneOf.get(from) || zone.id === zoneOf.get(to)) continue;
+			if (points.some((point) => strictlyInside(point, zone))) through.push(`${id} through ${zone.id}`);
+		}
+	}
+	assert.deepEqual(through, []);
+});
+
 test("no edge label overlaps a node card", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
 	const cards = await cardBoxes();

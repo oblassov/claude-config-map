@@ -70,7 +70,7 @@ The track of one **Edge** inside a **Channel**. Two edges share a lane only wher
 ## Port
 
 The point where an **Edge** leaves or enters a card side. Each edge has its own port at each end, and the ports on a side
-follow the order of the edges' other ends.
+follow the order in which the edges' routes part.
 
 ## Journey
 

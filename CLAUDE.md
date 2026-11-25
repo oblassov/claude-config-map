@@ -27,7 +27,8 @@ The smoke tests catch an edge whose `from` or `to` names a missing node, because
 data errors that `reportDataErrors()` writes as one `console.error` each at startup, before routing: a mistyped node
 id or edge id in a journey step, an edge from a node to itself, two nodes sharing a cell, a zone with no nodes and
 two zones whose regions share a cell. After routing, `init()` writes one `console.error` for each edge that finds no
-free port on a card or no free lane, and the page does not draw that edge. The "page loads without errors" test
+free port on a card, no free lane between its cards, or no free lane in a channel, and the page does not draw that
+edge. The "page loads without errors" test
 fails on each of them. To test a check, call
 `loadPageWithData(edit)` in the smoke tests. It loads a copy of the page that runs the statements `edit` on the
 data before `init()`, and returns the errors.
@@ -70,11 +71,18 @@ The four tabs share this data:
 
 - Node layout is manual. Place a node by its `col/row/cols/rows`. A card is at least 2 rows tall and 4 columns wide.
   Within a zone, cards have at most two sizes: one size for most cards and a larger one for at most two cards that
-  need more room. Leave empty cells between cards: they are the channels the edges run in. Leave column 0 and row 0
+  need more room. Leave empty cells between cards: they are the channels the edges run in. Keep at least 720 px
+  between any two cards, any two zone outlines, and any card and another zone's outline: 8 empty columns or 12 empty
+  rows inside a zone, and 9 columns or 14 rows, counting the title row, between zones. Leave column 0 and row 0
   empty, and leave the row above a zone's top row free, because the zone's title goes there. Make each zone wide
   enough for its title and subtitle, which must lie inside its outline. Edges may run through a title row, but
   `routeEdges()` keeps them off the title and subtitle text. When an edge finds no free port or lane, widen, heighten
   or move cards apart until it does.
+- `routeEdges()` keeps an edge between two cards of one zone inside that zone's outline, and any other edge out of
+  every zone but its two cards' zones. It routes in four steps: each edge alone with the fewest turns, no card side
+  holding more edges than ports; every run to the middle of its channel, with one order per pair of overlapping runs
+  from where their paths part; neighbouring lanes in that order; and a reroute for an edge whose run does not fit
+  its channel.
 - `zoneRegion()` computes each zone's region from its nodes: the smallest rectangle around their cells, plus a title
   row above it across its full width. The zone outline is drawn around that region, so two zones must not share a
   cell, and no card may sit inside another zone's region. `setCanvasSize()` sets the `viewBox` of `#graphSvg` from the
