@@ -388,6 +388,7 @@
 			}
 
 			.zone-title {
+				text-rendering: geometricPrecision;
 				font-family: var(--font-mono);
 				font-size: 11px;
 				font-weight: 700;
@@ -397,6 +398,7 @@
 			}
 
 			.zone-sub {
+				text-rendering: geometricPrecision;
 				font-family: var(--font-sans);
 				font-size: 11px;
 				fill: var(--text-muted);
@@ -1557,8 +1559,8 @@
 						subtitle: "Sourced by shell startup file for untrusted repos",
 						meta: "POSIX sh · defines claude-ro & claude-sandbox",
 						path: "shell/claude-aliases.sh",
-						col: 38,
-						row: 2,
+						col: 57,
+						row: 3,
 						cols: 4,
 						rows: 2,
 						summary:
@@ -1578,8 +1580,8 @@
 						subtitle: "auto mode · OS sandbox · unsandboxed retry prompt",
 						meta: "allowUnsandboxed: true · idleCompaction: true · autoCompact: false",
 						path: "~/.claude/settings.json",
-						col: 26,
-						row: 2,
+						col: 39,
+						row: 3,
 						cols: 4,
 						rows: 2,
 						summary:
@@ -1599,8 +1601,8 @@
 						subtitle: "Read & plan only · no commands, settings or MCP",
 						meta: "--restricted --strict-mcp-config --permission-mode plan",
 						path: "shell/claude-aliases.sh",
-						col: 50,
-						row: 2,
+						col: 75,
+						row: 3,
 						cols: 4,
 						rows: 2,
 						summary:
@@ -1620,8 +1622,8 @@
 						subtitle: "User settings only · strict sandbox · scrubbed env",
 						meta: "--setting-sources user · allowUnsandboxed: false",
 						path: "shell/claude-aliases.sh",
-						col: 62,
-						row: 2,
+						col: 93,
+						row: 3,
 						cols: 4,
 						rows: 2,
 						summary:
@@ -1643,8 +1645,8 @@
 						subtitle: "Steers every edit · approves specs, tickets, briefs & commits",
 						meta: "Chooses model/effort per session · runs ./install.sh",
 						path: "CLAUDE.global.md § Steering",
-						col: 17,
-						row: 18,
+						col: 25,
+						row: 29,
 						cols: 6,
 						rows: 2,
 						summary:
@@ -1664,8 +1666,8 @@
 						subtitle: "After-action review of a session & its commits",
 						meta: "disable-model-invocation: true · loads agent-writing",
 						path: "skills/retro/SKILL.md",
-						col: 61,
-						row: 18,
+						col: 91,
+						row: 29,
 						cols: 4,
 						rows: 2,
 						summary:
@@ -1686,7 +1688,7 @@
 						meta: "disable-model-invocation: true · no code or test",
 						path: "skills/frame/SKILL.md",
 						col: 1,
-						row: 46,
+						row: 74,
 						cols: 4,
 						rows: 2,
 						summary:
@@ -1708,8 +1710,8 @@
 						subtitle: "Wargames the how -> blueprint & tickets",
 						meta: "disable-model-invocation: true · no code or test",
 						path: "skills/prospect/SKILL.md",
-						col: 13,
-						row: 46,
+						col: 19,
+						row: 74,
 						cols: 4,
 						rows: 2,
 						summary:
@@ -1731,8 +1733,8 @@
 						subtitle: "Manual context reset between pipeline steps",
 						meta: "autoCompact: false · idleCompaction: true · autoMemory: false",
 						path: "settings.snippet.json",
-						col: 25,
-						row: 46,
+						col: 37,
+						row: 74,
 						cols: 4,
 						rows: 2,
 						summary:
@@ -1752,8 +1754,8 @@
 						subtitle: "Next ticket: brief -> test-first -> uncommitted",
 						meta: "disable-model-invocation: true · loads tdd",
 						path: "skills/implement/SKILL.md",
-						col: 37,
-						row: 46,
+						col: 55,
+						row: 74,
 						cols: 4,
 						rows: 2,
 						summary:
@@ -1775,8 +1777,8 @@
 						subtitle: "git diff or one /code-review vs. 7 Code Shape criteria",
 						meta: "7 active orders in CLAUDE.global.md § Code shape",
 						path: "CLAUDE.global.md § Code shape",
-						col: 49,
-						row: 46,
+						col: 73,
+						row: 74,
 						cols: 4,
 						rows: 2,
 						summary:
@@ -1796,8 +1798,8 @@
 						subtitle: "make test & lint -> one commit -> delete ticket",
 						meta: "disable-model-invocation: true · never names .scratch/",
 						path: "skills/ship/SKILL.md",
-						col: 61,
-						row: 46,
+						col: 91,
+						row: 74,
 						cols: 4,
 						rows: 2,
 						summary:
@@ -1820,7 +1822,7 @@
 						meta: "Governed by 52-line CLAUDE.global.md",
 						path: "CLAUDE.global.md",
 						col: 1,
-						row: 18,
+						row: 29,
 						cols: 4,
 						rows: 2,
 						summary:
@@ -1842,8 +1844,8 @@
 						subtitle: "Feedback loop -> minimise -> ≤5 hypotheses -> fix",
 						meta: "Model-invoked · trigger-only description",
 						path: "skills/diagnose/SKILL.md",
-						col: 13,
-						row: 76,
+						col: 19,
+						row: 122,
 						cols: 4,
 						rows: 2,
 						summary:
@@ -1864,8 +1866,8 @@
 						subtitle: "Restates last reply in ASD-STE100 plain English",
 						meta: "0 tools · read-only · keeps GLOSSARY.md & closing question",
 						path: "skills/say-what-again/SKILL.md",
-						col: 13,
-						row: 90,
+						col: 19,
+						row: 144,
 						cols: 4,
 						rows: 2,
 						summary:
@@ -1886,7 +1888,7 @@
 						meta: "5-item pre-save check · no model/effort",
 						path: "skills/agent-writing/SKILL.md",
 						col: 1,
-						row: 90,
+						row: 144,
 						cols: 4,
 						rows: 2,
 						summary:
@@ -1907,7 +1909,7 @@
 						meta: "trigger-only description",
 						path: "skills/wargaming/SKILL.md",
 						col: 1,
-						row: 62,
+						row: 99,
 						cols: 4,
 						rows: 2,
 						summary:
@@ -1928,8 +1930,8 @@
 						subtitle: "Challenges terms · offers decision records",
 						meta: "trigger-only description",
 						path: "skills/domain-modeling/SKILL.md",
-						col: 13,
-						row: 62,
+						col: 19,
+						row: 99,
 						cols: 4,
 						rows: 2,
 						summary:
@@ -1951,7 +1953,7 @@
 						meta: "trigger-only description",
 						path: "skills/tdd/SKILL.md",
 						col: 1,
-						row: 76,
+						row: 122,
 						cols: 4,
 						rows: 2,
 						summary:
@@ -1974,8 +1976,8 @@
 						subtitle: "Goal · Decisions · Scope · Out of scope",
 						meta: "Written by /frame · changed on the human's answer",
 						path: ".scratch/spec.md",
-						col: 26,
-						row: 62,
+						col: 39,
+						row: 99,
 						cols: 4,
 						rows: 2,
 						summary:
@@ -1995,8 +1997,8 @@
 						subtitle: "NN-<slug>.md · one per /implement run",
 						meta: "Written by /prospect · deleted by /ship",
 						path: ".scratch/tickets/NN-<slug>.md",
-						col: 38,
-						row: 62,
+						col: 57,
+						row: 99,
 						cols: 4,
 						rows: 2,
 						summary:
@@ -2016,8 +2018,8 @@
 						subtitle: "Shared technical decisions · Open",
 						meta: "Written by /prospect · deleted with the last ticket",
 						path: ".scratch/blueprint.md",
-						col: 60,
-						row: 62,
+						col: 90,
+						row: 99,
 						cols: 4,
 						rows: 2,
 						summary:
@@ -2037,8 +2039,8 @@
 						subtitle: "Later work outside any spec, one line each",
 						meta: "- <date> <what>, <where>, <why it waits>",
 						path: ".scratch/deferred.md",
-						col: 38,
-						row: 76,
+						col: 57,
+						row: 122,
 						cols: 4,
 						rows: 2,
 						summary: "Work worth doing later, outside any spec (claude-config GLOSSARY.md, Deferred list).",
@@ -2057,8 +2059,8 @@
 						subtitle: "make test · make lint",
 						meta: "Defines what passing means · Edit(Makefile) asks",
 						path: "Makefile",
-						col: 38,
-						row: 90,
+						col: 57,
+						row: 144,
 						cols: 4,
 						rows: 2,
 						summary:
@@ -2078,8 +2080,8 @@
 						subtitle: "Exact domain terms & avoid-lists",
 						meta: "One name for one thing across code & prose",
 						path: "GLOSSARY.md",
-						col: 26,
-						row: 76,
+						col: 39,
+						row: 122,
 						cols: 4,
 						rows: 2,
 						summary:
@@ -2100,8 +2102,8 @@
 						subtitle: "Optional hard-to-reverse decision records",
 						meta: "Read before changing decided behaviour · written via domain-modeling",
 						path: "docs/adr/",
-						col: 26,
-						row: 90,
+						col: 39,
+						row: 144,
 						cols: 4,
 						rows: 2,
 						summary: "Optional directory in repositories recording hard-to-reverse decisions and their reasons.",
@@ -2119,8 +2121,8 @@
 						subtitle: "Repo constraints, rules & local settings.json",
 						meta: "Overrides Global CLAUDE.md · settings merge",
 						path: "CLAUDE.md · .claude/rules/ · .claude/settings.json",
-						col: 60,
-						row: 90,
+						col: 90,
+						row: 144,
 						cols: 5,
 						rows: 2,
 						summary:
@@ -2139,8 +2141,8 @@
 						subtitle: "Explicit staging, commits, bisect & push",
 						meta: "Survives /clear · diff is ground truth",
 						path: ".git/",
-						col: 60,
-						row: 76,
+						col: 90,
+						row: 122,
 						cols: 5,
 						rows: 2,
 						summary:
@@ -2162,8 +2164,8 @@
 						subtitle: "POSIX sh · PreToolUse on Bash(git commit *)",
 						meta: 'if: "Bash(git commit *)" · onFailure: block',
 						path: "hooks/commit-scan",
-						col: 74,
-						row: 46,
+						col: 111,
+						row: 74,
 						cols: 4,
 						rows: 2,
 						summary: "Fail-closed PreToolUse hook that scans staged changes before any agent git commit command runs.",
@@ -2182,8 +2184,8 @@
 						subtitle: "Staged-only redacted scan from repo root",
 						meta: "--pre-commit --staged --redact --no-banner --no-color -l warn -v",
 						path: "tests/commit-scan.test.sh (12 assertions)",
-						col: 86,
-						row: 46,
+						col: 129,
+						row: 74,
 						cols: 4,
 						rows: 2,
 						summary:
@@ -2202,8 +2204,8 @@
 						subtitle: "Mandatory prompts for high-impact actions",
 						meta: "git commit · git push · Edit(Makefile)",
 						path: "settings.snippet.json · .claude/settings.json",
-						col: 74,
-						row: 32,
+						col: 111,
+						row: 51,
 						cols: 4,
 						rows: 2,
 						summary: "Mechanical approval prompts enforced by Claude Code even under auto mode.",
@@ -2222,8 +2224,8 @@
 						subtitle: "Blocks credentials, .env*, keys & certs with carve-outs",
 						meta: "21 Read(...) rules · carve-outs for !.env.example/sample/template/dist",
 						path: "settings.snippet.json § permissions.deny",
-						col: 86,
-						row: 32,
+						col: 129,
+						row: 51,
 						cols: 5,
 						rows: 2,
 						summary:
@@ -2243,8 +2245,8 @@
 						subtitle: "Concrete OS-level read masks & write confinement for Bash",
 						meta: "enabled: true · failIfUnavailable: true · 10 concrete paths",
 						path: "settings.snippet.json § sandbox",
-						col: 74,
-						row: 18,
+						col: 111,
+						row: 29,
 						cols: 5,
 						rows: 2,
 						summary:
@@ -2266,8 +2268,8 @@
 						subtitle: "CLAUDE.global.md · 11 skills · commit-scan · snippet",
 						meta: "52-line global doc · tests/run.sh + lib.sh + commit-scan & install tests",
 						path: "~/claude-projects/claude-config",
-						col: 74,
-						row: 62,
+						col: 111,
+						row: 99,
 						cols: 5,
 						rows: 2,
 						summary:
@@ -2287,8 +2289,8 @@
 						subtitle: "POSIX sh copy + jq deep-merge & array union",
 						meta: "Idempotent · backs up CLAUDE.md.bak · warns if gitleaks missing",
 						path: "install.sh",
-						col: 87,
-						row: 62,
+						col: 130,
+						row: 99,
 						cols: 4,
 						rows: 2,
 						summary:
@@ -2309,8 +2311,8 @@
 						subtitle: "CLAUDE.md · skills/ · hooks/commit-scan · settings.json",
 						meta: "Settings and hooks hot-reload in active sessions · NEVER edited from a session",
 						path: "${CLAUDE_CONFIG_DIR:-$HOME/.claude}",
-						col: 74,
-						row: 76,
+						col: 111,
+						row: 122,
 						cols: 5,
 						rows: 2,
 						summary:
@@ -2330,8 +2332,8 @@
 						subtitle: "Holds .scratch/ so no working file enters a commit",
 						meta: "Added by install.sh · once",
 						path: "core.excludesFile · ${XDG_CONFIG_HOME:-$HOME/.config}/git/ignore",
-						col: 87,
-						row: 76,
+						col: 130,
+						row: 122,
 						cols: 4,
 						rows: 2,
 						summary:
@@ -3640,13 +3642,17 @@
 					{ x: 0, y: -1 },
 				];
 				// Route costs count units: each step between lane points costs 1, and each bend costs BEND_COST more. A bend
-				// costs as much as 40 units, 1,200 px, of length, so a route saves a turn before it saves length.
-				const BEND_COST = 40;
+				// costs as much as 20 units, 600 px, of length, so a route takes a turn rather than a long detour.
+				const BEND_COST = 20;
 				const CORNER_RADIUS = UNIT / 2;
 				// Step 4 reroutes at most this many edges out of channels that lack lanes.
 				const REROUTE_LIMIT = 40;
+				// Each earlier reroute of an edge adds this many units to its cost of being rerouted again, so the edges that
+				// have taken no detour yet give way first.
+				const REROUTE_PENALTY = 20;
 
-				// The lane points of the canvas, each marked blocked when its square overlaps a card or a zone's title or subtitle.
+				// The lane points of the canvas, each marked blocked when its square overlaps a card or a zone's title or subtitle,
+				// and the lanes each of those fills.
 				function laneGrid() {
 					const { width, height } = svg.viewBox.baseVal;
 					const cols = Math.floor(width / UNIT);
@@ -3660,12 +3666,25 @@
 					// lane points. A point is blocked when its square overlaps the rectangle, so no route enters it.
 					const first = (from) => Math.max(0, Math.floor(from / UNIT));
 					const last = (to, count) => Math.min(count - 1, Math.ceil(to / UNIT) - 1);
-					for (const r of [...NODES, ...zoneTexts]) {
-						for (let j = first(r.y); j <= last(r.y + r.h, rows); j++) {
-							for (let i = first(r.x); i <= last(r.x + r.w, cols); i++) blocked[j * cols + i] = 1;
+					const obstacles = [...NODES.map((n) => [n, true]), ...zoneTexts.map((t) => [t, false])].map(([r, card]) => ({
+						card,
+						left: first(r.x),
+						right: last(r.x + r.w, cols),
+						top: first(r.y),
+						bottom: last(r.y + r.h, rows),
+					}));
+					for (const o of obstacles) {
+						for (let j = o.top; j <= o.bottom; j++) {
+							for (let i = o.left; i <= o.right; i++) blocked[j * cols + i] = 1;
 						}
 					}
-					return { cols, rows, blocked };
+					// The empty cell around the canvas is margin, not a channel: routes run between the cards.
+					for (let j = 0; j < rows; j++) {
+						for (let i = 0; i < cols; i++) {
+							if (i < 3 || i >= cols - 3 || j < 2 || j >= rows - 2) blocked[j * cols + i] = 1;
+						}
+					}
+					return { cols, rows, blocked, obstacles };
 				}
 
 				function lanePoint(grid, lane) {
@@ -3690,82 +3709,274 @@
 					return ports;
 				}
 
-				// The cheapest chain of lane points from one of the start ports to one of the end ports, over the lane points
-				// `allowed` marks. A search state is a lane point and the direction the chain arrives in, `lane * 4 + d`.
-				// The chain runs straight through the lane points next to its two cards, so its first and last corners are at
-				// least a unit away from them and the arrowhead sits on a straight run.
+				// The lane columns (or rows) a route may run along: each obstacle's outermost lanes, where ports sit, and the
+				// middle of every gap that no card spans, the roads between the cards. `spans` are the lanes the cards cover,
+				// as [first, last] pairs, and `size` is the number of lanes.
+				function channelLines(extremes, spans, size) {
+					const lines = new Set(extremes.filter((v) => v >= 0 && v < size));
+					let reach = -1;
+					for (const [first, last] of [...spans].sort((p, q) => p[0] - q[0])) {
+						if (reach >= 0 && first > reach + 1) lines.add(Math.floor((reach + first) / 2));
+						reach = Math.max(reach, last);
+					}
+					return [...lines].sort((p, q) => p - q);
+				}
+
+				// The coarse graph that routing searches instead of every lane point. Its lines are the lane columns and rows
+				// of channelLines(). A node is where two lines cross, or where a line's free stretch ends, which includes the
+				// lane point outside a port. A segment is the part of a line between two neighbouring nodes. A node's
+				// `next[node * 4 + d]` is the node after it in direction d, or -1, and `segOf` is the segment between them.
+				function channelGraph(grid) {
+					const { cols, rows, blocked } = grid;
+					const cards = grid.obstacles.filter((o) => o.card);
+					const xs = channelLines(
+						grid.obstacles.flatMap((o) => [o.left, o.right]),
+						cards.map((c) => [c.left, c.right]),
+						cols,
+					);
+					const ys = channelLines(
+						grid.obstacles.flatMap((o) => [o.top, o.bottom]),
+						cards.map((c) => [c.top, c.bottom]),
+						rows,
+					);
+					const nodeAt = new Int32Array(cols * rows).fill(-1);
+					const nodeLane = [];
+					const addNode = (lane) => {
+						if (nodeAt[lane] < 0) nodeAt[lane] = nodeLane.push(lane) - 1;
+					};
+					// A line's lane points are first + n * step, and d is the direction it runs in.
+					const lines = [
+						...xs.map((i) => ({ first: i, step: cols, length: rows, d: 1 })),
+						...ys.map((j) => ({ first: j * cols, step: 1, length: cols, d: 0 })),
+					];
+					for (const { first, step, length } of lines) {
+						for (let n = 0; n < length; n++) {
+							const lane = first + n * step;
+							if (blocked[lane]) continue;
+							const before = n > 0 && !blocked[lane - step];
+							const after = n < length - 1 && !blocked[lane + step];
+							if (!before || !after) addNode(lane);
+						}
+					}
+					for (const j of ys) {
+						for (const i of xs) if (!blocked[j * cols + i]) addNode(j * cols + i);
+					}
+					const next = new Int32Array(nodeLane.length * 4).fill(-1);
+					const segOf = new Int32Array(nodeLane.length * 4).fill(-1);
+					const segments = [];
+					for (const { first, step, length, d } of lines) {
+						let from = -1;
+						for (let n = 0; n < length; n++) {
+							const lane = first + n * step;
+							if (blocked[lane]) {
+								from = -1;
+								continue;
+							}
+							if (nodeAt[lane] < 0) continue;
+							if (from >= 0) {
+								const a = nodeAt[first + from * step];
+								const b = nodeAt[lane];
+								next[a * 4 + d] = b;
+								next[b * 4 + ((d + 2) % 4)] = a;
+								segOf[a * 4 + d] = segOf[b * 4 + ((d + 2) % 4)] = segments.length;
+								const [i1, j1] = [(first + from * step) % cols, Math.floor((first + from * step) / cols)];
+								segments.push({
+									from: first + from * step,
+									to: lane,
+									step,
+									length: n - from,
+									left: i1,
+									top: j1,
+									right: step === 1 ? i1 + n - from : i1,
+									bottom: step === 1 ? j1 : j1 + n - from,
+								});
+							}
+							from = n;
+						}
+					}
+					const flags = (list, size) => {
+						const f = new Uint8Array(size);
+						for (const v of list) f[v] = 1;
+						return f;
+					};
+					return {
+						nodeAt,
+						nodeLane,
+						next,
+						segOf,
+						segments,
+						onColumn: flags(xs, cols),
+						onRow: flags(ys, rows),
+						open: new Map(),
+					};
+				}
+
+				// For each segment, whether every lane point of it is one `allowed` marks. It is kept per mask.
+				function openSegments(graph, allowed) {
+					if (!graph.open.has(allowed)) {
+						graph.open.set(
+							allowed,
+							Uint8Array.from(graph.segments, ({ from, to, step }) => {
+								for (let lane = from; lane <= to; lane += step) if (!allowed[lane]) return 0;
+								return 1;
+							}),
+						);
+					}
+					return graph.open.get(allowed);
+				}
+
+				// Marks the segments of the graph that `rect` touches as closed for mask `banned`, which is mask `base` with the
+				// lanes of `rect` cleared. The rectangle gives the first and last column and row it covers.
+				function closeSegments(graph, base, banned, rect) {
+					const open = openSegments(graph, base).slice();
+					graph.segments.forEach((seg, n) => {
+						if (seg.right >= rect.left && seg.left <= rect.right && seg.bottom >= rect.top && seg.top <= rect.bottom)
+							open[n] = 0;
+					});
+					graph.open.set(banned, open);
+				}
+
+				// The cheapest chain of lane points from one of the start ports to one of the end ports, over the segments of
+				// the channel graph that `allowed` opens. A search state is a node and the direction the chain arrives in,
+				// `node * 4 + d`. The chain runs straight through the lane points next to its two cards, so its first and last
+				// corners are at least a unit away from them and the arrowhead sits on a straight run.
 				// It is an A* search: a state's estimate is its cost plus the grid distance from its lane point to the box
 				// around the end ports, which never overestimates. Costs are whole units, so each bucket of the queue holds
 				// the states of one estimate. Null when no chain exists.
-				function findLaneChain(grid, starts, ends, allowed) {
-					const { cols, rows, blocked } = grid;
-					const cost = new Float64Array(cols * rows * 4).fill(Infinity);
-					const prev = new Int32Array(cols * rows * 4).fill(-1);
-					const endAt = new Int32Array(cols * rows).fill(-1);
-					ends.forEach((p, k) => (endAt[p.lane] = k));
+				function findChannelChain(grid, starts, ends, allowed) {
+					const { cols } = grid;
+					const { nodeAt, nodeLane, next, segOf, segments } = grid.channels;
+					const open = openSegments(grid.channels, allowed);
+					const cost = new Float64Array(nodeLane.length * 4).fill(Infinity);
+					const prev = new Int32Array(nodeLane.length * 4).fill(-1);
+					const endAt = new Int32Array(nodeLane.length).fill(-1);
+					ends.forEach((p, k) => (endAt[nodeAt[p.lane]] = k));
 					const endCols = ends.map((p) => p.lane % cols);
 					const endRows = ends.map((p) => Math.floor(p.lane / cols));
 					const [left, right] = [Math.min(...endCols), Math.max(...endCols)];
 					const [top, bottom] = [Math.min(...endRows), Math.max(...endRows)];
-					const toEnds = (i, j) => Math.max(0, left - i, i - right) + Math.max(0, top - j, j - bottom);
+					const toEnds = (lane) => {
+						const i = lane % cols;
+						const j = Math.floor(lane / cols);
+						return Math.max(0, left - i, i - right) + Math.max(0, top - j, j - bottom);
+					};
 					const buckets = [];
 					for (const p of starts) {
-						const s = p.lane * 4 + p.out;
+						const s = nodeAt[p.lane] * 4 + p.out;
 						cost[s] = 0;
-						(buckets[toEnds(p.lane % cols, Math.floor(p.lane / cols))] ??= []).push(s);
+						(buckets[toEnds(p.lane)] ??= []).push(s);
 					}
 					let best = null;
 					for (let c = 0; c < buckets.length && (!best || c < best.cost); c++) {
 						for (const s of buckets[c] ?? []) {
-							const lane = s >> 2;
+							const node = s >> 2;
 							const d = s & 3;
-							const i0 = lane % cols;
-							const j0 = Math.floor(lane / cols);
-							if (cost[s] + toEnds(i0, j0) !== c) continue;
-							const end = endAt[lane] >= 0 ? ends[endAt[lane]] : null;
+							if (cost[s] + toEnds(nodeLane[node]) !== c) continue;
+							const end = endAt[node] >= 0 ? ends[endAt[node]] : null;
 							if (end && d === (end.out + 2) % 4 && cost[s] < (best?.cost ?? Infinity))
 								best = { cost: cost[s], state: s, end };
 							// Only a start state has cost 0, and a chain leaves its start port straight.
 							const leavesStart = cost[s] === 0;
 							for (let d2 = 0; d2 < 4; d2++) {
 								if (d2 === (d + 2) % 4 || (leavesStart && d2 !== d)) continue;
-								const i = i0 + DIRECTIONS[d2].x;
-								const j = j0 + DIRECTIONS[d2].y;
-								if (i < 0 || j < 0 || i >= cols || j >= rows) continue;
-								const next = j * cols + i;
-								if (blocked[next] || !allowed[next]) continue;
-								const nextCost = cost[s] + 1 + (d2 === d ? 0 : BEND_COST);
-								const t = next * 4 + d2;
+								const seg = segOf[node * 4 + d2];
+								if (seg < 0 || !open[seg]) continue;
+								const to = next[node * 4 + d2];
+								const nextCost = cost[s] + segments[seg].length + (d2 === d ? 0 : BEND_COST);
+								const t = to * 4 + d2;
 								if (nextCost >= cost[t]) continue;
 								cost[t] = nextCost;
 								prev[t] = s;
-								(buckets[nextCost + toEnds(i, j)] ??= []).push(t);
+								(buckets[nextCost + toEnds(nodeLane[to])] ??= []).push(t);
 							}
 						}
 					}
 					if (!best) return null;
-					const states = [];
-					for (let s = best.state; s >= 0; s = prev[s]) states.unshift(s);
-					return { start: starts.find((p) => p.lane * 4 + p.out === states[0]), end: best.end, states };
+					const hops = [];
+					for (let s = best.state; s >= 0; s = prev[s]) hops.unshift(s);
+					const states = [nodeLane[hops[0] >> 2] * 4 + (hops[0] & 3)];
+					for (const hop of hops.slice(1)) {
+						const d = hop & 3;
+						const target = nodeLane[hop >> 2];
+						for (let lane = states[states.length - 1] >> 2; lane !== target; ) {
+							lane += DIRECTIONS[d].x + DIRECTIONS[d].y * cols;
+							states.push(lane * 4 + d);
+						}
+					}
+					return { start: starts.find((p) => nodeAt[p.lane] * 4 + p.out === hops[0]), end: best.end, states };
 				}
 
-				// For each edge, the lane points it may use: inside its zone when both its cards share one, and otherwise
-				// outside every zone but its two cards' zones.
+				// For each edge, the lane points it may use: free of cards and text, and inside its zone when both its cards
+				// share one, and otherwise outside every zone but its two cards' zones. Edges with the same two zones share one mask.
 				function zoneRuleMasks(grid) {
 					const regions = ZONES.filter(zoneHasNodes).map((zone) => ({ id: zone.id, ...zoneRegion(zone) }));
-					const zoneAt = Array.from({ length: grid.cols * grid.rows }, (_, lane) => {
-						const { x, y } = lanePoint(grid, lane);
-						const inside = (r) =>
-							x > r.col * CELL_W &&
-							x < (r.col + r.cols) * CELL_W &&
-							y > r.row * CELL_H &&
-							y < (r.row + r.rows) * CELL_H;
-						return regions.find(inside)?.id ?? null;
+					const zoneAt = new Uint8Array(grid.cols * grid.rows);
+					regions.forEach((r, n) => {
+						for (let j = 0; j < grid.rows; j++) {
+							const y = UNIT / 2 + j * UNIT;
+							if (y <= r.row * CELL_H || y >= (r.row + r.rows) * CELL_H) continue;
+							for (let i = 0; i < grid.cols; i++) {
+								const x = UNIT / 2 + i * UNIT;
+								if (x > r.col * CELL_W && x < (r.col + r.cols) * CELL_W) zoneAt[j * grid.cols + i] = n + 1;
+							}
+						}
 					});
+					const idAt = [null, ...regions.map((r) => r.id)];
+					const masks = new Map();
 					return EDGES.map((e) => {
 						const a = nodeMap.get(e.from).zone;
 						const b = nodeMap.get(e.to).zone;
-						return Uint8Array.from(zoneAt, (z) => (a === b ? z === a : z === null || z === a || z === b));
+						const key = `${a} ${b}`;
+						if (!masks.has(key)) {
+							const zoneOk = idAt.map((id) => (a === b ? id === a : id === null || id === a || id === b));
+							const mask = new Uint8Array(zoneAt.length);
+							for (let lane = 0; lane < mask.length; lane++)
+								mask[lane] = !grid.blocked[lane] && zoneOk[zoneAt[lane]] ? 1 : 0;
+							masks.set(key, mask);
+						}
+						return masks.get(key);
+					});
+				}
+
+				// For each edge, the lane rectangles it may not enter: the cards, the zone texts and the canvas margin, and
+				// the zones it may not run through, which for an edge inside one zone is everything outside that zone. Each
+				// rectangle gives its first and last lane column and row. Step 4 adds the lane windows it bans.
+				function forbiddenRects(grid) {
+					const { cols, rows } = grid;
+					const margin = [
+						{ left: 0, right: 2, top: 0, bottom: rows - 1 },
+						{ left: cols - 3, right: cols - 1, top: 0, bottom: rows - 1 },
+						{ left: 0, right: cols - 1, top: 0, bottom: 1 },
+						{ left: 0, right: cols - 1, top: rows - 2, bottom: rows - 1 },
+					];
+					const regions = ZONES.filter(zoneHasNodes).map((zone) => {
+						const r = zoneRegion(zone);
+						return {
+							id: zone.id,
+							left: r.col * 3,
+							right: (r.col + r.cols) * 3 - 1,
+							top: r.row * 2,
+							bottom: (r.row + r.rows) * 2 - 1,
+						};
+					});
+					const classes = new Map();
+					return EDGES.map((e) => {
+						const a = nodeMap.get(e.from).zone;
+						const b = nodeMap.get(e.to).zone;
+						const key = `${a} ${b}`;
+						if (!classes.has(key)) {
+							const zones =
+								a === b
+									? (({ left, right, top, bottom }) => [
+											{ left: 0, right: left - 1, top: 0, bottom: rows - 1 },
+											{ left: right + 1, right: cols - 1, top: 0, bottom: rows - 1 },
+											{ left, right, top: 0, bottom: top - 1 },
+											{ left, right, top: bottom + 1, bottom: rows - 1 },
+										])(regions.find((r) => r.id === a))
+									: regions.filter((r) => r.id !== a && r.id !== b);
+							classes.set(key, [...grid.obstacles, ...margin, ...zones]);
+						}
+						return classes.get(key);
 					});
 				}
 
@@ -3777,6 +3988,13 @@
 					return chain.states.length + BEND_COST * bendCount(chain);
 				}
 
+				// True when the lane point outside port p lies on a line of the channel graph that runs the way p leaves.
+				function onGraphLine(graph, p) {
+					return p.out % 2
+						? graph.onColumn[p.lane % graph.onColumn.length]
+						: graph.onRow[Math.floor(p.lane / graph.onColumn.length)];
+				}
+
 				// Step 1 for edge k: its cheapest chain alone, over every port of its two cards on the sides `banned[k]`
 				// leaves open. A banned side is written "from 2" or "to 0": the edge's end and the side's direction.
 				function routeAlone(grid, k, allowed, banned) {
@@ -3785,10 +4003,10 @@
 						[0, 1, 2, 3]
 							.filter((out) => !banned.has(`${end} ${out}`))
 							.flatMap((out) => sidePorts(grid, nodeMap.get(id), out))
-							.filter((p) => allowed[p.lane]);
+							.filter((p) => allowed[p.lane] && onGraphLine(grid.channels, p));
 					const starts = portsOf(e.from, "from");
 					const ends = portsOf(e.to, "to");
-					return starts.length && ends.length ? findLaneChain(grid, starts, ends, allowed) : null;
+					return starts.length && ends.length ? findChannelChain(grid, starts, ends, allowed) : null;
 				}
 
 				// Step 1, side by side: while a card side holds more edges than ports, the end that loses least by moving to
@@ -3875,11 +4093,10 @@
 					path.corners[m + 1][across] = value;
 				}
 
-				// Where run m may sit. It spans a..b and sits at `at`. freeLo..freeHi are the lanes the cards leave free along
-				// its whole span, and `mid` is their middle, which every run of that channel shares. lo..hi adds the run's own
-				// limits: a port stays on its card side, the run keeps its direction against its edge's runs two before and
+				// Where run m may sit. It spans a..b and sits at `at`. lo..hi are the lanes the cards leave free along its whole
+				// span, narrowed by the run's own limits: a port stays on its card side, the run keeps its direction against its edge's runs two before and
 				// after, and a run next to a port stays a lane from the port's lane point.
-				function runBounds(path, m, isFree) {
+				function runBounds(path, m, freeSpan) {
 					const horizontal = isHorizontalRun(path, m);
 					const [along, across] = runAxes(horizontal);
 					const c = path.corners;
@@ -3907,28 +4124,21 @@
 					if (m + 2 <= last) stayOnSideOf(c[m + 2][across]);
 					if (m === 1) stayOnSideOf(c[0][across]);
 					if (m + 1 === last) stayOnSideOf(c[last + 1][across]);
-					const clear = (t) => {
-						for (let u = a; u <= b; u++) if (!(horizontal ? isFree(path.k, u, t) : isFree(path.k, t, u))) return false;
-						return true;
-					};
-					let freeLo = at;
-					let freeHi = at;
-					while (clear(freeLo - 1)) freeLo--;
-					while (clear(freeHi + 1)) freeHi++;
-					const mid = Math.round((freeLo + freeHi) / 2);
-					return { horizontal, a, b, at, freeLo, freeHi, mid, lo: Math.max(freeLo, min), hi: Math.min(freeHi, max) };
+					const [freeLo, freeHi] = freeSpan(path.k, horizontal, a, b, at);
+					return { horizontal, a, b, at, lo: Math.max(freeLo, min), hi: Math.min(freeHi, max) };
 				}
 
-				// Step 2, first half: every run moves to the middle of its channel, so the runs of one channel lie on one
-				// line. A run that this leaves with length 0 merges the two runs around it.
-				function centreRuns(paths, isFree) {
+				// Step 2, first half: every run moves to the nearest lane inside its limits, so each lies on its road or as
+				// near it as its card side and its neighbours allow. A run that this leaves with length 0 merges the two runs
+				// around it.
+				function limitRuns(paths, freeSpan) {
 					for (let round = 0; round < 2; round++) {
 						for (const horizontal of [true, false]) {
 							for (const path of paths) {
 								for (let m = 0; m + 1 < path.corners.length; m++) {
 									if (isHorizontalRun(path, m) !== horizontal) continue;
-									const r = runBounds(path, m, isFree);
-									setRunAt(path, m, Math.min(r.hi, Math.max(r.lo, r.mid)));
+									const r = runBounds(path, m, freeSpan);
+									setRunAt(path, m, Math.min(r.hi, Math.max(r.lo, r.at)));
 								}
 								for (let m = 1; m + 2 < path.corners.length; m++) {
 									const [q, r] = [path.corners[m], path.corners[m + 1]];
@@ -3983,10 +4193,10 @@
 				// Step 2, second half: for each pair of overlapping parallel runs of two edges that could meet, 1 when the
 				// first takes the lower lane and -1 when it takes the higher, from where the two paths part ahead of the
 				// stretch, or else behind it. Keys are "runKey,runKey".
-				function orderRuns(paths, isFree) {
+				function orderRuns(paths, freeSpan) {
 					const order = new Map();
 					const runs = paths.flatMap((path) =>
-						path.corners.slice(1).map((_, m) => ({ path, m, ...runBounds(path, m, isFree) })),
+						path.corners.slice(1).map((_, m) => ({ path, m, ...runBounds(path, m, freeSpan) })),
 					);
 					for (const [x, r] of runs.entries()) {
 						for (const s of runs.slice(x + 1)) {
@@ -4005,15 +4215,15 @@
 				}
 
 				// Step 3 for the runs of one direction: runs that overlap and could meet take lanes in their order, each as
-				// near the middle of its channel as the order and its limits allow. With `strict`, runs that only touch end
+				// near its road as the order and its limits allow. With `strict`, runs that only touch end
 				// to end count as apart, because they part once the other direction spreads. Returns the runs that do not fit.
-				function placeRuns(paths, order, horizontal, strict, isFree) {
+				function placeRuns(paths, order, horizontal, strict, freeSpan) {
 					const runs = paths.flatMap((path) =>
 						path.corners
 							.slice(1)
 							.map((_, m) => ({ path, m }))
 							.filter(({ m }) => isHorizontalRun(path, m) === horizontal)
-							.map(({ m }) => ({ path, m, ...runBounds(path, m, isFree), before: [], after: [] })),
+							.map(({ m }) => ({ path, m, ...runBounds(path, m, freeSpan), before: [], after: [] })),
 					);
 					const byKey = new Map(runs.map((r) => [runKey(r.path, r.m), r]));
 					const precede = (r, s) => {
@@ -4068,7 +4278,7 @@
 					const lane = new Map();
 					for (const r of sequence) {
 						const floor = Math.max(lowest.get(r), ...earlier(r).map((q) => lane.get(q) + 1));
-						lane.set(r, Math.max(floor, Math.min(highest.get(r), r.mid)));
+						lane.set(r, Math.max(floor, Math.min(highest.get(r), r.at)));
 					}
 					const misfits = [];
 					for (const r of runs) {
@@ -4080,70 +4290,122 @@
 				}
 
 				// Steps 2 and 3 on the edges' chains. Returns the paths and the runs that did not fit their channels.
-				function layOutRuns(grid, chains, isFree) {
+				function layOutRuns(grid, chains, freeSpan) {
 					const paths = chains.flatMap((chain, k) => (chain ? [pathOf(grid, k, chain)] : []));
-					centreRuns(paths, isFree);
-					const order = orderRuns(paths, isFree);
-					placeRuns(paths, order, true, true, isFree);
-					placeRuns(paths, order, false, true, isFree);
+					limitRuns(paths, freeSpan);
+					const order = orderRuns(paths, freeSpan);
+					placeRuns(paths, order, true, true, freeSpan);
+					placeRuns(paths, order, false, true, freeSpan);
 					const misfits = [
-						...placeRuns(paths, order, true, false, isFree),
-						...placeRuns(paths, order, false, false, isFree),
+						...placeRuns(paths, order, true, false, freeSpan),
+						...placeRuns(paths, order, false, false, freeSpan),
 					];
 					return { paths, misfits };
 				}
 
-				// Step 4: of the runs that do not fit, the one whose edge loses least by routing around that channel takes
+				// Step 4: the runs that do not fit and compete for the same lanes form a group. A group gives up as many
+				// edges as it has runs beyond its lanes, the ones that lose least by routing around that channel. Each takes
 				// that route. Returns false when no misfit edge has another route.
-				function rerouteMisfit(grid, chains, masks, banned, misfits) {
-					let best = null;
+				function rerouteMisfits(grid, chains, masks, forbidden, banned, rerouted, misfits, baseMasks, baseForbidden) {
+					const groups = [];
 					for (const r of misfits) {
-						const k = r.path.k;
-						const without = masks[k].slice();
-						for (let t = r.freeLo; t <= r.freeHi; t++) {
-							for (let u = r.a; u <= r.b; u++) without[r.horizontal ? t * grid.cols + u : u * grid.cols + t] = 0;
-						}
-						// The edge keeps the lane points outside its own ports, so it can still leave its cards.
-						for (const q of [r.path.corners[0], r.path.corners[r.path.corners.length - 1]]) {
-							without[q.j * grid.cols + q.i] = masks[k][q.j * grid.cols + q.i];
-						}
-						const alt = routeAlone(grid, k, without, banned[k]);
-						if (!alt) continue;
-						const loss = chainCost(alt) - chainCost(chains[k]);
-						if (!best || loss < best.loss) best = { k, alt, without, loss };
+						const rivals = (s) =>
+							s.horizontal === r.horizontal && s.a <= r.b && r.a <= s.b && s.lo <= r.hi && r.lo <= s.hi;
+						const group = groups.find((g) => g.some(rivals));
+						if (group) group.push(r);
+						else groups.push([r]);
 					}
-					if (!best) return false;
-					masks[best.k] = best.without;
-					chains[best.k] = best.alt;
-					return true;
+					let moved = false;
+					for (const group of groups) {
+						const lanes = Math.min(...group.map((r) => r.hi - r.lo + 1));
+						const options = new Map();
+						for (const r of group) {
+							const k = r.path.k;
+							const without = baseMasks[k].slice();
+							const rect = r.horizontal
+								? { left: r.a, right: r.b, top: r.lo, bottom: r.hi }
+								: { left: r.lo, right: r.hi, top: r.a, bottom: r.b };
+							for (let j = rect.top; j <= rect.bottom; j++) {
+								for (let i = rect.left; i <= rect.right; i++) without[j * grid.cols + i] = 0;
+							}
+							closeSegments(grid.channels, baseMasks[k], without, rect);
+							// The edge keeps the lane points outside its own ports, so it can still leave its cards.
+							for (const q of [r.path.corners[0], r.path.corners[r.path.corners.length - 1]]) {
+								without[q.j * grid.cols + q.i] = baseMasks[k][q.j * grid.cols + q.i];
+							}
+							const alt = routeAlone(grid, k, without, banned[k]);
+							if (!alt) continue;
+							const loss = chainCost(alt) - chainCost(chains[k]);
+							if (!options.has(k) || loss < options.get(k).loss) options.set(k, { k, alt, without, rect, loss });
+						}
+						const excess = Math.max(1, group.length - lanes);
+						const cost = (o) => o.loss + REROUTE_PENALTY * rerouted[o.k];
+						for (const { k, alt, without, rect } of [...options.values()]
+							.sort((p, q) => cost(p) - cost(q))
+							.slice(0, excess)) {
+							rerouted[k]++;
+							masks[k] = without;
+							forbidden[k] = [...baseForbidden[k], rect];
+							chains[k] = alt;
+							moved = true;
+						}
+					}
+					return moved;
 				}
 
-				// Routes every edge in four steps. 1: each edge alone, fewest turns first, with no card side holding more edges
-				// than ports. 2: every run moves to the middle of its channel, and each pair of overlapping runs gets one order
-				// from where their paths part. 3: runs take neighbouring lanes in that order. 4: an edge whose run does not fit
-				// its channel routes around it, and steps 2 and 3 run again. Returns each edge's route and one message per
+				// Routes every edge in four steps. 1: each edge alone along the shortest roads between the cards, fewer turns
+				// breaking near ties, with no card side holding more edges than ports. 2: every run moves to the nearest lane
+				// inside its limits, and each pair of overlapping runs gets one order from where their paths part. 3: runs
+				// take neighbouring lanes in that order, each as near its road as the order allows. 4: edges whose runs do not
+				// fit their lanes take another route, and steps 2 and 3 run again. Returns each edge's route and one message per
 				// edge it cannot route; the page does not draw such an edge.
 				function routeEdges() {
 					const grid = laneGrid();
+					grid.channels = channelGraph(grid);
 					const masks = zoneRuleMasks(grid);
-					const isFree = (k, i, j) =>
-						i >= 0 &&
-						j >= 0 &&
-						i < grid.cols &&
-						j < grid.rows &&
-						!grid.blocked[j * grid.cols + i] &&
-						masks[k][j * grid.cols + i];
+					const forbidden = forbiddenRects(grid);
+					const baseMasks = masks.slice();
+					const baseForbidden = forbidden.slice();
+					// The lowest and the highest lane such that every lane between it and `at` is free of edge k's forbidden
+					// rectangles along the whole run a..b.
+					const freeSpan = (k, horizontal, a, b, at) => {
+						let lowest = 0;
+						let highest = (horizontal ? grid.rows : grid.cols) - 1;
+						for (const r of forbidden[k]) {
+							const [first, last, from, to] = horizontal
+								? [r.top, r.bottom, r.left, r.right]
+								: [r.left, r.right, r.top, r.bottom];
+							if (to < a || from > b) continue;
+							if (first < at) lowest = Math.max(lowest, Math.min(last, at - 1) + 1);
+							if (last > at) highest = Math.min(highest, Math.max(first, at + 1) - 1);
+						}
+						return [lowest, highest];
+					};
 					const banned = EDGES.map(() => new Set());
+					const rerouted = EDGES.map(() => 0);
 					const chains = EDGES.map((e, k) => routeAlone(grid, k, masks[k], banned[k]));
 					const errors = EDGES.flatMap((e, k) =>
 						chains[k] ? [] : [`edge "${e.id}" finds no free lane from "${e.from}" to "${e.to}"`],
 					);
 					errors.push(...fitCardSides(grid, chains, masks, banned));
-					let layout = layOutRuns(grid, chains, isFree);
+					let layout = layOutRuns(grid, chains, freeSpan);
 					for (let n = 0; n < REROUTE_LIMIT && layout.misfits.length; n++) {
-						if (!rerouteMisfit(grid, chains, masks, banned, layout.misfits)) break;
+						if (
+							!rerouteMisfits(
+								grid,
+								chains,
+								masks,
+								forbidden,
+								banned,
+								rerouted,
+								layout.misfits,
+								baseMasks,
+								baseForbidden,
+							)
+						)
+							break;
 						errors.push(...fitCardSides(grid, chains, masks, banned));
-						layout = layOutRuns(grid, chains, isFree);
+						layout = layOutRuns(grid, chains, freeSpan);
 					}
 					const misfitEdges = new Set(layout.misfits.map((r) => r.path.k));
 					for (const r of layout.misfits) {

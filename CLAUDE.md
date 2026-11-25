@@ -71,18 +71,21 @@ The four tabs share this data:
 
 - Node layout is manual. Place a node by its `col/row/cols/rows`. A card is at least 2 rows tall and 4 columns wide.
   Within a zone, cards have at most two sizes: one size for most cards and a larger one for at most two cards that
-  need more room. Leave empty cells between cards: they are the channels the edges run in. Keep at least 720 px
-  between any two cards, any two zone outlines, and any card and another zone's outline: 8 empty columns or 12 empty
-  rows inside a zone, and 9 columns or 14 rows, counting the title row, between zones. Leave column 0 and row 0
+  need more room. Leave empty cells between cards: they are the channels the edges run in. Keep at least 1200 px
+  between any two cards, any two zone outlines, and any card and another zone's outline: 14 empty columns or 20 empty
+  rows inside a zone, and 14 columns or 22 rows, counting the title row, between zones. Leave column 0 and row 0
   empty, and leave the row above a zone's top row free, because the zone's title goes there. Make each zone wide
   enough for its title and subtitle, which must lie inside its outline. Edges may run through a title row, but
   `routeEdges()` keeps them off the title and subtitle text. When an edge finds no free port or lane, widen, heighten
   or move cards apart until it does.
 - `routeEdges()` keeps an edge between two cards of one zone inside that zone's outline, and any other edge out of
-  every zone but its two cards' zones. It routes in four steps: each edge alone with the fewest turns, no card side
-  holding more edges than ports; every run to the middle of its channel, with one order per pair of overlapping runs
-  from where their paths part; neighbouring lanes in that order; and a reroute for an edge whose run does not fit
-  its channel.
+  every zone but its two cards' zones. It never routes through the one-cell margin around the canvas. It routes in
+  four steps. 1: each edge alone over the roads, which are each card's outermost port lanes and the middle of every
+  gap that no card spans, with a turn costing as much as 20 lane steps, and no card side holding more edges than
+  ports. 2: every run moves to the nearest lane inside its limits, and each pair of overlapping runs gets one order
+  from where their paths part. 3: runs take neighbouring lanes in that order, each as near its road as the order
+  allows. 4: runs that do not fit their lanes form groups, each group gives up as many edges as it has runs beyond its
+  lanes, those edges take another route around the lanes of their run for one pass, and steps 2 and 3 run again.
 - `zoneRegion()` computes each zone's region from its nodes: the smallest rectangle around their cells, plus a title
   row above it across its full width. The zone outline is drawn around that region, so two zones must not share a
   cell, and no card may sit inside another zone's region. `setCanvasSize()` sets the `viewBox` of `#graphSvg` from the

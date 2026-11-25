@@ -591,17 +591,18 @@ function gapBetween(a, b) {
 	return Math.max(a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom);
 }
 
-test("no two cards, no two zone outlines, and no card and another zone's outline are closer than 720 px", async () => {
+test("no two cards, no two zone outlines, and no card and another zone's outline are closer than 1200 px", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
 	const cards = await cardBoxes();
 	const zones = await zoneBoxes();
 	const close = [];
 	for (const [i, a] of cards.entries()) {
-		for (const b of cards.slice(i + 1)) if (gapBetween(a, b) < 720) close.push(`${a.id} and ${b.id}`);
-		for (const zone of zones) if (zone.id !== a.zone && gapBetween(a, zone) < 720) close.push(`${a.id} and ${zone.id}`);
+		for (const b of cards.slice(i + 1)) if (gapBetween(a, b) < 1200) close.push(`${a.id} and ${b.id}`);
+		for (const zone of zones)
+			if (zone.id !== a.zone && gapBetween(a, zone) < 1200) close.push(`${a.id} and ${zone.id}`);
 	}
 	for (const [i, a] of zones.entries()) {
-		for (const b of zones.slice(i + 1)) if (gapBetween(a, b) < 720) close.push(`${a.id} and ${b.id}`);
+		for (const b of zones.slice(i + 1)) if (gapBetween(a, b) < 1200) close.push(`${a.id} and ${b.id}`);
 	}
 	assert.deepEqual(close, []);
 });
@@ -733,6 +734,73 @@ test("no two edges run along the same stretch", async () => {
 		}
 	}
 	assert.deepEqual([...shared], []);
+});
+
+// Returns each drawn edge's id, its two cards and the points its path's commands end at, from the first port to the last.
+function edgePolylines() {
+	return evaluate(`[...document.querySelectorAll("#edgesLayer .edge-group")].map((group) => {
+		const d = group.querySelector(".edge-path").getAttribute("d");
+		const points = d.split(/(?=[MLA])/).map((command) => {
+			const numbers = command.match(/-?[0-9.]+/g).map(Number);
+			return { x: numbers[numbers.length - 2], y: numbers[numbers.length - 1] };
+		});
+		return { id: group.dataset.id, from: group.dataset.from, to: group.dataset.to, points };
+	})`);
+}
+
+// The points where two polylines cross, with crossings less than 20 px apart counted once. A crossing at a vertex is
+// found on both segments that meet there.
+function crossingPoints(a, b) {
+	const side = (p, q, r) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+	const found = [];
+	for (let i = 0; i + 1 < a.length; i++) {
+		for (let j = 0; j + 1 < b.length; j++) {
+			const [p, q, r, s] = [a[i], a[i + 1], b[j], b[j + 1]];
+			if (side(p, q, r) * side(p, q, s) > 0 || side(r, s, p) * side(r, s, q) > 0) continue;
+			const t =
+				((r.x - p.x) * (s.y - r.y) - (r.y - p.y) * (s.x - r.x)) /
+				((q.x - p.x) * (s.y - r.y) - (q.y - p.y) * (s.x - r.x));
+			if (Number.isNaN(t)) continue;
+			const point = { x: p.x + t * (q.x - p.x), y: p.y + t * (q.y - p.y) };
+			if (found.every((other) => Math.hypot(other.x - point.x, other.y - point.y) >= 20)) found.push(point);
+		}
+	}
+	return found;
+}
+
+test("no two edges cross more than once", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const edges = await edgePolylines();
+	const twice = [];
+	for (const [i, a] of edges.entries()) {
+		for (const b of edges.slice(i + 1)) {
+			if (crossingPoints(a.points, b.points).length > 1) twice.push(`${a.id} with ${b.id}`);
+		}
+	}
+	assert.deepEqual(twice, []);
+});
+
+// The longest drawn path of the shipped layout is 1.33 times the gap between its two cards. The limit leaves margin
+// above it and catches a detour such as a path around a card or along the far side of a zone.
+const DETOUR_LIMIT = 1.5;
+
+test("no edge's drawn path is much longer than the grid distance between its cards", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const cards = new Map((await cardBoxes()).map((card) => [card.id, card]));
+	const lengths = await evaluate(`[...document.querySelectorAll("#edgesLayer .edge-group")].map((group) => ({
+		id: group.dataset.id,
+		from: group.dataset.from,
+		to: group.dataset.to,
+		length: group.querySelector(".edge-path").getTotalLength(),
+	}))`);
+	const detours = [];
+	for (const { id, from, to, length } of lengths) {
+		const [a, b] = [cards.get(from), cards.get(to)];
+		const distance = Math.max(0, a.left - b.right, b.left - a.right) + Math.max(0, a.top - b.bottom, b.top - a.bottom);
+		if (length > DETOUR_LIMIT * distance)
+			detours.push(`${id}: ${Math.round(length)} px for a distance of ${distance} px`);
+	}
+	assert.deepEqual(detours, []);
 });
 
 test("no two edges share an end point on a card", async () => {
