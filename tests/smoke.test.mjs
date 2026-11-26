@@ -200,6 +200,12 @@ test("the page reports an edge from a node to itself", async () => {
 	assert.ok(errors.includes(expected), `no "${expected}" among:\n${errors.join("\n")}`);
 });
 
+test("the page reports a node whose zone names no zone", async () => {
+	const errors = await loadPageWithData(`NODES.find((n) => n.id === "aliases").zone = "z9";`);
+	const expected = `node "aliases" names no zone "z9"`;
+	assert.ok(errors.includes(expected), `no "${expected}" among:\n${errors.join("\n")}`);
+});
+
 test("the page reports two nodes sharing a cell", async () => {
 	const errors = await loadPageWithData(`
 		const frame = NODES.find((n) => n.id === "skill-frame");

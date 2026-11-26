@@ -5781,6 +5781,9 @@
 				// Each data error is one console.error that names the ids involved, so the smoke test "page loads without
 				// errors" fails on it.
 				function reportDataErrors() {
+					for (const n of NODES) {
+						if (!ZONES.some((z) => z.id === n.zone)) console.error(`node "${n.id}" names no zone "${n.zone}"`);
+					}
 					for (const e of EDGES) {
 						if (e.from === e.to) console.error(`edge "${e.id}" runs from node "${e.from}" to itself`);
 					}
