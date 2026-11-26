@@ -50,8 +50,9 @@ A level of the `claude-config` configuration that this diagram describes: the gl
 
 One of the six labelled groups in `ZONES`, which group nodes by role. Its outline is the smallest rectangle around the
 **Slot**s of its nodes, keeping the same room from its outer cards that neighbouring cards in the zone keep from the
-**Street** between them, with a title row above them. Edges may run through the title row, but not over the zone's
-title and subtitle text. Each **Node** belongs to exactly one zone.
+**Street** between them, with a title row above them. The title row holds the zone's title street, which runs across
+the zone's width. Edges may run through the title row, but not over the zone's title and subtitle text. Each **Node**
+belongs to exactly one zone.
 
 ## Map
 
@@ -73,8 +74,8 @@ Its width comes from its **Lane**s.
 
 ## Street
 
-A line of the **Map** that routes follow: a card's side line or center line, or the middle line of a **Channel**. It runs
-only through channels and stops at cards.
+A line of the **Map** that routes follow: a card's side line or center line, the middle line of a **Channel**, or a
+zone's title street along its title row. It runs only through channels and stops at cards.
 
 - **Avoid:** "road" (the word the code uses today).
 

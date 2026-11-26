@@ -24,14 +24,14 @@ There is no build step. The `Makefile` has two targets:
   fails, run `prettier --write` on the same paths.
 
 The smoke tests catch an edge whose `from` or `to` names a missing node, because routing it throws. They also catch
-data errors that `reportDataErrors()` writes as one `console.error` each at startup, before routing: a mistyped node
-id or edge id in a journey step, an edge from a node to itself, two nodes sharing a cell, a zone with no nodes and
-two zones whose regions share a cell. After routing, `init()` writes one `console.error` for each edge that finds no
-free port on a card, no free lane between its cards, or no free lane in a channel, and the page does not draw that
-edge. The "page loads without errors" test
-fails on each of them. To test a check, call
-`loadPageWithData(edit)` in the smoke tests. It loads a copy of the page that runs the statements `edit` on the
-data before `init()`, and returns the errors.
+each data error, which the page writes as one `console.error` at startup. `reportDataErrors()` writes these before
+routing: an unknown id in a journey step, an edge from a node to itself, a node whose zone names no zone, two nodes
+sharing a slot, a zone with no nodes, two zones sharing a slot and a card inside another zone's outline. After
+routing, `init()` writes one for each edge with no route and for each route that breaks a rule, and the page does not
+draw an edge with no route. `placeEdgeLabel()`
+writes one for each edge whose label fits neither on its edge nor off it with a leader line. The "page loads without
+errors" test fails on each of them. To test a check, call `loadPageWithData(edit)` in the smoke tests. It loads a copy
+of the page that runs the statements `edit` on the data before `init()`, and returns the errors.
 
 `plugins/html-lsp` is a local Claude Code plugin, listed in `.claude-plugin/marketplace.json`. It runs
 `vscode-html-language-server` on `.html` files. After each edit it reports syntax errors in the inline CSS and
@@ -49,13 +49,17 @@ searching for its banner. All views render from the data in sections 1 and 2:
   `NODE_COLORS`, and the CSS reads them with `var()` and `color-mix()`. Do not write them again in the CSS.
 - `EDGE_CATEGORIES`: the six categories (flow, io, make, gate, safety, install). The filter pills are built
   from this object. Each color is an entry of `NODE_COLORS`.
-- `UNIT`, `CELL_W` and `CELL_H`: the layout grid. A cell is 90 px wide and 60 px tall.
-- `ZONES`: six zones, each with an `id`, a `title` and a `sub`. A zone has no position of its own.
-- `NODES`: each node has `id`, `zone`, `type`, `badge`, `title`, `subtitle`, `meta`, `path`, the cells
-  `col/row/cols/rows`, `summary` and `rules`. At startup, `placeNodesOnGrid()` writes the pixel `x/y/w/h` from the
-  cells.
+- `ZONES`: six zones, each with an `id`, a `title` and a `sub`. A zone has no position of its own: `zoneTerritory()`
+  finds the rectangle of its slots from its nodes.
+- `NODES`: each node has `id`, `zone`, `type`, `badge`, `title`, `subtitle`, `meta`, `path`, its slot `col` and `row`,
+  `summary` and `rules`. human, the only double card, also has `cols: 2` and fills two slots of its row. At startup,
+  `layOutPage()` routes the edges, chooses the lanes and writes the pixel `x/y/w/h` of each node.
 - `EDGES`: each edge has `id` (`e01`…), `from`, `to`, `cat`, `label` and `detail`.
 - `JOURNEYS`: five walkthroughs. Each step lists the node ids and edge ids it highlights.
+
+The pixels come from the routes, not from the data. All single cards share one size: at least 360 × 120 px, and as
+large as the busiest card side needs. human is drawn 480 px wide and as tall as the other cards. A channel is as wide
+as its lanes need, and wider where an edge drawn as one straight run crosses it, so that its label fits on the edge.
 
 The four tabs share this data:
 
@@ -69,27 +73,19 @@ The four tabs share this data:
 
 ## Rules for changing the diagram data
 
-- Node layout is manual. Place a node by its `col/row/cols/rows`. A card is at least 2 rows tall and 4 columns wide.
-  Within a zone, cards have at most two sizes: one size for most cards and a larger one for at most two cards that
-  need more room. Leave empty cells between cards: they are the channels the edges run in. Keep at least 1200 px
-  between any two cards, any two zone outlines, and any card and another zone's outline: 14 empty columns or 20 empty
-  rows inside a zone, and 14 columns or 22 rows, counting the title row, between zones. Leave column 0 and row 0
-  empty, and leave the row above a zone's top row free, because the zone's title goes there. Make each zone wide
-  enough for its title and subtitle, which must lie inside its outline. Edges may run through a title row, but
-  `routeEdges()` keeps them off the title and subtitle text. When an edge finds no free port or lane, widen, heighten
-  or move cards apart until it does.
-- `routeEdges()` keeps an edge between two cards of one zone inside that zone's outline, and any other edge out of
-  every zone but its two cards' zones. It never routes through the one-cell margin around the canvas. It routes in
-  four steps. 1: each edge alone over the roads, which are each card's outermost port lanes and the middle of every
-  gap that no card spans, with a turn costing as much as 20 lane steps, and no card side holding more edges than
-  ports. 2: every run moves to the nearest lane inside its limits, and each pair of overlapping runs gets one order
-  from where their paths part. 3: runs take neighbouring lanes in that order, each as near its road as the order
-  allows. 4: runs that do not fit their lanes form groups, each group gives up as many edges as it has runs beyond its
-  lanes, those edges take another route around the lanes of their run for one pass, and steps 2 and 3 run again.
-- `zoneRegion()` computes each zone's region from its nodes: the smallest rectangle around their cells, plus a title
-  row above it across its full width. The zone outline is drawn around that region, so two zones must not share a
-  cell, and no card may sit inside another zone's region. `setCanvasSize()` sets the `viewBox` of `#graphSvg` from the
-  regions, so do not edit it.
+- Node layout is manual. Place a node by its slot, `col` and `row`: one card per slot, and human fills two. Edges run
+  only through channels and empty slots, so leave a slot empty where a street must pass. Make each zone wide enough for
+  its title and subtitle, which must lie inside its outline.
+- An edge leaves and enters a card at the center of a side and follows streets: a card's side lines and center lines,
+  the middle line of each channel and a zone's title street, which runs along its title row. The Map has a channel on
+  all four sides. `routeEdges()` finds each route by its cost in intersections. The comment above `routeEdges()` and
+  the cost comment above `INTERSECTION_WEIGHT` give the steps and the costs. An edge between two cards of one zone
+  stays inside that zone, and any other edge enters no zone but its two cards' zones. A zone's title and subtitle text
+  block the streets they cover.
+- `zoneTerritory()` finds each zone's rectangle from its nodes: the smallest rectangle around their slots, plus a
+  title row above it. The zone outline is drawn around that rectangle, so two zones must not share a slot, and no card
+  may sit inside another zone's outline. `setCanvasSize()` sets the `viewBox` of `#graphSvg` from the layout, so do
+  not edit it.
 - Adding, removing or renaming a node or edge touches several places. Update `NODES` or `EDGES`, every `JOURNEYS` step
   that refers to the id. Adding or removing a node also needs its hand-written Mermaid declaration line in
   `generateWorkflowMarkdown()` and its `MERMAID_IDS` entry. The Mermaid lines use their own short ids, such as
@@ -101,3 +97,5 @@ The four tabs share this data:
   `escapeHtml()`. Keep `rules` entries trusted markup.
 - The content describes the real `claude-config` repository: file paths, settings keys, line counts and skill names.
   Keep it consistent with that repository, and ask when a fact cannot be checked from here.
+- Report each layout or routing change with a `file://` link to the page before any test numbers, and without
+  screenshots.
