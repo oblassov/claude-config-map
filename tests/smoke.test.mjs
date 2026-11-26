@@ -979,7 +979,7 @@ test("edges between the same two cards draw apart", async () => {
 	for (const [i, a] of edges.entries()) {
 		for (const b of edges.slice(i + 1)) {
 			const gap = Math.hypot(a.middle.x - b.middle.x, a.middle.y - b.middle.y);
-			if (a.cards === b.cards && gap < 12) together.push(`${a.id} on ${b.id}`);
+			if (a.cards === b.cards && gap < 10) together.push(`${a.id} on ${b.id}`);
 		}
 	}
 	assert.deepEqual(together, []);

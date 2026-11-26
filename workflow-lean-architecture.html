@@ -4477,8 +4477,8 @@
 				// Lanes of a low or high side line lie away from the card, EDGE_CLEAR from the line.
 				const LANE = 12;
 				const EDGE_CLEAR = 4;
-				const ZONE_GAP = 15;
-				const OUTER_MARGIN = 30;
+				const ZONE_GAP = 10;
+				const OUTER_MARGIN = 20;
 				const PORT_MARGIN = 15;
 
 				// The offset of lane number lane of count lanes from its line, and the room that all the lanes of a line
@@ -4497,8 +4497,8 @@
 				}
 
 				// The pixel position of each line index along one axis, and the room around it that its lanes need.
-				// Neighbouring lines keep LANE between their lanes. Beside a side line they keep ZONE_GAP more, and at
-				// least MIN_PORT_RUN, so the lane of a card's first or last corner lies that far from the card. A card's
+				// Neighbouring lines keep LANE between their lanes. Beside a side line they keep at least MIN_PORT_RUN, and at
+				// least LANE + ZONE_GAP, so the lane of a card's first or last corner lies that far from the card. A card's
 				// lines are cardSize apart, and a title row is at least TITLE_ROW tall. total is the length of the axis.
 				function layoutAxis(kinds, counts, cardSize) {
 					const bands = kinds.map((kind, i) => laneBand(kind, counts[i]));
@@ -4560,18 +4560,19 @@
 				}
 
 				// The corners of a drawn path are rounded by quarter circles of this radius.
-				const CORNER_RADIUS = 15;
+				const CORNER_RADIUS = 10;
 
 				// A double card is drawn this wide, centered across its two slots and the channel between them.
 				const DOUBLE_CARD_WIDTH = 480;
 
 				// An edge runs straight for at least this far, from a card to its first corner or from its last corner to a
-				// card. The arc of a corner starts CORNER_RADIUS before it, and the arrowhead needs two radii more.
-				const MIN_PORT_RUN = 3 * CORNER_RADIUS;
+				// card. The arc of a corner starts CORNER_RADIUS before it, and the arrowhead needs 30 px of straight line before
+				// the arc. The factor 4 gives those 30 px only at CORNER_RADIUS 10, so change them together.
+				const MIN_PORT_RUN = 4 * CORNER_RADIUS;
 
 				// A zone's title row is at least this tall, and its outline keeps at least ZONE_PAD from its cards.
-				const TITLE_ROW = 60;
-				const ZONE_PAD = 20;
+				const TITLE_ROW = 48;
+				const ZONE_PAD = 16;
 
 				// The width of each zone's widest line of text, measured on SVG text with the zone title and subtitle styles.
 				// The streets that the text covers depend on it.
