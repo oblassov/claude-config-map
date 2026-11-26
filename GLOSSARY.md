@@ -6,7 +6,7 @@ in conversation, code, comments and commit messages.
 ## Node
 
 One box in the diagram: a file, profile, skill, artifact or other part of `claude-config`. Each node is an entry
-of `NODES` with an `id`, a `zone`, a **Node type** and a rectangle of **Cell**s.
+of `NODES` with an `id`, a `zone` and a **Node type**, and fills a **Slot** of the **Map**.
 
 - **Avoid:** "component" (the screen uses it as a label: the overview line's "components" and the edge
   inspector heading "Connected Components", which lists the edge's two nodes).
@@ -49,28 +49,55 @@ A level of the `claude-config` configuration that this diagram describes: the gl
 ## Zone
 
 One of the six labelled groups in `ZONES`, which group nodes by role. Its outline is the smallest rectangle around the
-**Cell**s of its nodes, with a title row above them. Edges may run through the title row, but not over the zone's
+**Slot**s of its nodes, keeping the same room from its outer cards that neighbouring cards in the zone keep from the
+**Street** between them, with a title row above them. Edges may run through the title row, but not over the zone's
 title and subtitle text. Each **Node** belongs to exactly one zone.
 
-## Cell
+## Map
 
-One position of the layout grid. A **Node** fills a rectangle of cells, as many columns and rows as its content and
-surroundings need.
+The arrangement of the cards in **Slot**s, by map column and map row. Node positions in the data are map positions.
+
+- **Avoid:** "grid" (the old cell grid used it).
+
+## Slot
+
+One map column in one map row of the **Map**. A single card fills one slot. A double card fills two neighbouring slots
+of one map row and the **Channel** between them.
 
 ## Channel
 
-A run of empty **Cell**s between cards, where edges run. It holds one **Lane** per base unit of its width.
+The space between two neighbouring map columns or map rows, or outside the first or last one, across the whole canvas.
+Its width comes from its **Lane**s.
 
 - **Avoid:** "gap" (the code uses it for clearance distances) and "gutter".
 
+## Street
+
+A line of the **Map** that routes follow: a card's side line or center line, or the middle line of a **Channel**. It runs
+only through channels and stops at cards.
+
+- **Avoid:** "road" (the word the code uses today).
+
+## Intersection
+
+A point where two **Street**s cross. A **Route**'s length is the number of intersections it passes.
+
+- **Avoid:** "node" and "vertex" ("node" names a **Node**).
+
+## Route
+
+The **Street**s an **Edge** follows and the **Intersection**s where it turns, found for the edge alone before lanes and
+ports. The drawn path follows its route in **Lane**s.
+
 ## Lane
 
-The track of one **Edge** inside a **Channel**. Two edges share a lane only where their stretches do not overlap.
+The track of one **Edge** beside a **Street**, inside its **Channel**. Two edges share a lane only where their stretches
+do not overlap.
 
 ## Port
 
-The point where an **Edge** leaves or enters a card side. Each edge has its own port at each end, and the ports on a side
-follow the order in which the edges' routes part.
+The point where an **Edge** leaves or enters a card side. Each edge has its own port, and the ports on a side spread
+around the side's center line.
 
 ## Journey
 
