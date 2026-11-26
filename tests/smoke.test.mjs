@@ -470,21 +470,31 @@ const SLOTS = {
 	"art-gitignore": [7, 5],
 };
 
-test("all single cards share one size of at least 360 by 120 px, and Human is two slots and their channel wide", async () => {
+test("all single cards share one size of at least 360 by 120 px, and a double card is 480 by 120 px, centered across its slots", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
 	const cards = new Map((await cardBoxes()).map((card) => [card.id, card]));
 	assert.equal(cards.size, Object.keys(SLOTS).length);
+	const isDouble = ([, , cols = 1]) => cols > 1;
+	const singles = Object.entries(SLOTS).filter(([, slot]) => !isDouble(slot));
 	const sizes = new Set(
-		[...cards.values()]
-			.filter((card) => card.id !== "human")
-			.map((card) => `${card.right - card.left} x ${card.bottom - card.top}`),
+		singles.map(([id]) => `${cards.get(id).right - cards.get(id).left} x ${cards.get(id).bottom - cards.get(id).top}`),
 	);
 	assert.equal(sizes.size, 1, `single cards have the sizes ${[...sizes].join(", ")}`);
 	const [width, height] = [...sizes][0].split(" x ").map(Number);
 	assert.ok(width >= 360 && height >= 120, `single cards are ${width} x ${height} px`);
-	// Human spans the map columns of /clear and /implement: from the left of the first to the right of the second.
-	const [human, clear, implement] = ["human", "clear", "skill-implement"].map((id) => cards.get(id));
-	assert.deepEqual([human.left, human.right], [clear.left, implement.right]);
+	// A double card is centered across the left of its first map column and the right of its last one, which the
+	// single cards of those map columns show.
+	for (const [id, [col, , cols]] of Object.entries(SLOTS).filter(([, slot]) => isDouble(slot))) {
+		const inColumn = (column) => {
+			const single = singles.find(([, [other]]) => other === column);
+			assert.ok(single, `${id} spans map column ${column}, which holds no single card`);
+			return cards.get(single[0]);
+		};
+		const middle = (inColumn(col).left + inColumn(col + cols - 1).right) / 2;
+		const card = cards.get(id);
+		assert.deepEqual([card.right - card.left, card.bottom - card.top], [480, 120], `${id} is not 480 x 120 px`);
+		assert.ok(Math.abs((card.left + card.right) / 2 - middle) < 0.5, `${id} is not centered across its slots`);
+	}
 });
 
 test("cards in one map column share their left, center and right lines, and cards in one map row their top, center and bottom lines", async () => {
@@ -502,12 +512,15 @@ test("cards in one map column share their left, center and right lines, and card
 	const addLine = (key, value) => lineSets.set(key, (lineSets.get(key) ?? new Set()).add(value));
 	for (const [id, [col, row, cols = 1]] of Object.entries(SLOTS)) {
 		const box = lines(cards.get(id));
-		addLine(`column ${col} left`, box.left);
-		addLine(`column ${col + cols - 1} right`, box.right);
+		// A double card is narrower than its slots, so only the single cards share the lines of a map column.
+		if (cols === 1) {
+			addLine(`column ${col} left`, box.left);
+			addLine(`column ${col} right`, box.right);
+			addLine(`column ${col} center`, box.centerX);
+		}
 		addLine(`row ${row} top`, box.top);
 		addLine(`row ${row} center`, box.centerY);
 		addLine(`row ${row} bottom`, box.bottom);
-		if (cols === 1) addLine(`column ${col} center`, box.centerX);
 	}
 	const apart = [...lineSets].filter(([, values]) => values.size > 1).map(([key]) => key);
 	assert.deepEqual(apart, []);
@@ -1056,6 +1069,52 @@ test("no two edges that share a card cross more than once", async () => {
 		}
 	}
 	assert.deepEqual(twice, []);
+});
+
+// Every run lies on the lowest lane that keeps it above the runs it overlaps or touches. So a run on a lane above 0 has
+// a run on the lane below it that overlaps or touches it, or one of the runs that share its lane with it, as two runs
+// do at a corner. Otherwise a lane lies empty under it, and the run could drop into it. The data-lanes attribute of
+// each edge lists its runs as street, stretch along the street and lane, for example "v12:9-22:2".
+test("no run lies above an empty lane", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const lists = await evaluate(
+		`[...document.querySelectorAll("#edgesLayer .edge-group")].map((group) => ({ id: group.dataset.id, lanes: group.dataset.lanes }))`,
+	);
+	const runs = lists.flatMap(({ id, lanes }) =>
+		lanes.split(" ").map((run) => {
+			const [, street, lo, hi, lane] = run
+				.match(/^(\w+):(\d+)-(\d+):(\d+)$/)
+				.map((part, i) => (i < 2 ? part : Number(part)));
+			return { id, street, lo, hi, lane };
+		}),
+	);
+	const meet = (a, b) => a.lo <= b.hi && b.lo <= a.hi;
+	const floating = [];
+	for (const run of runs) {
+		if (run.lane === 0) continue;
+		const street = runs.filter((other) => other.street === run.street);
+		const group = street.filter((other) => other.lane === run.lane && (other === run || meet(run, other)));
+		if (!street.some((other) => other.lane === run.lane - 1 && group.some((member) => meet(member, other))))
+			floating.push(`${run.id} on ${run.street}:${run.lo}-${run.hi} at lane ${run.lane}`);
+	}
+	assert.deepEqual(floating, []);
+});
+
+// Each end of an edge lies on the border of its card, which for a double card is the narrower drawn card.
+test("every edge starts and ends on the border of its card, within 1 px", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const cards = new Map((await cardBoxes()).map((card) => [card.id, card]));
+	const distanceToBorder = (card, { x, y }) => {
+		const inside = Math.min(x - card.left, card.right - x, y - card.top, card.bottom - y);
+		if (inside >= 0) return inside;
+		return Math.hypot(Math.max(card.left - x, 0, x - card.right), Math.max(card.top - y, 0, y - card.bottom));
+	};
+	const off = [];
+	for (const { id, from, to, points } of await edgePolylines()) {
+		if (distanceToBorder(cards.get(from), points[0]) > 1) off.push(`${id} starts off ${from}`);
+		if (distanceToBorder(cards.get(to), points[points.length - 1]) > 1) off.push(`${id} ends off ${to}`);
+	}
+	assert.deepEqual(off, []);
 });
 
 test("no two edges share an end point on a card", async () => {

@@ -412,7 +412,7 @@
 			.edge-hit {
 				fill: none;
 				stroke: transparent;
-				stroke-width: 14;
+				stroke-width: 12;
 			}
 
 			.edge-path {
@@ -4244,6 +4244,26 @@
 					}
 				}
 
+				// Moves each run of a stretch down to the lowest lane that keeps it above every run it overlaps or touches
+				// and was above. The order of the lanes can leave a lane empty under the runs that were moved over it.
+				// The runs of one group share a lane, and move together. group[i] is the group of street[i], and
+				// inStretch lists the indexes of the stretch's runs, and meet tells whether two runs overlap or touch.
+				function dropToLowestLanes(street, inStretch, group, meet) {
+					const groups = [...new Set(inStretch.map((i) => group[i]))].sort((a, b) => street[a].lane - street[b].lane);
+					const dropped = new Map();
+					for (const g of groups) {
+						let lane = 0;
+						for (const u of inStretch.filter((i) => group[i] === g)) {
+							for (const v of inStretch) {
+								if (street[v].lane < street[u].lane && meet(street[u], street[v]))
+									lane = Math.max(lane, dropped.get(group[v]) + 1);
+							}
+						}
+						dropped.set(g, lane);
+					}
+					for (const i of inStretch) street[i].lane = dropped.get(group[i]);
+				}
+
 				// Lays out the lanes of every street. A run takes the lane above the runs it must lie above. Runs of a
 				// sharing pair join into one group with one lane, unless a run of one group overlaps a run of the other,
 				// or a chain of constraints already runs from one group to the other.
@@ -4408,6 +4428,7 @@
 								}
 							}
 							for (const i of inStretch) street[i].lane = order[ranks.get(i)];
+							dropToLowestLanes(street, inStretch, group, meet);
 						}
 						street.forEach((run, i) => {
 							run.lanes = Math.max(...street.filter((_, j) => stretchOf(j) === stretchOf(i)).map((r) => r.lane)) + 1;
@@ -4454,7 +4475,7 @@
 
 				// Lanes of a street are LANE apart. Lanes of a channel, title or center line are centered on the line.
 				// Lanes of a low or high side line lie away from the card, EDGE_CLEAR from the line.
-				const LANE = 30;
+				const LANE = 12;
 				const EDGE_CLEAR = 4;
 				const ZONE_GAP = 15;
 				const OUTER_MARGIN = 30;
@@ -4476,8 +4497,9 @@
 				}
 
 				// The pixel position of each line index along one axis, and the room around it that its lanes need.
-				// Neighbouring lines keep LANE between their lanes, and ZONE_GAP more beside a side line. A card's lines
-				// are cardSize apart, and a title row is at least TITLE_ROW tall. total is the length of the axis.
+				// Neighbouring lines keep LANE between their lanes. Beside a side line they keep ZONE_GAP more, and at
+				// least MIN_PORT_RUN, so the lane of a card's first or last corner lies that far from the card. A card's
+				// lines are cardSize apart, and a title row is at least TITLE_ROW tall. total is the length of the axis.
 				function layoutAxis(kinds, counts, cardSize) {
 					const bands = kinds.map((kind, i) => laneBand(kind, counts[i]));
 					const positions = [OUTER_MARGIN - bands[0].lo];
@@ -4488,7 +4510,8 @@
 							continue;
 						}
 						const sideLine = kinds[i] === "low" || kinds[i - 1] === "high";
-						const room = bands[i - 1].hi - bands[i].lo + LANE + (sideLine ? ZONE_GAP : 0);
+						const gap = sideLine ? Math.max(LANE + ZONE_GAP, MIN_PORT_RUN) : LANE;
+						const room = bands[i - 1].hi - bands[i].lo + gap;
 						positions.push(previous + Math.max(room, kinds[i - 1] === "title" ? TITLE_ROW / 2 : 0));
 					}
 					const last = kinds.length - 1;
@@ -4513,26 +4536,38 @@
 
 				// The corners of a drawn path, in pixels, from its port on one card to its port on the other. Each run
 				// lies in its lane, and a corner lies where the lanes of the two runs that meet there cross.
-				function drawnPath(runs, route, kinds, xs, ys) {
+				function drawnPath(runs, route, kinds, xs, ys, fromNode, toNode) {
 					const lane = (run) => {
 						const [positions, axis] = run.vertical ? [xs, "x"] : [ys, "y"];
 						return positions[run.line] + laneOffset(kinds[axis][run.line], run.lane, run.lanes);
 					};
 					const first = runs[0];
 					const last = runs[runs.length - 1];
+					const sideX = (node, end) => (end.side === 1 ? node.x + node.w : node.x);
 					const corners = [
-						first.vertical ? { x: lane(first), y: ys[route.from.y] } : { x: xs[route.from.x], y: lane(first) },
+						first.vertical
+							? { x: lane(first), y: ys[route.from.y] }
+							: { x: sideX(fromNode, route.from), y: lane(first) },
 					];
 					runs.slice(1).forEach((run, i) => {
 						const before = runs[i];
 						corners.push(before.vertical ? { x: lane(before), y: lane(run) } : { x: lane(run), y: lane(before) });
 					});
-					corners.push(last.vertical ? { x: lane(last), y: ys[route.to.y] } : { x: xs[route.to.x], y: lane(last) });
+					corners.push(
+						last.vertical ? { x: lane(last), y: ys[route.to.y] } : { x: sideX(toNode, route.to), y: lane(last) },
+					);
 					return corners;
 				}
 
 				// The corners of a drawn path are rounded by quarter circles of this radius.
 				const CORNER_RADIUS = 15;
+
+				// A double card is drawn this wide, centered across its two slots and the channel between them.
+				const DOUBLE_CARD_WIDTH = 480;
+
+				// An edge runs straight for at least this far, from a card to its first corner or from its last corner to a
+				// card. The arc of a corner starts CORNER_RADIUS before it, and the arrowhead needs two radii more.
+				const MIN_PORT_RUN = 3 * CORNER_RADIUS;
 
 				// A zone's title row is at least this tall, and its outline keeps at least ZONE_PAD from its cards.
 				const TITLE_ROW = 60;
@@ -4573,8 +4608,8 @@
 				let layout = null;
 
 				// Routes every edge on the map, chooses the lanes, and sets the pixel position and size of every card. It returns
-				// the drawn route of each edge, with the rounded path and the corners of the route in line indices, and the
-				// errors that the routing found.
+				// the drawn route of each edge, with the rounded path, the corners of the route in line indices and the lane
+				// of each straight run of the route, and the errors that the routing found.
 				function layOutPage() {
 					const map = buildMap(NODES, ZONES, measureZoneTexts());
 					const routed = routeEdges(map, NODES, EDGES);
@@ -4602,10 +4637,12 @@
 					const [xs, ys] = [layoutX.positions, layoutY.positions];
 					for (const n of NODES) {
 						const card = map.cards.get(n.id);
+						const slotsWidth = xs[card.x1] - xs[card.x0];
+						const w = (n.cols || 1) > 1 ? DOUBLE_CARD_WIDTH : slotsWidth;
 						Object.assign(n, {
-							x: xs[card.x0],
+							x: xs[card.x0] + (slotsWidth - w) / 2,
 							y: ys[card.y0],
-							w: xs[card.x1] - xs[card.x0],
+							w,
 							h: ys[card.y1] - ys[card.y0],
 						});
 					}
@@ -4621,11 +4658,17 @@
 					const routes = new Map();
 					for (const edge of found) {
 						const route = routed.routes.get(edge.id);
-						const geometry = laneRoute(drawnPath(runsByEdge.get(edge.id), route, kinds, xs, ys));
+						const geometry = laneRoute(
+							drawnPath(runsByEdge.get(edge.id), route, kinds, xs, ys, nodeMap.get(edge.from), nodeMap.get(edge.to)),
+						);
 						routes.set(
 							edge.id,
 							Object.assign(geometry, {
 								corners: [route.from, ...route.points, route.to].map((p) => `${p.x},${p.y}`).join(" "),
+								lanes: runsByEdge
+									.get(edge.id)
+									.map((run) => `${run.vertical ? "v" : "h"}${run.line}:${run.lo}-${run.hi}:${run.lane}`)
+									.join(" "),
 							}),
 						);
 					}
@@ -4633,7 +4676,9 @@
 				}
 
 				// Straight runs through the points, joined at each corner by a quarter circle of radius CORNER_RADIUS. A run
-				// between two corners is at least 30 px long and a run to a port at least 45 px, so the circles always fit.
+				// between two corners is at least 30 px long where the lanes of the two corners are at least 30 px apart, and a
+				// run to a port at least 45 px, so the circles fit there. Lanes closer together than 30 px can leave two
+				// neighbouring arcs overlapping.
 				// pointAt(distance) gives the point that far along the route from its start.
 				function laneRoute(chain) {
 					const turns = (p, q, r) => (q.x - p.x) * (r.y - q.y) - (q.y - p.y) * (r.x - q.x);
@@ -4873,6 +4918,7 @@
 							"data-from": e.from,
 							"data-to": e.to,
 							"data-route": geom.corners,
+							"data-lanes": geom.lanes,
 						});
 
 						const hit = svgEl("path", { class: "edge-hit", d: geom.d });
