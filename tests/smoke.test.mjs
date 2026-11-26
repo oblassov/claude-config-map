@@ -1235,6 +1235,83 @@ test("no two edge labels overlap", async () => {
 	assert.deepEqual(overlaps, []);
 });
 
+// A label lies on a straight stretch of its own edge when its center is on one straight piece of the path and the
+// label's length along that piece, its width on a horizontal piece and its height on a vertical one, lies inside it.
+test("each edge label lies on a straight stretch of its own edge, or has a leader line", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const labels = await evaluate(`[...document.querySelectorAll("#edgeLabelsLayer .edge-label-group")].map((label) => {
+		const { x, y, width, height } = label.querySelector(".edge-label-bg").getBBox();
+		const path = document.querySelector('#edgesLayer .edge-group[data-id="' + label.dataset.id + '"] .edge-path');
+		return { id: label.dataset.id, center: { x: x + width / 2, y: y + height / 2 }, width, height, d: path.getAttribute("d"), leader: label.querySelector(".edge-label-leader") !== null };
+	})`);
+	const off = [];
+	for (const { id, center, width, height, d, leader } of labels) {
+		if (leader) continue;
+		const points = [...d.matchAll(/([MLA])([^MLA]*)/g)].map(([, command, args]) => {
+			const [x, y] = args.trim().split(/[ ,]+/).slice(-2).map(Number);
+			return { command, x, y };
+		});
+		const onStretch = points.some((end, i) => {
+			if (end.command !== "L") return false;
+			const start = points[i - 1];
+			const horizontal = start.y === end.y;
+			const [along, across, half] = horizontal ? [center.x, center.y, width / 2] : [center.y, center.x, height / 2];
+			const [from, to] = horizontal ? [start.x, end.x] : [start.y, end.y];
+			const line = horizontal ? start.y : start.x;
+			return (
+				Math.abs(across - line) < 1 &&
+				along - half >= Math.min(from, to) - 0.5 &&
+				along + half <= Math.max(from, to) + 0.5
+			);
+		});
+		if (!onStretch) off.push(id);
+	}
+	assert.deepEqual(off, []);
+});
+
+// An edge drawn as one straight line, with no corner, leaves its label no other stretch, so the channel it crosses is as
+// wide as the label needs.
+test("the label of an edge drawn as one straight line sits on it, with no leader line", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const withLeader = await evaluate(`[...document.querySelectorAll("#edgeLabelsLayer .edge-label-group")]
+		.filter((label) => {
+			const d = document.querySelector('#edgesLayer .edge-group[data-id="' + label.dataset.id + '"] .edge-path').getAttribute("d");
+			return !d.includes("A") && label.querySelector(".edge-label-leader") !== null;
+		})
+		.map((label) => label.dataset.id)`);
+	assert.deepEqual(withLeader, []);
+});
+
+test("no leader line crosses a label other than its own", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const crossings = await evaluate(`(() => {
+		const labels = [...document.querySelectorAll("#edgeLabelsLayer .edge-label-group")].map((group) => ({
+			id: group.dataset.id,
+			box: group.querySelector(".edge-label-bg").getBBox(),
+			leader: group.querySelector(".edge-label-leader"),
+		}));
+		const found = [];
+		for (const { id, leader } of labels) {
+			if (!leader) continue;
+			const from = { x: leader.x1.baseVal.value, y: leader.y1.baseVal.value };
+			const to = { x: leader.x2.baseVal.value, y: leader.y2.baseVal.value };
+			for (const other of labels.filter((label) => label.id !== id)) {
+				for (let k = 0; k <= 100; k++) {
+					const x = from.x + ((to.x - from.x) * k) / 100;
+					const y = from.y + ((to.y - from.y) * k) / 100;
+					const { box } = other;
+					if (x > box.x && x < box.x + box.width && y > box.y && y < box.y + box.height) {
+						found.push(id + " over " + other.id);
+						break;
+					}
+				}
+			}
+		}
+		return found;
+	})()`);
+	assert.deepEqual(crossings, []);
+});
+
 function mouse(type, { x, y }) {
 	const pressing = type !== "mouseMoved";
 	return devtools.send("Input.dispatchMouseEvent", {

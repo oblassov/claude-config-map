@@ -4499,9 +4499,9 @@
 				// The pixel position of each line index along one axis, and the room around it that its lanes need.
 				// Neighbouring lines keep LANE between their lanes. Beside a side line they keep at least MIN_PORT_RUN, and at
 				// least LANE + ZONE_GAP, so the lane of a card's first or last corner lies that far from the card. A card's
-				// lines are cardSize apart, and a title row is at least TITLE_ROW tall. total is the length of the axis.
-				function layoutAxis(kinds, counts, cardSize) {
-					const bands = kinds.map((kind, i) => laneBand(kind, counts[i]));
+				// lines are cardSize apart, and a title row is at least TITLE_ROW tall. A channel line is the middle of its
+				// channel, which is as wide as extra says more than its lanes need.
+				function placeLines(kinds, bands, cardSize, extra) {
 					const positions = [OUTER_MARGIN - bands[0].lo];
 					for (let i = 1; i < kinds.length; i++) {
 						const previous = positions[i - 1];
@@ -4512,8 +4512,21 @@
 						const sideLine = kinds[i] === "low" || kinds[i - 1] === "high";
 						const gap = sideLine ? Math.max(LANE + ZONE_GAP, MIN_PORT_RUN) : LANE;
 						const room = bands[i - 1].hi - bands[i].lo + gap;
-						positions.push(previous + Math.max(room, kinds[i - 1] === "title" ? TITLE_ROW / 2 : 0));
+						const widened = ((extra.get(i) ?? 0) + (extra.get(i - 1) ?? 0)) / 2;
+						positions.push(previous + Math.max(room, kinds[i - 1] === "title" ? TITLE_ROW / 2 : 0) + widened);
 					}
+					return positions;
+				}
+
+				// The positions of the lines along one axis. gaps maps a channel line to the least distance that channel
+				// must keep between the side lines of its two neighbouring cards, and the channel widens to it.
+				function layoutAxis(kinds, counts, cardSize, gaps) {
+					const bands = kinds.map((kind, i) => laneBand(kind, counts[i]));
+					const natural = placeLines(kinds, bands, cardSize, new Map());
+					const extra = new Map(
+						[...gaps].map(([line, gap]) => [line, Math.max(0, gap - (natural[line + 1] - natural[line - 1]))]),
+					);
+					const positions = placeLines(kinds, bands, cardSize, extra);
 					const last = kinds.length - 1;
 					return { positions, bands, total: positions[last] + bands[last].hi + OUTER_MARGIN };
 				}
@@ -4633,8 +4646,8 @@
 					const kinds = lineKinds(map.lines);
 					const counts = laneCounts(map.lines, runs);
 					const size = cardSize(runsByEdge, kinds, measureCardTitles());
-					const layoutX = layoutAxis(kinds.x, counts.x, size.width);
-					const layoutY = layoutAxis(kinds.y, counts.y, size.height);
+					const layoutX = layoutAxis(kinds.x, counts.x, size.width, labelGaps(found, runsByEdge, kinds));
+					const layoutY = layoutAxis(kinds.y, counts.y, size.height, new Map());
 					const [xs, ys] = [layoutX.positions, layoutY.positions];
 					for (const n of NODES) {
 						const card = map.cards.get(n.id);
@@ -4691,6 +4704,7 @@
 						return { x: (q.x - p.x) / len, y: (q.y - p.y) / len };
 					};
 					const line = (p1, p2) => ({
+						run: { from: p1, to: p2 },
 						command: `L ${xy(p2)}`,
 						length: Math.hypot(p2.x - p1.x, p2.y - p1.y),
 						pointAt: (s, length) => ({
@@ -4729,6 +4743,7 @@
 					return {
 						d: `M ${xy(points[0])} ` + pieces.map((p) => p.command).join(" "),
 						length: pieces.reduce((sum, p) => sum + p.length, 0),
+						runs: pieces.filter((p) => p.run).map((p) => p.run),
 						pointAt: (distance) => {
 							let left = Math.max(0, distance);
 							for (const piece of pieces) {
@@ -4742,55 +4757,108 @@
 
 				const LABEL_HEIGHT = 20;
 				const LABEL_CLEARANCE = 4;
+				// The room between a label and each end of the straight run it sits on, and so between a label and each of
+				// the two cards beside an edge that is one straight run.
+				const LABEL_ROOM = 20;
 
-				function labelClears(x, y, width, obstacles) {
-					return obstacles.every(
-						(o) =>
-							x - width / 2 - LABEL_CLEARANCE >= o.x + o.w ||
-							x + width / 2 + LABEL_CLEARANCE <= o.x ||
-							y - LABEL_HEIGHT / 2 - LABEL_CLEARANCE >= o.y + o.h ||
-							y + LABEL_HEIGHT / 2 + LABEL_CLEARANCE <= o.y,
+				// The room a label needs along its edge: its width on a horizontal stretch, its height on a vertical one.
+				function labelWidth(text) {
+					return Math.max(54, text.length * 6.2 + 14);
+				}
+
+				function labelBox(x, y, width) {
+					return { x: x - width / 2, y: y - LABEL_HEIGHT / 2, w: width, h: LABEL_HEIGHT };
+				}
+
+				// The least gap between the cards beside each channel of the x axis, for the edges drawn as one straight run
+				// across it. Such an edge has no other stretch, so the channel is as wide as its label and LABEL_ROOM on
+				// each side, rounded up to whole pixels so that card sizes stay exact. Keys are line indices of channels.
+				function labelGaps(edges, runsByEdge, kinds) {
+					const gaps = new Map();
+					for (const edge of edges) {
+						const runs = runsByEdge.get(edge.id);
+						const [run] = runs;
+						if (runs.length !== 1 || run.vertical || run.hi - run.lo !== 2 || kinds.x[run.lo + 1] !== "channel")
+							continue;
+						const gap = Math.ceil(labelWidth(edge.label)) + 2 * LABEL_ROOM;
+						gaps.set(run.lo + 1, Math.max(gaps.get(run.lo + 1) ?? 0, gap));
+					}
+					return gaps;
+				}
+
+				// True when a label centered on (x, y) keeps LABEL_CLEARANCE from every node card and earlier label, and
+				// covers no earlier leader line.
+				function labelClears(x, y, width, placed) {
+					const box = labelBox(x, y, width);
+					return (
+						[...NODES, ...placed.labels].every(
+							(o) =>
+								box.x - LABEL_CLEARANCE >= o.x + o.w ||
+								box.x + box.w + LABEL_CLEARANCE <= o.x ||
+								box.y - LABEL_CLEARANCE >= o.y + o.h ||
+								box.y + box.h + LABEL_CLEARANCE <= o.y,
+						) && placed.leaders.every(([a, b]) => !segmentEntersRect(a, b, box, LABEL_CLEARANCE))
 					);
 				}
 
-				// True when the leader line from `anchor` to the label center keeps LABEL_CLEARANCE from every node card.
-				function leaderClears(anchor, label) {
-					return NODES.every((n) => !segmentEntersRect(anchor, label, n, LABEL_CLEARANCE));
+				// True when the leader line from `anchor` to the label center keeps LABEL_CLEARANCE from every node card and
+				// crosses no earlier label.
+				function leaderClears(anchor, label, placed) {
+					return [...NODES, ...placed.labels].every((o) => !segmentEntersRect(anchor, label, o, LABEL_CLEARANCE));
 				}
 
-				// Centers the label on the edge's route, as close to the middle as possible, where it covers no
-				// obstacle. When no point on the route is clear, it moves the label sideways in growing steps. With
-				// `withLeader`, a spot off the route counts only when its leader line clears every card.
-				// `anchor` is the route point the label belongs to; `leader` is true when the page draws a leader line.
-				function findClearLabelSpot({ pointAt, length }, width, obstacles, withLeader) {
+				// The centers a label of this width can have on a straight run, 10 px apart, with its whole length along the
+				// run inside it and LABEL_ROOM from each end, so that it keeps off the arrowhead.
+				function spotsOnRun({ from, to }, width) {
+					const horizontal = from.y === to.y;
+					const half = horizontal ? width / 2 : LABEL_HEIGHT / 2;
+					const [start, end] = horizontal ? [from.x, to.x] : [from.y, to.y];
+					const [low, high] = [Math.min(start, end) + half + LABEL_ROOM, Math.max(start, end) - half - LABEL_ROOM];
+					const spots = [];
+					for (let at = low; at <= high; at += 10) spots.push(horizontal ? { x: at, y: from.y } : { x: from.x, y: at });
+					return spots;
+				}
+
+				// The center of the label on the straight run of its own route nearest the middle of the route, where the
+				// label clears the cards, the earlier labels and the earlier leader lines.
+				function findLabelSpotOnRoute({ runs, pointAt, length }, width, placed) {
+					const middle = pointAt(length / 2);
+					const distance = (spot) => Math.hypot(spot.x - middle.x, spot.y - middle.y);
+					return runs
+						.flatMap((run) => spotsOnRun(run, width))
+						.sort((a, b) => distance(a) - distance(b))
+						.find((spot) => labelClears(spot.x, spot.y, width, placed));
+				}
+
+				// Moves the label away from the route's middle in growing steps, and joins it to the route with a leader line.
+				// The spot counts only when its leader line clears every card and every earlier label. `anchor` is the route
+				// point the leader line starts at.
+				function findLabelSpotOffRoute({ pointAt, length }, width, placed) {
 					const curveTs = Array.from({ length: 41 }, (_, k) => 0.5 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.02);
-					for (let step = 0; step <= 20; step++) {
+					for (let step = 1; step <= 20; step++) {
 						const distance = step * 10;
-						const angles = step === 0 ? [0] : Array.from({ length: 12 }, (_, k) => (k * Math.PI) / 6);
 						for (const t of curveTs) {
-							for (const angle of angles) {
+							for (let k = 0; k < 12; k++) {
 								const anchor = pointAt(t * length);
-								const x = anchor.x + distance * Math.cos(angle);
-								const y = anchor.y + distance * Math.sin(angle);
-								if (!labelClears(x, y, width, obstacles)) continue;
-								const moved = distance > 0;
-								if (moved && withLeader && !leaderClears(anchor, { x, y })) continue;
-								return { x, y, anchor, leader: moved && withLeader };
+								const x = anchor.x + distance * Math.cos((k * Math.PI) / 6);
+								const y = anchor.y + distance * Math.sin((k * Math.PI) / 6);
+								if (labelClears(x, y, width, placed) && leaderClears(anchor, { x, y }, placed))
+									return { x, y, anchor, leader: true };
 							}
 						}
 					}
 					return null;
 				}
 
-				// Avoids the node cards and the labels placed before it, with a leader line that crosses no card. When
-				// the labels leave no room, it avoids only the cards. When no leader line clears the cards, it draws the
-				// label without one, and when even the cards leave no room, it keeps the middle of the route.
-				function placeEdgeLabel(geom, width, placedLabels) {
-					const place =
-						findClearLabelSpot(geom, width, [...NODES, ...placedLabels], true) ??
-						findClearLabelSpot(geom, width, NODES, true) ??
-						findClearLabelSpot(geom, width, NODES, false);
-					if (place) return place;
+				// A label on a straight run of its own route, or else off the route with a leader line. `placed` holds the
+				// boxes of the earlier labels and the segments of the earlier leader lines. When neither fits, it reports the
+				// edge and keeps the middle of the route.
+				function placeEdgeLabel(edge, geom, width, placed) {
+					const onRoute = findLabelSpotOnRoute(geom, width, placed);
+					if (onRoute) return { ...onRoute, anchor: onRoute, leader: false };
+					const offRoute = findLabelSpotOffRoute(geom, width, placed);
+					if (offRoute) return offRoute;
+					console.error(`edge "${edge.id}" has no room for its label`);
 					const anchor = geom.pointAt(geom.length / 2);
 					return { x: anchor.x, y: anchor.y, anchor, leader: false };
 				}
@@ -4906,7 +4974,7 @@
 					edgesLayer.innerHTML = "";
 					edgeLabelsLayer.innerHTML = "";
 					edgeLabelEls.clear();
-					const placedLabels = [];
+					const placed = { labels: [], leaders: [] };
 					for (const e of EDGES) {
 						const geom = routes.get(e.id);
 						if (!geom) continue;
@@ -4931,14 +4999,10 @@
 						});
 
 						const labelTextStr = e.label;
-						const approxW = Math.max(54, labelTextStr.length * 6.2 + 14);
-						const place = placeEdgeLabel(geom, approxW, placedLabels);
-						placedLabels.push({
-							x: place.x - approxW / 2,
-							y: place.y - LABEL_HEIGHT / 2,
-							w: approxW,
-							h: LABEL_HEIGHT,
-						});
+						const approxW = labelWidth(labelTextStr);
+						const place = placeEdgeLabel(e, geom, approxW, placed);
+						placed.labels.push(labelBox(place.x, place.y, approxW));
+						if (place.leader) placed.leaders.push([place.anchor, { x: place.x, y: place.y }]);
 						const lg = svgEl("g", { class: "edge-label-group", "data-id": e.id });
 						if (place.leader) {
 							lg.appendChild(
