@@ -99,3 +99,6 @@ The four tabs share this data:
   Keep it consistent with that repository, and ask when a fact cannot be checked from here.
 - Report each layout or routing change with a `file://` link to the page before any test numbers, and without
   screenshots.
+- When the user points at a route that looks wrong, name the rule the route breaks and add a smoke test that checks
+  that rule on every edge. After each change to the costs in `routeEdges()`, list every edge whose card sides or turn
+  count changed.

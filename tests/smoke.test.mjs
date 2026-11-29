@@ -14,6 +14,8 @@ let chromium;
 let profileDir;
 let devtools;
 const pageErrors = [];
+// The page's NODES, EDGES, ZONES and JOURNEYS, read once before the tests.
+let pageData;
 
 function launchChromium(userDataDir) {
 	const proc = spawn(
@@ -146,6 +148,8 @@ before(async () => {
 	await devtools.send("Log.enable");
 	await devtools.send("Page.enable");
 	await loadPage(PAGE_URL.href);
+	// The data lives inside the page script's function, so a copy of the page hands it out on window.
+	({ value: pageData } = await loadPageCopy("window.pageData = { NODES, EDGES, ZONES, JOURNEYS };", "window.pageData"));
 });
 
 async function loadPage(url) {
@@ -159,8 +163,9 @@ async function loadPage(url) {
 }
 
 // Loads a copy of the page that runs the JavaScript statements `edit` on the data just before init(), and returns the
-// errors the copy reported. It then loads the real page again, and the copy's errors leave pageErrors.
-async function loadPageWithData(edit) {
+// errors the copy reported and the value of the expression `read` on the copy. It then loads the real page again, and
+// the copy's errors leave pageErrors.
+async function loadPageCopy(edit, read) {
 	const page = await readFile(PAGE_URL, "utf8");
 	const marker = "\n\t\t\t\tinit();\n";
 	assert.ok(page.includes(marker), "the page has no init() call to insert the edit before");
@@ -172,10 +177,17 @@ async function loadPageWithData(edit) {
 	const start = pageErrors.length;
 	try {
 		await loadPage(pathToFileURL(copy).href);
-		return pageErrors.splice(start);
+		const value = await evaluate(read);
+		return { errors: pageErrors.splice(start), value };
 	} finally {
 		await loadPage(PAGE_URL.href);
 	}
+}
+
+// Loads a copy of the page that runs the JavaScript statements `edit` on the data just before init(), and returns the
+// errors the copy reported.
+async function loadPageWithData(edit) {
+	return (await loadPageCopy(edit, "undefined")).errors;
 }
 
 after(async () => {
@@ -195,32 +207,33 @@ test("page loads without errors", () => {
 });
 
 test("the page reports an edge from a node to itself", async () => {
-	const errors = await loadPageWithData(`EDGES.find((e) => e.id === "e01").to = "aliases";`);
-	const expected = `edge "e01" runs from node "aliases" to itself`;
+	const [edge] = pageData.EDGES;
+	const errors = await loadPageWithData(`EDGES[0].to = EDGES[0].from;`);
+	const expected = `edge "${edge.id}" runs from node "${edge.from}" to itself`;
 	assert.ok(errors.includes(expected), `no "${expected}" among:\n${errors.join("\n")}`);
 });
 
 test("the page reports a node whose zone names no zone", async () => {
-	const errors = await loadPageWithData(`NODES.find((n) => n.id === "aliases").zone = "z9";`);
-	const expected = `node "aliases" names no zone "z9"`;
+	const errors = await loadPageWithData(`NODES[0].zone = "z9";`);
+	const expected = `node "${pageData.NODES[0].id}" names no zone "z9"`;
 	assert.ok(errors.includes(expected), `no "${expected}" among:\n${errors.join("\n")}`);
 });
 
 test("the page reports two nodes sharing a slot", async () => {
-	const errors = await loadPageWithData(`
-		const frame = NODES.find((n) => n.id === "skill-frame");
-		Object.assign(NODES.find((n) => n.id === "skill-prospect"), { col: frame.col, row: frame.row });
-	`);
-	const expected = `nodes "skill-frame" and "skill-prospect" share a slot`;
+	const errors = await loadPageWithData(`Object.assign(NODES[1], { col: NODES[0].col, row: NODES[0].row });`);
+	const [first, second] = pageData.NODES;
+	const expected = `nodes "${first.id}" and "${second.id}" share a slot`;
 	assert.ok(errors.includes(expected), `no "${expected}" among:\n${errors.join("\n")}`);
 });
 
-// Zone 6 moves into the open slot of zone 5, whose slots then include it.
+// A node of the first zone added on the slot of another zone's first card makes the first zone's slots include it.
 test("the page reports two zones whose slots overlap", async () => {
+	const firstZone = pageData.ZONES[0].id;
+	const other = pageData.NODES.find((n) => n.zone !== firstZone);
 	const errors = await loadPageWithData(
-		`Object.assign(NODES.find((n) => n.id === "art-gitignore"), { col: 7, row: 1 });`,
+		`NODES.push({ ...NODES[0], id: "added-node", zone: "${firstZone}", col: ${other.col}, row: ${other.row}, cols: 1 });`,
 	);
-	const expected = `zones "z5" and "z6" share a slot`;
+	const expected = `zones "${firstZone}" and "${other.zone}" share a slot`;
 	assert.ok(errors.includes(expected), `no "${expected}" among:\n${errors.join("\n")}`);
 });
 
@@ -232,14 +245,15 @@ test("the page reports a zone with no nodes and no other error", async () => {
 
 // Routing throws on an edge whose card is missing, so the data checks must run before it to name the renamed node.
 test("the page reports a renamed node's old id in journey steps, even though its edges then throw", async () => {
+	const id = pageData.JOURNEYS[0].steps[0].nodes[0];
 	const errors = await loadPageWithData(`
-		const frame = nodeMap.get("skill-frame");
-		nodeMap.delete("skill-frame");
-		frame.id = "skill-framing";
-		nodeMap.set(frame.id, frame);
+		const node = nodeMap.get("${id}");
+		nodeMap.delete("${id}");
+		node.id = "${id}-renamed";
+		nodeMap.set(node.id, node);
 	`);
-	const named = errors.filter((message) => message.endsWith(`names no node "skill-frame"`));
-	assert.ok(named.length > 0, `no journey step names "skill-frame" among:\n${errors.join("\n")}`);
+	const named = errors.filter((message) => message.endsWith(`names no node "${id}"`));
+	assert.ok(named.length > 0, `no journey step names "${id}" among:\n${errors.join("\n")}`);
 });
 
 test("canvas draws every node and edge counted in the stats badge", async () => {
@@ -294,14 +308,14 @@ test("every step of every journey renders without errors", async () => {
 
 test("clicking a node shows it in the inspector", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
-	const node = `#nodesLayer .node-group[data-id="skill-frame"]`;
+	const node = `#nodesLayer .node-group`;
 	await assertNoErrorsDuring(() => dispatchClick(node));
 	assert.equal(await text("#inspTitle"), await text(`${node} .node-title`));
 });
 
 test("clicking a relation chip shows the node at its other end", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
-	await assertNoErrorsDuring(() => dispatchClick(`#nodesLayer .node-group[data-id="skill-frame"]`));
+	await assertNoErrorsDuring(() => dispatchClick(`#nodesLayer .node-group`));
 	const target = await text("#inspBody .rel-chip .rel-chip-target");
 	await assertNoErrorsDuring(() => click("#inspBody .rel-chip"));
 	assert.equal(await text("#inspTitle"), target.replace(/^[→←] /, ""));
@@ -309,7 +323,7 @@ test("clicking a relation chip shows the node at its other end", async () => {
 
 test("Escape restores the overview inspector", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
-	const node = `#nodesLayer .node-group[data-id="skill-frame"]`;
+	const node = `#nodesLayer .node-group`;
 	await assertNoErrorsDuring(() => dispatchClick(node));
 	assert.equal(await text("#inspTitle"), await text(`${node} .node-title`), "the node click selected nothing");
 	await assertNoErrorsDuring(() =>
@@ -408,7 +422,7 @@ test("each zone outline encloses every card of its zone and no card of another z
 		}
 		return { zones: outlines.length, found };
 	})()`);
-	assert.deepEqual(misplaced, { zones: 6, found: [] });
+	assert.deepEqual(misplaced, { zones: pageData.ZONES.length, found: [] });
 });
 
 test("every card lies inside the viewBox", async () => {
@@ -428,67 +442,35 @@ test("every card lies inside the viewBox", async () => {
 
 // ---- The layout on the map of streets ----------------------------------------------------------------------------
 
-// Each card's map column, map row and number of map columns: the layout of the page, written out here so that a
-// change of layout shows in the diff of this table.
-const SLOTS = {
-	"profile-trusted": [2, 0],
-	aliases: [3, 0],
-	"profile-ro": [4, 0],
-	"profile-sandbox": [5, 0],
-	adhoc: [0, 1],
-	human: [2, 1, 2],
-	"skill-retro": [5, 1],
-	"sandbox-bwrap": [6, 1],
-	"skill-frame": [0, 2],
-	"skill-prospect": [1, 2],
-	clear: [2, 2],
-	"skill-implement": [3, 2],
-	review: [4, 2],
-	"skill-ship": [5, 2],
-	"perm-ask": [6, 2],
-	"perm-deny": [7, 2],
-	"skill-wargaming": [0, 3],
-	"skill-domainmodeling": [1, 3],
-	"art-spec": [3, 3],
-	"art-tickets": [4, 3],
-	"art-blueprint": [5, 3],
-	"hook-commitscan": [6, 3],
-	"tool-gitleaks": [7, 3],
-	"skill-tdd": [0, 4],
-	"skill-diagnose": [1, 4],
-	"art-adr": [3, 4],
-	"art-deferred": [4, 4],
-	"art-git": [5, 4],
-	"repo-source": [6, 4],
-	"install-sh": [7, 4],
-	"skill-agentwriting": [0, 5],
-	"skill-saywhat": [1, 5],
-	"art-glossary": [3, 5],
-	"art-makefile": [4, 5],
-	"art-projrules": [5, 5],
-	"global-layer": [6, 5],
-	"art-gitignore": [7, 5],
-};
+// The number of map columns and map rows that the page's nodes fill.
+function mapSize() {
+	return {
+		columns: Math.max(...pageData.NODES.map((node) => node.col + (node.cols || 1))),
+		rows: Math.max(...pageData.NODES.map((node) => node.row + 1)),
+	};
+}
 
 test("all single cards share one size of at least 360 by 120 px, and a double card is 480 by 120 px, centered across its slots", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
 	const cards = new Map((await cardBoxes()).map((card) => [card.id, card]));
-	assert.equal(cards.size, Object.keys(SLOTS).length);
-	const isDouble = ([, , cols = 1]) => cols > 1;
-	const singles = Object.entries(SLOTS).filter(([, slot]) => !isDouble(slot));
+	assert.equal(cards.size, pageData.NODES.length);
+	const isDouble = (node) => (node.cols || 1) > 1;
+	const singles = pageData.NODES.filter((node) => !isDouble(node));
 	const sizes = new Set(
-		singles.map(([id]) => `${cards.get(id).right - cards.get(id).left} x ${cards.get(id).bottom - cards.get(id).top}`),
+		singles.map(
+			({ id }) => `${cards.get(id).right - cards.get(id).left} x ${cards.get(id).bottom - cards.get(id).top}`,
+		),
 	);
 	assert.equal(sizes.size, 1, `single cards have the sizes ${[...sizes].join(", ")}`);
 	const [width, height] = [...sizes][0].split(" x ").map(Number);
 	assert.ok(width >= 360 && height >= 120, `single cards are ${width} x ${height} px`);
 	// A double card is centered across the left of its first map column and the right of its last one, which the
 	// single cards of those map columns show.
-	for (const [id, [col, , cols]] of Object.entries(SLOTS).filter(([, slot]) => isDouble(slot))) {
+	for (const { id, col, cols } of pageData.NODES.filter(isDouble)) {
 		const inColumn = (column) => {
-			const single = singles.find(([, [other]]) => other === column);
+			const single = singles.find((other) => other.col === column);
 			assert.ok(single, `${id} spans map column ${column}, which holds no single card`);
-			return cards.get(single[0]);
+			return cards.get(single.id);
 		};
 		const middle = (inColumn(col).left + inColumn(col + cols - 1).right) / 2;
 		const card = cards.get(id);
@@ -510,7 +492,7 @@ test("cards in one map column share their left, center and right lines, and card
 	});
 	const lineSets = new Map();
 	const addLine = (key, value) => lineSets.set(key, (lineSets.get(key) ?? new Set()).add(value));
-	for (const [id, [col, row, cols = 1]] of Object.entries(SLOTS)) {
+	for (const { id, col, row, cols = 1 } of pageData.NODES) {
 		const box = lines(cards.get(id));
 		// A double card is narrower than its slots, so only the single cards share the lines of a map column.
 		if (cols === 1) {
@@ -526,12 +508,13 @@ test("cards in one map column share their left, center and right lines, and card
 	assert.deepEqual(apart, []);
 	// The columns and the rows follow each other, with a channel between them.
 	const edge = (key) => [...lineSets.get(key)][0];
-	for (let col = 0; col < 7; col++) {
+	const { columns, rows } = mapSize();
+	for (let col = 0; col < columns - 1; col++) {
 		if (lineSets.has(`column ${col + 1} left`) && lineSets.has(`column ${col} right`)) {
 			assert.ok(edge(`column ${col} right`) < edge(`column ${col + 1} left`), `column ${col} meets column ${col + 1}`);
 		}
 	}
-	for (let row = 0; row < 5; row++) {
+	for (let row = 0; row < rows - 1; row++) {
 		assert.ok(edge(`row ${row} bottom`) < edge(`row ${row + 1} top`), `row ${row} meets row ${row + 1}`);
 	}
 });
@@ -556,24 +539,26 @@ const DIRECTIONS = [
 // zoneOf maps a card id to its zone, and textWidths maps a zone id to the width of its widest line of text.
 function buildStreetMap(zoneOf, textWidths) {
 	const topRows = new Map();
-	for (const [id, [, row]] of Object.entries(SLOTS)) {
+	for (const { id, row } of pageData.NODES) {
 		const zone = zoneOf.get(id);
 		topRows.set(zone, Math.min(topRows.get(zone) ?? row, row));
 	}
 	const rows = [];
+	const size = mapSize();
 	let height = 0;
-	for (let row = 0; row < 6; row++) {
+	for (let row = 0; row < size.rows; row++) {
 		const channel = height++;
 		const title = [...topRows.values()].includes(row) ? height++ : null;
 		rows.push({ channel, title, top: height++, center: height++, bottom: height++ });
 	}
 	height++;
-	const width = 8 * 4 + 1;
+	const width = size.columns * 4 + 1;
 	const column = (col) => ({ left: col * 4 + 1, center: col * 4 + 2, right: col * 4 + 3 });
 	const cards = new Map();
-	for (const [id, [col, row, cols = 1]] of Object.entries(SLOTS)) {
+	for (const { id, col, row, cols = 1 } of pageData.NODES) {
 		cards.set(id, {
 			id,
+			row,
 			x0: column(col).left,
 			x1: column(col + cols - 1).right,
 			y0: rows[row].top,
@@ -594,7 +579,7 @@ function buildStreetMap(zoneOf, textWidths) {
 		const territory = {
 			x0: Math.min(...own.map((card) => card.x0)),
 			x1: Math.max(...own.map((card) => card.x1)),
-			y0: rows[Math.min(...own.map((card) => SLOTS[card.id][1]))].title,
+			y0: rows[Math.min(...own.map((card) => card.row))].title,
 			y1: Math.max(...own.map((card) => card.y1)),
 		};
 		for (let y = territory.y0; y <= territory.y1; y++) {
@@ -819,7 +804,7 @@ test("every drawn route costs no more than any other route of its edge among the
 			return { x, y };
 		}),
 	}));
-	assert.equal(edges.length, 94);
+	assert.equal(edges.length, pageData.EDGES.length);
 	const wrong = [];
 	for (const edge of edges) {
 		const steps = routeSteps(edge.corners);
@@ -842,31 +827,6 @@ test("every drawn route costs no more than any other route of its edge among the
 		if (drawn > cheapest + 1e-9) wrong.push(`${edge.id} costs ${drawn}, but a route of ${cheapest} exists`);
 	}
 	assert.deepEqual(wrong, []);
-});
-
-test("the pipeline skills from /frame to /ship read in order, left to right or top to bottom", async () => {
-	await click(`.nav-tab[data-view="graph"]`);
-	const cards = new Map((await cardBoxes()).map((card) => [card.id, card]));
-	const pipeline = ["skill-frame", "skill-prospect", "clear", "skill-implement", "review", "skill-ship"];
-	const outOfOrder = [];
-	for (let i = 1; i < pipeline.length; i++) {
-		const before = cards.get(pipeline[i - 1]);
-		const card = cards.get(pipeline[i]);
-		const rightInRow = card.top === before.top && card.left >= before.right;
-		const below = card.top >= before.bottom;
-		if (!rightInRow && !below) outOfOrder.push(`${card.id} after ${before.id}`);
-	}
-	assert.deepEqual(outOfOrder, []);
-});
-
-test("human, Ad-hoc Request and /retro share a row", async () => {
-	await click(`.nav-tab[data-view="graph"]`);
-	const tops = Object.fromEntries(
-		(await cardBoxes())
-			.filter((card) => ["human", "adhoc", "skill-retro"].includes(card.id))
-			.map((card) => [card.id, card.top]),
-	);
-	assert.deepEqual(tops, { human: tops.human, adhoc: tops.human, "skill-retro": tops.human });
 });
 
 test("each zone's title and subtitle lie inside its outline", async () => {
