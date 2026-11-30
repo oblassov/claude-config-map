@@ -1649,7 +1649,7 @@
 						badge: "USER-INVOKED",
 						title: "/retro",
 						subtitle: "After-action review of a session & its commits",
-						meta: "disable-model-invocation: true · loads agent-writing",
+						meta: "disable-model-invocation: true · loads agent-writing and wargaming",
 						path: "skills/retro/SKILL.md",
 						col: 5,
 						row: 1,
@@ -1667,7 +1667,7 @@
 						type: "workflow",
 						badge: "USER-INVOKED",
 						title: "/frame",
-						subtitle: "Wargames the what -> .scratch/spec.md",
+						subtitle: "Wargames the what into .scratch/spec.md",
 						meta: "disable-model-invocation: true · no code or test",
 						path: "skills/frame/SKILL.md",
 						col: 0,
@@ -1794,7 +1794,7 @@
 						type: "utility",
 						badge: "MODEL-INVOKED",
 						title: "diagnose",
-						subtitle: "Feedback loop -> minimise -> ≤5 hypotheses -> fix",
+						subtitle: "Feedback loop, minimise, up to 5 hypotheses, fix",
 						meta: "Model-invoked · trigger-only description",
 						path: "skills/diagnose/SKILL.md",
 						col: 1,
@@ -1804,7 +1804,7 @@
 						rules: [
 							"Triggers: unknown bug/test failure/unexpected behaviour, flaky test/build, regression, fix without reproduction, or function about to gain one more special case.",
 							"States 1 bug sentence; builds a loop with the project&rsquo;s own test runner (<code>make test</code> for a build failure) and minimises. Fails every run: the loop is ready. Fails sometimes: 20 or more runs. Used to work: <code>git bisect run</code>.",
-							"Shows ≤5 ranked hypotheses; uses <code>DIAGNOSE:</code> tagged logs; reverts ALL experiments before showing root cause + smallest fix and waiting.",
+							"Shows ≤5 ranked hypotheses; uses <code>DIAGNOSE:</code> tagged logs; reverts every experiment first, then shows the root cause and the smallest fix at the cause, and changes production code only once the user approves the fix.",
 							"Keeps named regression test, verifies zero <code>DIAGNOSE:</code> lines remain, runs <code>make test</code>. Stops when the hypotheses run out and reports what was ruled out and the next experiment—never guess-edits production code.",
 						],
 					},
@@ -1834,7 +1834,7 @@
 						badge: "MODEL-INVOKED",
 						title: "agent-writing",
 						subtitle: "Rules for writing skills, CLAUDE.md & rule files",
-						meta: "5-item pre-save check · no model/effort",
+						meta: "7-item check before saving · no model/effort",
 						path: "skills/agent-writing/SKILL.md",
 						col: 0,
 						row: 5,
@@ -1863,6 +1863,8 @@
 							"Triggers: any idea stress-tested with the user against the available resources and the project state, to shape a target into a goal. <code>/frame</code>, <code>/advance</code> and <code>/inspect</code> load it for their rounds.",
 							"Finds every fact itself in the code, the docs and the history, and asks the user only for decisions: behaviour, edge cases, failure handling, scope and names.",
 							"Asks the whole frontier of open decisions in one round. Each question is numbered, has a bold title and is worded so that &ldquo;yes&rdquo; accepts the recommendation, which comes with a one-line reason.",
+							"Draws the tree in every round, in the shape of the <code>tree</code> command, and marks each decision open, direction chosen, complete, deferred or dropped.",
+							"Debriefs before anything is written: shows the fully expanded tree and maps each decision to the destination the calling skill gives.",
 							"Answers each challenge with evidence and its source, changes the recommendation when the evidence favours the user, and stops when every decision has an answer or a recorded default.",
 						],
 					},
@@ -1892,7 +1894,7 @@
 						type: "utility",
 						badge: "MODEL-INVOKED",
 						title: "tdd",
-						subtitle: "Red -> green -> refactor at a seam",
+						subtitle: "Red, green, refactor at a seam",
 						meta: "trigger-only description",
 						path: "skills/tdd/SKILL.md",
 						col: 0,
@@ -2033,7 +2035,7 @@
 						col: 5,
 						row: 5,
 						summary:
-							"Repository-specific constraints, path-scoped rules, and local .claude/settings.json. Its CLAUDE.md and rules may complement Global CLAUDE.md, but never override or contradict it.",
+							"Repository-specific constraints, path-scoped rules, and local .claude/settings.json. Its CLAUDE.md and rules may complement Global CLAUDE.md, but must never override or contradict it.",
 						rules: [
 							"<code>CLAUDE.md</code> orders: never touch live config dir; source <code>tests/lib.sh</code>; only <code>git</code>/<code>jq</code> (+<code>gitleaks</code>) in shipped scripts; reread shipped files for tool names; edit <code>ask</code>-guarded files via file tools only.",
 							"Claude Code's default sandbox denies in-session writes to <code>.claude/settings.json</code> (show exact edit to the user); skipped by <code>claude-sandbox</code>.",
@@ -2189,7 +2191,7 @@
 						rules: [
 							"Merges <code>settings.snippet.json</code> into <code>settings.json</code> via <code>jq</code>: objects merge key-by-key, arrays union via <code>index([$x])</code>, other values replace.",
 							"Copies <code>skills/*/SKILL.md</code> dirs and <code>hooks/commit-scan</code> (<code>chmod 755</code>); backs up differing <code>CLAUDE.md</code> as <code>CLAUDE.md.bak</code>; removes nothing.",
-							"Adds the line <code>.scratch/</code> to git's global ignore file when it lacks it: the file <code>core.excludesFile</code> names, or else <code>${XDG_CONFIG_HOME:-$HOME/.config}/git/ignore</code>.",
+							"Adds the line <code>.scratch/</code> to git's global ignore file when it lacks it: the file <code>core.excludesFile</code> names, read with <code>git config --global --includes</code> so that an included file counts, or else <code>${XDG_CONFIG_HOME:-$HOME/.config}/git/ignore</code>. Exit 1 means the key is unset, and any other failure stops the install before it writes.",
 							"Tested safely by pointing <code>CLAUDE_CONFIG_DIR</code> at a temporary directory.",
 						],
 					},
@@ -2226,7 +2228,7 @@
 						summary:
 							"Git's global ignore file gains the line .scratch/, so the skills' working files never enter a commit in any repository (claude-config README).",
 						rules: [
-							"The file is the one <code>core.excludesFile</code> names, or else <code>${XDG_CONFIG_HOME:-$HOME/.config}/git/ignore</code>.",
+							"The file is the one <code>core.excludesFile</code> names, read with <code>git config --global --includes</code> so that an included file counts, or else <code>${XDG_CONFIG_HOME:-$HOME/.config}/git/ignore</code>.",
 							"<code>install.sh</code> adds <code>.scratch/</code> only when the file lacks that line, on a line of its own, and creates the file and its folder when they are missing.",
 							"Part of the global layer (claude-config GLOSSARY.md, Global layer). Tested by <code>tests/install.test.sh</code> (11 assertions).",
 						],
@@ -3017,7 +3019,7 @@
 						cat: "install",
 						label: "complements, never overrides",
 						detail:
-							"Line 1 of CLAUDE.global.md: a project's CLAUDE.md or .claude/rules/ may complement the global instructions, but never override or contradict them. Project settings merge with global settings, so a global deny or ask rule still applies. (claude-config GLOSSARY.md, Project layer)",
+							"Line 1 of CLAUDE.global.md: a project's CLAUDE.md or .claude/rules/ may complement the global instructions, but must never override or contradict them. Project settings merge with global settings, so a global deny or ask rule still applies. (claude-config GLOSSARY.md, Project layer)",
 					},
 					{
 						id: "global-layer-to-commitscan",
@@ -3417,7 +3419,7 @@
 							{
 								tag: "GIT IGNORE",
 								title: "install.sh adds .scratch/ to git's global ignore file",
-								desc: "install.sh reads core.excludesFile, or else uses ${XDG_CONFIG_HOME:-$HOME/.config}/git/ignore, and appends the line .scratch/ when the file lacks it, creating the file and its folder when needed. The spec, the ticket and the deferred list then stay out of every commit in every repository.",
+								desc: "install.sh reads core.excludesFile with git config --global --includes, so a setting in an included file counts, or else uses ${XDG_CONFIG_HOME:-$HOME/.config}/git/ignore, and appends the line .scratch/ when the file lacks it, creating the file and its folder when needed. Exit 1 means the key is unset, and any other failure stops the install before it writes. The spec, the ticket and the deferred list then stay out of every commit in every repository.",
 								guardrail:
 									"Guardrail: A second install adds no second line, and an existing last line without a newline stays whole (tests/install.test.sh).",
 								nodes: ["install", "gitignore"],
@@ -3441,7 +3443,7 @@
 							{
 								tag: "PRECEDENCE",
 								title: "Project layer complements Global CLAUDE.md",
-								desc: "Line 1 of CLAUDE.global.md states precedence up front: a project's CLAUDE.md and .claude/rules/ may complement Global CLAUDE.md, but never override or contradict it. Project settings merge with global settings, so a global deny or ask rule still applies (claude-config GLOSSARY.md, Project layer).",
+								desc: "Line 1 of CLAUDE.global.md states precedence up front: a project's CLAUDE.md and .claude/rules/ may complement Global CLAUDE.md, but must never override or contradict it. Project settings merge with global settings, so a global deny or ask rule still applies (claude-config GLOSSARY.md, Project layer).",
 								guardrail:
 									"Guardrail: To change .claude/settings.json, the agent shows the user the exact edit, because the sandbox denies the session's writes to it (claude-config CLAUDE.md).",
 								nodes: ["projrules", "global-layer"],
@@ -5933,7 +5935,7 @@
 					lines.push('  subgraph Z2["2. Main User-Steered Workflow"]');
 					lines.push('    user(("User<br/>Driver & Gatekeeper"))');
 					lines.push('    retro["/retro<br/>After-action review of a session & its commits"]');
-					lines.push('    frame["/frame<br/>Wargames the what -> .scratch/spec.md"]');
+					lines.push('    frame["/frame<br/>Wargames the what into .scratch/spec.md"]');
 					lines.push('    adv["/advance<br/>make test & lint, one commit, then the next ticket"]');
 					lines.push('    clr["/clear<br/>autoCompact: false · idleCompaction: true · autoMemory: false"]');
 					lines.push('    imp["/implement<br/>The ticket: brief, then test-first, left uncommitted"]');
@@ -5943,12 +5945,12 @@
 					lines.push("");
 					lines.push("  %% Zone 3: Side Loops & Utilities");
 					lines.push('  subgraph Z3["3. Side Loops & Utilities"]');
-					lines.push('    diag["diagnose (model-invoked)<br/>loop -> minimise -> ≤5 hypotheses -> fix"]');
+					lines.push('    diag["diagnose (model-invoked)<br/>loop, minimise, up to 5 hypotheses, fix"]');
 					lines.push('    swa["/say-what-again<br/>0 tools · ASD-STE100 plain English"]');
 					lines.push('    aw["agent-writing (model-invoked)<br/>skills · CLAUDE.md · .claude/rules"]');
 					lines.push('    war["wargaming (model-invoked)<br/>numbered rounds over a decision tree"]');
 					lines.push('    dm["domain-modeling (model-invoked)<br/>GLOSSARY.md terms · decision records"]');
-					lines.push('    tdd["tdd (model-invoked)<br/>red -> green -> refactor at a seam"]');
+					lines.push('    tdd["tdd (model-invoked)<br/>red, green, refactor at a seam"]');
 					lines.push("  end");
 					lines.push("");
 					lines.push("  %% Zone 4: Project Layer & State Artifacts");
