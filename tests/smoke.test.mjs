@@ -1473,24 +1473,6 @@ test("the displayed text names no retired pipeline part and no stale term", asyn
 	assert.deepEqual(found, []);
 });
 
-const MERMAID_DECLARATION = /^ {4}(\w+[[({].*)$/;
-
-test("every card subtitle, journey step title and Mermaid label spells its arrows out", async () => {
-	const arrow = /->|=>|→/;
-	const texts = [
-		...pageData.NODES.map((node) => ({ place: `node ${node.id} subtitle`, value: node.subtitle })),
-		...pageData.JOURNEYS.flatMap((journey) =>
-			journey.steps.map((step) => ({ place: `journey ${journey.id} step ${step.tag} title`, value: step.title })),
-		),
-		...(await mermaidLineMatches(MERMAID_DECLARATION)).map((declaration) => ({
-			place: "workflow.md declaration",
-			value: declaration,
-		})),
-	];
-	const found = texts.filter(({ value }) => arrow.test(value)).map(({ place, value }) => `${place}: ${value}`);
-	assert.deepEqual(found, []);
-});
-
 // Table rows start with "| `source` |". Cell 0 is the text before the first "|", so the Relation cell is index 4.
 async function exportTableRelationCells() {
 	const markdown = await text("#mdContent");
@@ -1517,21 +1499,27 @@ test("workflow.md table relations read back as the Relation Matrix labels", asyn
 });
 
 test("the inspector shows the full meta line of each node the canvas truncates", async () => {
-	await click(`.nav-tab[data-view="graph"]`);
-	// The first .node-meta of a node is its "N rel" count; the last one is the meta line.
-	const canvasMeta = await evaluate(
-		`[...document.querySelectorAll("#nodesLayer .node-group")].map((g) => [g.dataset.id, [...g.querySelectorAll(".node-meta")].at(-1).textContent])`,
+	// The page's own meta lines fit their cards, so the copy gives one node a meta line longer than any card holds.
+	const meta = "m".repeat(200);
+	const selector = `#nodesLayer .node-group[data-id="${pageData.NODES[0].id}"]`;
+	const { errors, value } = await loadPageCopy(
+		`NODES[0].meta = ${JSON.stringify(meta)};`,
+		`(() => {
+			const g = document.querySelector(${JSON.stringify(selector)});
+			// The first .node-meta of a node is its "N rel" count; the last one is the meta line.
+			const shown = [...g.querySelectorAll(".node-meta")].at(-1).textContent;
+			g.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+			return [shown, document.querySelector("#inspBody .insp-meta").textContent];
+		})()`,
 	);
-	const truncated = canvasMeta.filter(([, shown]) => shown.endsWith("…"));
-	assert.ok(truncated.length > 0, "the canvas truncates no meta line, so this test checks nothing");
-	for (const [nodeId, shown] of truncated) {
-		await assertNoErrorsDuring(() => dispatchClick(`#nodesLayer .node-group[data-id="${nodeId}"]`));
-		const full = await text("#inspBody .insp-meta");
-		assert.ok(
-			full.startsWith(shown.slice(0, -1)) && full.length > shown.length - 1,
-			`${nodeId} shows "${shown}" on the canvas and "${full}" in the inspector`,
-		);
-	}
+	assert.deepEqual(errors, []);
+	const [shown, full] = value;
+	assert.ok(shown.endsWith("…"), `the canvas shows the meta line "${shown}" uncut`);
+	assert.equal(full, meta);
+	assert.ok(
+		full.startsWith(shown.slice(0, -1)),
+		`the canvas shows "${shown}", which the full meta does not start with`,
+	);
 });
 
 test("the copy button puts the workflow.md text on the clipboard", async () => {

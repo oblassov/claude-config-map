@@ -9,7 +9,8 @@ One box in the diagram: a file, profile, skill, artifact or other part of `claud
 of `NODES` with an `id`, a `zone` and a **Node type**, and fills a **Slot** of the **Map**.
 
 - **Avoid:** "component" (the screen uses it as a label: the overview line's "components" and the edge
-  inspector heading "Connected Components", which lists the edge's two nodes).
+  inspector heading "Connected Components", which lists the edge's two nodes), and "element", the C4 model's word
+  for a node.
 
 ## Node type
 
@@ -24,7 +25,8 @@ A directed connection from one **Node** to another: an entry of `EDGES` with an 
 `aliases-to-ro`), `from`, `to`, a **Category**, a `label` and a `detail`. At most one edge runs from one node to
 another.
 
-- **Avoid:** "relation" (the screen shows it as a label, for example the stats badge's "relations" and "Outgoing Relations").
+- **Avoid:** "relation" (the screen shows it as a label, for example the stats badge's "relations" and "Outgoing
+  Relations"), and "relationship", the C4 model's word for an edge.
 
 ## Category
 
