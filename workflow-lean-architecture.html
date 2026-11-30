@@ -1542,8 +1542,7 @@
 					},
 				];
 
-				// Each node fills one slot of the map, given by its map column col and its map row row. Human is the only
-				// double card, and fills two neighbouring slots of its map row: it has cols: 2.
+				// Each node fills one slot of the map, given by its map column col and its map row row.
 				const NODES = [
 					// --- ZONE 1: Entry Profiles ---
 					{
@@ -1635,7 +1634,6 @@
 						path: "CLAUDE.global.md § Steering",
 						col: 2,
 						row: 1,
-						cols: 2,
 						summary:
 							"The central steering authority. Answers the wargaming rounds, approves the spec, the blueprint and the tickets, each brief, diagnosis fixes, Makefile edits, commits and pushes, and runs the offline install.",
 						rules: [
@@ -3578,7 +3576,7 @@
 
 				// The line indices of every map column and map row, and a name for every line index.
 				function buildLines(nodes, zones) {
-					const slotCols = Math.max(...nodes.map((n) => n.col + (n.cols || 1)));
+					const slotCols = Math.max(...nodes.map((n) => n.col + 1));
 					const slotRows = Math.max(...nodes.map((n) => n.row + 1));
 					const titleRows = new Set();
 					for (const z of zones) {
@@ -3617,7 +3615,7 @@
 					return {
 						id: node.id,
 						x0: lines.cols[node.col].left,
-						x1: lines.cols[node.col + (node.cols || 1) - 1].right,
+						x1: lines.cols[node.col].right,
 						y0: lines.rows[node.row].top,
 						y1: lines.rows[node.row].bottom,
 					};
@@ -3761,7 +3759,6 @@
 				// CROSSING_INTERSECTIONS.
 				const INTERSECTION_WEIGHT = 1000;
 				const TURN_INTERSECTIONS = 8;
-				const DOUBLE_SIDE_INTERSECTIONS = 2;
 				const SIDE_PORT_INTERSECTIONS = 0.25;
 				const REROUTE_ROUNDS = 10;
 				const CROSSING_INTERSECTIONS = 1;
@@ -3771,7 +3768,7 @@
 
 				// What an end on a left or right side of a card adds to a route's cost for each port that the other routes
 				// already hold on that side: a side with many ports makes its card taller, and the busiest card sets the
-				// height of all single cards. sideUses counts the ports of each side, by node id and side.
+				// height of all cards. sideUses counts the ports of each side, by node id and side.
 				function portCost(sideUses, node, side) {
 					return side % 2 === 1 ? SIDE_PORT_WEIGHT * (sideUses.get(`${node.id} ${side}`) || 0) : 0;
 				}
@@ -3786,14 +3783,6 @@
 						const key = `${node.id} ${side}`;
 						sideUses.set(key, (sideUses.get(key) || 0) + delta);
 					}
-				}
-
-				// What an end on a side of a card adds to a route's cost. A double card has its top and bottom ports on
-				// the center of its two slots and the channel between them, and a route that lands there passes the
-				// intersections of both slots on its way. The left and right sides of a double card cost
-				// DOUBLE_SIDE_INTERSECTIONS more, which makes its top and bottom that much cheaper by comparison.
-				function endCost(node, side) {
-					return (node.cols || 1) > 1 && side % 2 === 1 ? DOUBLE_SIDE_INTERSECTIONS * INTERSECTION_WEIGHT : 0;
 				}
 
 				class MinHeap {
@@ -3864,7 +3853,7 @@
 					for (let side = 0; side < 4; side++) {
 						const start = sideCenter(from, side);
 						const state = (start.y * width + start.x) * 4 + side;
-						cost[state] = endCost(fromNode, side) + portCost(sideUses, fromNode, side);
+						cost[state] = portCost(sideUses, fromNode, side);
 						queue.push(cost[state], state);
 					}
 					while (queue.size > 0) {
@@ -3873,10 +3862,7 @@
 						if (state >= stateCount) {
 							const route = buildRoute(map, from, goals, prev, state);
 							const endCosts =
-								endCost(fromNode, route.from.side) +
-								endCost(toNode, route.to.side) +
-								portCost(sideUses, fromNode, route.from.side) +
-								portCost(sideUses, toNode, route.to.side);
+								portCost(sideUses, fromNode, route.from.side) + portCost(sideUses, toNode, route.to.side);
 							route.endCosts = endCosts;
 							route.cost = stateCost;
 							route.crossings =
@@ -3902,7 +3888,7 @@
 										0,
 									);
 							const goal = goals.findIndex((g) => g.x === nx && g.y === ny);
-							if (goal >= 0) nextCost += endCost(toNode, goal) + portCost(sideUses, toNode, goal);
+							if (goal >= 0) nextCost += portCost(sideUses, toNode, goal);
 							if (goal < 0 && isIntersection(map, nx, ny)) nextCost += INTERSECTION_WEIGHT;
 							const target = goal >= 0 ? stateCount + goal : (ny * width + nx) * 4 + next;
 							if (nextCost < cost[target]) {
@@ -4024,8 +4010,6 @@
 						);
 					}
 					return (
-						endCost(fromNode, route.from.side) +
-						endCost(toNode, route.to.side) +
 						portCost(sideUses, fromNode, route.from.side) +
 						portCost(sideUses, toNode, route.to.side) +
 						route.length * INTERSECTION_WEIGHT +
@@ -4531,7 +4515,7 @@
 					return { positions, bands, total: positions[last] + bands[last].hi + OUTER_MARGIN };
 				}
 
-				// The size of every single card: as large as the narrowest card, its longest text and the lane of its
+				// The size of every card: as large as the narrowest card, its longest text and the lane of its
 				// farthest port need. A port is the lane of an edge's first or last run, on the center line of a card side.
 				function cardSize(runsByEdge, kinds, textWidth) {
 					const need = { x: MIN_CARD_WIDTH, y: MIN_CARD_HEIGHT };
@@ -4574,9 +4558,6 @@
 
 				// The corners of a drawn path are rounded by quarter circles of this radius.
 				const CORNER_RADIUS = 10;
-
-				// A double card is drawn this wide, centered across its two slots and the channel between them.
-				const DOUBLE_CARD_WIDTH = 480;
 
 				// An edge runs straight for at least this far, from a card to its first corner or from its last corner to a
 				// card. The arc of a corner starts CORNER_RADIUS before it, and the arrowhead needs 30 px of straight line before
@@ -4651,12 +4632,10 @@
 					const [xs, ys] = [layoutX.positions, layoutY.positions];
 					for (const n of NODES) {
 						const card = map.cards.get(n.id);
-						const slotsWidth = xs[card.x1] - xs[card.x0];
-						const w = (n.cols || 1) > 1 ? DOUBLE_CARD_WIDTH : slotsWidth;
 						Object.assign(n, {
-							x: xs[card.x0] + (slotsWidth - w) / 2,
+							x: xs[card.x0],
 							y: ys[card.y0],
-							w,
+							w: xs[card.x1] - xs[card.x0],
 							h: ys[card.y1] - ys[card.y0],
 						});
 					}

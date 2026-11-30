@@ -153,6 +153,7 @@ before(async () => {
 });
 
 async function loadPage(url) {
+	/** @type {() => void} */
 	let stopListening;
 	const loaded = new Promise((resolve) => {
 		stopListening = devtools.on((msg) => msg.method === "Page.loadEventFired" && resolve());
@@ -231,7 +232,7 @@ test("the page reports two zones whose slots overlap", async () => {
 	const firstZone = pageData.ZONES[0].id;
 	const other = pageData.NODES.find((n) => n.zone !== firstZone);
 	const errors = await loadPageWithData(
-		`NODES.push({ ...NODES[0], id: "added-node", zone: "${firstZone}", col: ${other.col}, row: ${other.row}, cols: 1 });`,
+		`NODES.push({ ...NODES[0], id: "added-node", zone: "${firstZone}", col: ${other.col}, row: ${other.row} });`,
 	);
 	const expected = `zones "${firstZone}" and "${other.zone}" share a slot`;
 	assert.ok(errors.includes(expected), `no "${expected}" among:\n${errors.join("\n")}`);
@@ -445,38 +446,19 @@ test("every card lies inside the viewBox", async () => {
 // The number of map columns and map rows that the page's nodes fill.
 function mapSize() {
 	return {
-		columns: Math.max(...pageData.NODES.map((node) => node.col + (node.cols || 1))),
+		columns: Math.max(...pageData.NODES.map((node) => node.col + 1)),
 		rows: Math.max(...pageData.NODES.map((node) => node.row + 1)),
 	};
 }
 
-test("all single cards share one size of at least 360 by 120 px, and a double card is 480 by 120 px, centered across its slots", async () => {
+test("every card shares one size of at least 360 by 120 px", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
-	const cards = new Map((await cardBoxes()).map((card) => [card.id, card]));
-	assert.equal(cards.size, pageData.NODES.length);
-	const isDouble = (node) => (node.cols || 1) > 1;
-	const singles = pageData.NODES.filter((node) => !isDouble(node));
-	const sizes = new Set(
-		singles.map(
-			({ id }) => `${cards.get(id).right - cards.get(id).left} x ${cards.get(id).bottom - cards.get(id).top}`,
-		),
-	);
-	assert.equal(sizes.size, 1, `single cards have the sizes ${[...sizes].join(", ")}`);
+	const cards = await cardBoxes();
+	assert.equal(cards.length, pageData.NODES.length);
+	const sizes = new Set(cards.map((card) => `${card.right - card.left} x ${card.bottom - card.top}`));
+	assert.equal(sizes.size, 1, `cards have the sizes ${[...sizes].join(", ")}`);
 	const [width, height] = [...sizes][0].split(" x ").map(Number);
-	assert.ok(width >= 360 && height >= 120, `single cards are ${width} x ${height} px`);
-	// A double card is centered across the left of its first map column and the right of its last one, which the
-	// single cards of those map columns show.
-	for (const { id, col, cols } of pageData.NODES.filter(isDouble)) {
-		const inColumn = (column) => {
-			const single = singles.find((other) => other.col === column);
-			assert.ok(single, `${id} spans map column ${column}, which holds no single card`);
-			return cards.get(single.id);
-		};
-		const middle = (inColumn(col).left + inColumn(col + cols - 1).right) / 2;
-		const card = cards.get(id);
-		assert.deepEqual([card.right - card.left, card.bottom - card.top], [480, 120], `${id} is not 480 x 120 px`);
-		assert.ok(Math.abs((card.left + card.right) / 2 - middle) < 0.5, `${id} is not centered across its slots`);
-	}
+	assert.ok(width >= 360 && height >= 120, `cards are ${width} x ${height} px`);
 });
 
 test("cards in one map column share their left, center and right lines, and cards in one map row their top, center and bottom lines", async () => {
@@ -492,14 +474,11 @@ test("cards in one map column share their left, center and right lines, and card
 	});
 	const lineSets = new Map();
 	const addLine = (key, value) => lineSets.set(key, (lineSets.get(key) ?? new Set()).add(value));
-	for (const { id, col, row, cols = 1 } of pageData.NODES) {
+	for (const { id, col, row } of pageData.NODES) {
 		const box = lines(cards.get(id));
-		// A double card is narrower than its slots, so only the single cards share the lines of a map column.
-		if (cols === 1) {
-			addLine(`column ${col} left`, box.left);
-			addLine(`column ${col} right`, box.right);
-			addLine(`column ${col} center`, box.centerX);
-		}
+		addLine(`column ${col} left`, box.left);
+		addLine(`column ${col} right`, box.right);
+		addLine(`column ${col} center`, box.centerX);
 		addLine(`row ${row} top`, box.top);
 		addLine(`row ${row} center`, box.centerY);
 		addLine(`row ${row} bottom`, box.bottom);
@@ -522,10 +501,9 @@ test("cards in one map column share their left, center and right lines, and card
 // ---- The cost of a route, searched on a rebuilt map of streets ---------------------------------------------------
 
 // The cost of a route, in intersections: 1 for each intersection it passes, 8 for each turn, 1 for each crossing with a
-// route of an edge that shares a card, once for each card they share, 2 for each end on the left or right side of the
-// double card, and a quarter for each port that the other routes hold on the left or right side of an end.
+// route of an edge that shares a card, once for each card they share, and a quarter for each port that the other routes
+// hold on the left or right side of an end.
 const TURN_COST = 8;
-const DOUBLE_CARD_SIDE_COST = 2;
 const PORT_COST = 0.25;
 const DIRECTIONS = [
 	{ dx: 0, dy: -1 },
@@ -555,15 +533,14 @@ function buildStreetMap(zoneOf, textWidths) {
 	const width = size.columns * 4 + 1;
 	const column = (col) => ({ left: col * 4 + 1, center: col * 4 + 2, right: col * 4 + 3 });
 	const cards = new Map();
-	for (const { id, col, row, cols = 1 } of pageData.NODES) {
+	for (const { id, col, row } of pageData.NODES) {
 		cards.set(id, {
 			id,
 			row,
 			x0: column(col).left,
-			x1: column(col + cols - 1).right,
+			x1: column(col).right,
 			y0: rows[row].top,
 			y1: rows[row].bottom,
-			double: cols > 1,
 		});
 	}
 	const cardAt = new Array(width * height).fill(null);
@@ -699,10 +676,7 @@ function routeCost(edge, steps, others) {
 		[edge.to, steps[steps.length - 1]],
 	]) {
 		const side = sideOfEnd(map.cards.get(card), point);
-		if (side % 2 === 1) {
-			cost += map.cards.get(card).double ? DOUBLE_CARD_SIDE_COST : 0;
-			cost += PORT_COST * (others.ports.get(`${card} ${side}`) ?? 0);
-		}
+		if (side % 2 === 1) cost += PORT_COST * (others.ports.get(`${card} ${side}`) ?? 0);
 	}
 	return cost;
 }
@@ -746,10 +720,7 @@ function cheapestRouteCost(edge, others, zoneOf) {
 		}
 		return top;
 	};
-	const endCost = (card, side) =>
-		side % 2 === 1
-			? (card.double ? DOUBLE_CARD_SIDE_COST : 0) + PORT_COST * (others.ports.get(`${card.id} ${side}`) ?? 0)
-			: 0;
+	const endCost = (card, side) => (side % 2 === 1 ? PORT_COST * (others.ports.get(`${card.id} ${side}`) ?? 0) : 0);
 	for (let side = 0; side < 4; side++) {
 		const start = sideCenter(from, side);
 		push(endCost(from, side), start.x, start.y, side);
@@ -1060,7 +1031,7 @@ test("no run lies above an empty lane", async () => {
 	assert.deepEqual(floating, []);
 });
 
-// Each end of an edge lies on the border of its card, which for a double card is the narrower drawn card.
+// Each end of an edge lies on the border of its card.
 test("every edge starts and ends on the border of its card, within 1 px", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
 	const cards = new Map((await cardBoxes()).map((card) => [card.id, card]));

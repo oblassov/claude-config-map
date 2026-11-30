@@ -37,6 +37,9 @@ of the page that runs the statements `edit` on the data before `init()`, and ret
 `vscode-html-language-server` on `.html` files. After each edit it reports syntax errors in the inline CSS and
 JavaScript. It does not report undefined names, because it checks the script without type checking.
 
+`jsconfig.json` turns on type checking without strict mode for `tests/smoke.test.mjs` in the TypeScript language server
+of the `typescript-lsp` plugin, which reports type errors after each edit of the tests.
+
 - View: open the file in a browser, for example `xdg-open workflow-lean-architecture.html`.
 
 ## Architecture
@@ -52,14 +55,14 @@ searching for its banner. All views render from the data in sections 1 and 2:
 - `ZONES`: six zones, each with an `id`, a `title` and a `sub`. A zone has no position of its own: `zoneTerritory()`
   finds the rectangle of its slots from its nodes.
 - `NODES`: each node has `id`, `zone`, `type`, `badge`, `title`, `subtitle`, `meta`, `path`, its slot `col` and `row`,
-  `summary` and `rules`. human, the only double card, also has `cols: 2` and fills two slots of its row. At startup,
-  `layOutPage()` routes the edges, chooses the lanes and writes the pixel `x/y/w/h` of each node.
+  `summary` and `rules`. At startup, `layOutPage()` routes the edges, chooses the lanes and writes the pixel `x/y/w/h`
+  of each node.
 - `EDGES`: each edge has `id` (`e01`…), `from`, `to`, `cat`, `label` and `detail`.
 - `JOURNEYS`: five walkthroughs. Each step lists the node ids and edge ids it highlights.
 
-The pixels come from the routes, not from the data. All single cards share one size: at least 360 × 120 px, and as
-large as the busiest card side needs. human is drawn 480 px wide and as tall as the other cards. A channel is as wide
-as its lanes need, and wider where an edge drawn as one straight run crosses it, so that its label fits on the edge.
+The pixels come from the routes, not from the data. All cards share one size: at least 360 × 120 px, and as
+large as the busiest card side needs. A channel is as wide as its lanes need, and wider where an edge drawn as one
+straight run crosses it, so that its label fits on the edge.
 
 The four tabs share this data:
 
@@ -73,9 +76,9 @@ The four tabs share this data:
 
 ## Rules for changing the diagram data
 
-- Node layout is manual. Place a node by its slot, `col` and `row`: one card per slot, and human fills two. Edges run
-  only through channels and empty slots, so leave a slot empty where a street must pass. Make each zone wide enough for
-  its title and subtitle, which must lie inside its outline.
+- Node layout is manual. Place a node by its slot, `col` and `row`: one card per slot. Edges run only through
+  channels and empty slots, so leave a slot empty where a street must pass. Make each zone wide enough for its title and
+  subtitle, which must lie inside its outline.
 - An edge leaves and enters a card at the center of a side and follows streets: a card's side lines and center lines,
   the middle line of each channel and a zone's title street, which runs along its title row. The Map has a channel on
   all four sides. `routeEdges()` finds each route by its cost in intersections. The comment above `routeEdges()` and

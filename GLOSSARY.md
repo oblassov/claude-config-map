@@ -62,8 +62,7 @@ The arrangement of the cards in **Slot**s, by map column and map row. Node posit
 
 ## Slot
 
-One map column in one map row of the **Map**. A single card fills one slot. A double card fills two neighbouring slots
-of one map row and the **Channel** between them.
+One map column in one map row of the **Map**. A card fills one slot.
 
 ## Channel
 
