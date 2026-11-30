@@ -2242,7 +2242,8 @@
 						to: "ro",
 						cat: "flow",
 						label: "defines alias",
-						detail: "Defines claude-ro for zero-execution, read-only plan inspection of untrusted repos.",
+						detail:
+							"Defines claude-ro for zero-execution, read-only plan inspection of untrusted repos. (claude-config shell/claude-aliases.sh, claude-ro)",
 					},
 					{
 						id: "aliases-to-sandbox",
@@ -2251,7 +2252,7 @@
 						cat: "flow",
 						label: "defines _claude_sandbox",
 						detail:
-							"Defines claude-sandbox subshell function with scrubbed env, unset GH tokens, and strict sandbox JSON.",
+							"Defines claude-sandbox subshell function with scrubbed env, unset GH tokens, and strict sandbox JSON. (claude-config shell/claude-aliases.sh, _claude_sandbox)",
 					},
 					{
 						id: "user-to-trusted",
@@ -2259,7 +2260,8 @@
 						to: "trusted",
 						cat: "flow",
 						label: "launches claude",
-						detail: "Starts normal auto-mode + OS-sandboxed session inside a trusted repository.",
+						detail:
+							"Starts normal auto-mode + OS-sandboxed session inside a trusted repository. (claude-config README.md, Safety)",
 					},
 					{
 						id: "user-to-ro",
@@ -2267,7 +2269,8 @@
 						to: "ro",
 						cat: "flow",
 						label: "launches claude-ro",
-						detail: "Opens an untrusted repo in read-only plan mode with no commands, settings file, or MCP server.",
+						detail:
+							"Opens an untrusted repo in read-only plan mode with no commands, settings file, or MCP server. (claude-config README.md, Untrusted repositories)",
 					},
 					{
 						id: "user-to-sandbox",
@@ -2275,7 +2278,8 @@
 						to: "sandbox",
 						cat: "flow",
 						label: "launches claude-sandbox",
-						detail: "Opens an untrusted repo when commands must run inside strict OS sandbox containment.",
+						detail:
+							"Opens an untrusted repo when commands must run inside strict OS sandbox containment. (claude-config README.md, Untrusted repositories)",
 					},
 					{
 						id: "clear-to-implement",
@@ -2284,7 +2288,7 @@
 						cat: "flow",
 						label: "/implement the ticket",
 						detail:
-							"After /clear, the human runs /implement, which builds the ticket test-first from the ticket and the code alone and leaves it uncommitted (claude-config README pipeline).",
+							"After /clear, the human runs /implement, which builds the ticket test-first from the ticket and the code alone and leaves it uncommitted. (claude-config README.md, The pipeline)",
 					},
 					{
 						id: "user-to-adhoc",
@@ -2292,7 +2296,8 @@
 						to: "adhoc",
 						cat: "flow",
 						label: "direct request",
-						detail: "Questions or ad-hoc edits made without typing a slash command.",
+						detail:
+							"Questions or ad-hoc edits made without typing a slash command. (claude-config CLAUDE.global.md, Steering)",
 					},
 					{
 						id: "user-to-saywhat",
@@ -2300,7 +2305,8 @@
 						to: "saywhat",
 						cat: "flow",
 						label: "/say-what-again",
-						detail: "User-invoked request to restate the previous reply in ASD-STE100 plain technical English.",
+						detail:
+							"User-invoked request to restate the previous reply in ASD-STE100 plain technical English. (claude-config README.md, The pipeline)",
 					},
 					{
 						id: "saywhat-to-user",
@@ -2309,7 +2315,7 @@
 						cat: "flow",
 						label: "plain restatement",
 						detail:
-							"Zero-tool, read-only ASD-STE100 restatement adding/dropping nothing and keeping any closing question.",
+							"Zero-tool, read-only ASD-STE100 restatement adding/dropping nothing and keeping any closing question. (claude-config skills/say-what-again/SKILL.md, /say-what-again: restate the previous reply plainly)",
 					},
 					{
 						id: "adhoc-to-diagnose",
@@ -2318,7 +2324,7 @@
 						cat: "flow",
 						label: "auto-triggers",
 						detail:
-							"Model auto-loads diagnose on unknown bug/failure, flakiness, regression, unverified fix, or special-case creep.",
+							"Model auto-loads diagnose on unknown bug/failure, flakiness, regression, unverified fix, or special-case creep. (claude-config skills/diagnose/SKILL.md, description)",
 					},
 					{
 						id: "adhoc-to-tdd",
@@ -2327,7 +2333,7 @@
 						cat: "flow",
 						label: "auto-triggers",
 						detail:
-							"Model auto-loads tdd when a feature is built or a bug is fixed test-first, or when the human mentions red-green-refactor.",
+							"Model auto-loads tdd when a feature is built or a bug is fixed test-first, or when the human mentions red-green-refactor. (claude-config skills/tdd/SKILL.md, description)",
 					},
 					{
 						id: "adhoc-to-agentwriting",
@@ -2336,7 +2342,16 @@
 						cat: "flow",
 						label: "auto-triggers",
 						detail:
-							"Model auto-loads agent-writing when a skill, a CLAUDE.md or a .claude/rules/ file is written or edited, in any project.",
+							"Model auto-loads agent-writing when a skill, a CLAUDE.md or a .claude/rules/ file is written or edited, in any project. (claude-config skills/agent-writing/SKILL.md, description)",
+					},
+					{
+						id: "adhoc-to-wargaming",
+						from: "adhoc",
+						to: "wargaming",
+						cat: "flow",
+						label: "wargames prose changes",
+						detail:
+							"A change to prose alone, such as a skill or a CLAUDE.md, skips the pipeline and is wargamed first. (claude-config README.md, The pipeline)",
 					},
 					{
 						id: "frame-to-wargaming",
@@ -2345,7 +2360,7 @@
 						cat: "flow",
 						label: "loads",
 						detail:
-							"Loads wargaming and follows it: rounds of numbered questions about behaviour, edge cases, failure handling, scope and names.",
+							'Loads wargaming and follows it: rounds of numbered questions about behaviour, edge cases, failure handling, scope and names. (claude-config skills/frame/SKILL.md, 2. Wargame the "what")',
 					},
 					{
 						id: "frame-to-domainmodeling",
@@ -2354,7 +2369,7 @@
 						cat: "flow",
 						label: "loads",
 						detail:
-							"Loads domain-modeling and follows it to settle new glossary terms and decision records with the spec.",
+							'Loads domain-modeling and follows it to settle new glossary terms and decision records with the spec. (claude-config skills/frame/SKILL.md, 2. Wargame the "what")',
 					},
 					{
 						id: "implement-to-tdd",
@@ -2362,7 +2377,8 @@
 						to: "tdd",
 						cat: "flow",
 						label: "loads",
-						detail: "Loads tdd and builds the brief's test cases in order, one behaviour at a time.",
+						detail:
+							"Loads tdd and builds the brief's test cases in order, one behaviour at a time. (claude-config skills/implement/SKILL.md, 3. Build)",
 					},
 					{
 						id: "retro-to-agentwriting",
@@ -2370,7 +2386,17 @@
 						to: "agentwriting",
 						cat: "flow",
 						label: "loads",
-						detail: "Loads agent-writing, because it defines what earns a place in a skill or a CLAUDE.md.",
+						detail:
+							"Loads agent-writing, because it defines what earns a place in a skill or a CLAUDE.md. (claude-config skills/retro/SKILL.md, /retro: after-action review)",
+					},
+					{
+						id: "retro-to-wargaming",
+						from: "retro",
+						to: "wargaming",
+						cat: "flow",
+						label: "loads",
+						detail:
+							"Loads wargaming and wargames the candidates, most costly first, then writes only the ones the user approves. (claude-config skills/retro/SKILL.md, 3. Propose and wait)",
 					},
 					{
 						id: "user-to-install",
@@ -2378,7 +2404,8 @@
 						to: "install",
 						cat: "flow",
 						label: "runs in terminal",
-						detail: "Human runs ./install.sh from a normal terminal with no Claude Code session open.",
+						detail:
+							"Human runs ./install.sh from a normal terminal with no Claude Code session open. (claude-config README.md, Install)",
 					},
 
 					{
@@ -2388,7 +2415,7 @@
 						cat: "flow",
 						label: "/frame <change>",
 						detail:
-							"Starts the pipeline: /frame wargames what the change does and what it leaves out before any code is written.",
+							"Starts the pipeline: /frame wargames what the change does and what it leaves out before any code is written. (claude-config README.md, The pipeline)",
 					},
 					{
 						id: "user-to-retro",
@@ -2396,7 +2423,8 @@
 						to: "retro",
 						cat: "flow",
 						label: "/retro",
-						detail: "The last step of the README pipeline: an after-action review of a session and its commits.",
+						detail:
+							"The last step of the README pipeline: an after-action review of a session and its commits. (claude-config README.md, The pipeline)",
 					},
 
 					{
@@ -2406,7 +2434,7 @@
 						cat: "flow",
 						label: "then /advance",
 						detail:
-							"Once the spec is written, /frame asks the human to run /advance in the same session to cut the next ticket.",
+							"Once the spec is written, /frame asks the human to run /advance in the same session to cut the next ticket. (claude-config skills/frame/SKILL.md, 4. Write)",
 					},
 					{
 						id: "advance-to-wargaming",
@@ -2415,7 +2443,7 @@
 						cat: "flow",
 						label: "loads",
 						detail:
-							"Loads wargaming and follows it: asks about the seam to test at, what to refactor first, and each deferred entry that fits the spec.",
+							"Loads wargaming and follows it: asks about the seam to test at, what to refactor first, and each deferred entry that fits the spec. (claude-config skills/advance/SKILL.md, 5. Wargame the next ticket)",
 					},
 					{
 						id: "advance-to-domainmodeling",
@@ -2424,7 +2452,7 @@
 						cat: "flow",
 						label: "loads",
 						detail:
-							"Loads domain-modeling and follows it to settle new glossary terms and decision records with the ticket.",
+							"Loads domain-modeling and follows it to settle new glossary terms and decision records with the ticket. (claude-config skills/advance/SKILL.md, 5. Wargame the next ticket)",
 					},
 					{
 						id: "advance-to-clear",
@@ -2432,7 +2460,8 @@
 						to: "clear",
 						cat: "flow",
 						label: "then /clear",
-						detail: "Once the ticket is written, asks the human to run /clear and then /implement.",
+						detail:
+							"Once the ticket is written, asks the human to run /clear and then /implement. (claude-config skills/advance/SKILL.md, 7. Write)",
 					},
 					{
 						id: "advance-to-frame",
@@ -2441,7 +2470,7 @@
 						cat: "flow",
 						label: "/frame when the spec is done",
 						detail:
-							"When every scope item is built, says that the spec is done, recommends /frame for the next change, and stops.",
+							"When every scope item is built, says that the spec is done, recommends /frame for the next change, and stops. (claude-config skills/advance/SKILL.md, 4. Read the state)",
 					},
 					{
 						id: "implement-to-inspect",
@@ -2450,7 +2479,7 @@
 						cat: "flow",
 						label: "/inspect in a second terminal",
 						detail:
-							"After make test and make lint, reports the change, leaves it uncommitted and asks the human to run /inspect in a second terminal.",
+							"After make test and make lint, reports the change, leaves it uncommitted and asks the human to run /inspect in a second terminal. (claude-config skills/implement/SKILL.md, 4. Finish)",
 					},
 					{
 						id: "inspect-to-wargaming",
@@ -2459,7 +2488,7 @@
 						cat: "flow",
 						label: "loads",
 						detail:
-							"Loads wargaming and puts each finding to the human as a decision with a destination: this ticket, the spec, the deferred list or dismissed.",
+							"Loads wargaming and puts each finding to the human as a decision with a destination: this ticket, the spec, the deferred list or dismissed. (claude-config skills/inspect/SKILL.md, 3. Wargame the findings)",
 					},
 					{
 						id: "inspect-to-implement",
@@ -2468,7 +2497,7 @@
 						cat: "flow",
 						label: "sends accepted fixes",
 						detail:
-							"Finds the building session with ListAgents and sends it the accepted fixes in one SendMessage, each with its file, its line and the change; /implement makes them, runs make test and make lint, and replies.",
+							"Finds the building session with ListAgents and sends it the accepted fixes in one SendMessage, each with its file, its line and the change; /implement makes them, runs make test and make lint, and replies. (claude-config skills/inspect/SKILL.md, 4. Send the fixes and review again)",
 					},
 					{
 						id: "implement-to-advance",
@@ -2476,7 +2505,8 @@
 						to: "advance",
 						cat: "flow",
 						label: "then /advance",
-						detail: "When the human ends the review, /implement asks the human to run /advance in the same session.",
+						detail:
+							"When the human ends the review, /implement asks the human to run /advance in the same session. (claude-config skills/implement/SKILL.md, 5. Apply the fixes from /inspect)",
 					},
 					{
 						id: "adhoc-to-advance",
@@ -2485,7 +2515,7 @@
 						cat: "flow",
 						label: "/advance commits",
 						detail:
-							"A change to prose alone skips the pipeline: wargame it, have the model write it in one go, read the diff, then /advance commits it (claude-config README).",
+							"A change to prose alone skips the pipeline: wargame it, have the model write it in one go, read the diff, then /advance commits it. (claude-config README.md, The pipeline)",
 					},
 
 					// --- READS / WRITES ---
@@ -2495,7 +2525,8 @@
 						to: "git",
 						cat: "io",
 						label: "git bisect run",
-						detail: "Uses git bisect run with the reproduction test when something that used to work stopped working.",
+						detail:
+							"Uses git bisect run with the reproduction test when something that used to work stopped working. (claude-config skills/diagnose/SKILL.md, 2. Build a feedback loop)",
 					},
 					{
 						id: "adhoc-to-glossary",
@@ -2503,7 +2534,8 @@
 						to: "glossary",
 						cat: "io",
 						label: "uses terms",
-						detail: "Project knowledge: uses the GLOSSARY.md terms exactly as defined.",
+						detail:
+							"Project knowledge: uses the GLOSSARY.md terms exactly as defined. (claude-config CLAUDE.global.md, Project knowledge)",
 					},
 					{
 						id: "adhoc-to-adr",
@@ -2511,7 +2543,8 @@
 						to: "adr",
 						cat: "io",
 						label: "checks decisions",
-						detail: "Project knowledge: reads the relevant docs/adr/ record before changing what it decided.",
+						detail:
+							"Project knowledge: reads the relevant docs/adr/ record before changing what it decided. (claude-config CLAUDE.global.md, Project knowledge)",
 					},
 					{
 						id: "adhoc-to-git",
@@ -2520,7 +2553,7 @@
 						cat: "io",
 						label: "stages by path",
 						detail:
-							"Git: stages with git add -- <path>, never with git add -A, git add ., git commit -a or a glob; commits on the branch made for the work; stages and commits in separate Bash calls.",
+							"Git: stages with git add -- <path>, never with git add -A, git add ., git commit -a or a glob; commits on the branch made for the work; stages and commits in separate Bash calls. (claude-config CLAUDE.global.md, Git)",
 					},
 					{
 						id: "saywhat-to-glossary",
@@ -2528,7 +2561,8 @@
 						to: "glossary",
 						cat: "io",
 						label: "keeps verbatim",
-						detail: "Preserves GLOSSARY.md terms exactly as defined and explains every other label on first use.",
+						detail:
+							"Preserves GLOSSARY.md terms exactly as defined and explains every other label on first use. (claude-config skills/say-what-again/SKILL.md, /say-what-again: restate the previous reply plainly)",
 					},
 
 					{
@@ -2538,7 +2572,7 @@
 						cat: "io",
 						label: "writes the spec",
 						detail:
-							"Asks whether the request replaces an existing .scratch/spec.md, then writes the spec after approval.",
+							"When a spec exists, reframes it; writes or rewrites .scratch/spec.md once the user approves. (claude-config skills/frame/SKILL.md, 4. Write)",
 					},
 					{
 						id: "frame-to-deferred",
@@ -2547,7 +2581,7 @@
 						cat: "io",
 						label: "reads, takes up, appends",
 						detail:
-							"Reads .scratch/deferred.md when it starts, deletes the entries the spec takes up, and appends the items the spec rules out.",
+							"Reads .scratch/deferred.md when it starts, deletes the entries the spec takes up, and appends the items the spec rules out. (claude-config skills/frame/SKILL.md, 4. Write)",
 					},
 					{
 						id: "frame-to-ticket",
@@ -2556,7 +2590,7 @@
 						cat: "io",
 						label: "reads; flags a stale ticket",
 						detail:
-							"When a spec exists, reads .scratch/ticket.md while it reframes, and says so when the new spec changes what the ticket builds.",
+							"When a spec exists, reads .scratch/ticket.md while it reframes, and says so when the new spec changes what the ticket builds. (claude-config skills/frame/SKILL.md, 1. Read before asking)",
 					},
 					{
 						id: "implement-to-ticket",
@@ -2565,7 +2599,7 @@
 						cat: "io",
 						label: "reads the ticket",
 						detail:
-							"Reads only .scratch/ticket.md and the code it names; stops when the ticket is missing, and asks for /advance when its Done when already holds.",
+							"Reads only .scratch/ticket.md and the code it names; stops when the ticket is missing, and asks for /advance when its Done when already holds. (claude-config skills/implement/SKILL.md, 1. Read the ticket and the code it names)",
 					},
 					{
 						id: "implement-to-deferred",
@@ -2574,7 +2608,7 @@
 						cat: "io",
 						label: "appends what it notices",
 						detail:
-							'Appends work the ticket does not ask for as one line, - <date> found in "<ticket goal>": <what>, <where>, without opening the list.',
+							'Appends work the ticket does not ask for as one line, - <date> found in "<ticket goal>": <what>, <where>, without opening the list. (claude-config skills/implement/SKILL.md, 3. Build)',
 					},
 					{
 						id: "retro-to-git",
@@ -2583,7 +2617,16 @@
 						cat: "io",
 						label: "reads git log -p",
 						detail:
-							"Reads git log -p over the range the request names, or the current branch against the default branch; a human change to code the agent wrote shows a rule the agent lacked.",
+							"Reads git log -p over the range the request names, or the current branch against the default branch; a human change to code the agent wrote shows a rule the agent lacked. (claude-config skills/retro/SKILL.md, 1. Read the evidence)",
+					},
+					{
+						id: "retro-to-deferred",
+						from: "retro",
+						to: "deferred",
+						cat: "io",
+						label: "appends deferred proposals",
+						detail:
+							"Appends each proposal the user defers to .scratch/deferred.md. (claude-config skills/retro/SKILL.md, 3. Propose and wait)",
 					},
 					{
 						id: "frame-to-glossary",
@@ -2592,7 +2635,7 @@
 						cat: "io",
 						label: "reads terms",
 						detail:
-							"Reads GLOSSARY.md before asking, so each question uses the project's terms in their defined sense.",
+							"Reads GLOSSARY.md before asking, so each question uses the project's terms in their defined sense. (claude-config skills/frame/SKILL.md, 1. Read before asking)",
 					},
 					{
 						id: "frame-to-adr",
@@ -2600,7 +2643,8 @@
 						to: "adr",
 						cat: "io",
 						label: "reads records",
-						detail: "Reads docs/adr/ before asking, so the spec does not reopen a recorded decision unasked.",
+						detail:
+							"Reads docs/adr/ before asking, so the spec does not reopen a recorded decision unasked. (claude-config skills/frame/SKILL.md, 1. Read before asking)",
 					},
 					{
 						id: "domainmodeling-to-glossary",
@@ -2609,7 +2653,7 @@
 						cat: "io",
 						label: "writes terms",
 						detail:
-							"Writes the approved terms together with the approved spec or ticket that holds them: ## <Term>, one paragraph and an Avoid: line.",
+							"Writes the approved terms together with the approved spec or ticket that holds them: ## <Term>, one paragraph and an Avoid: line. (claude-config skills/domain-modeling/SKILL.md, Write after approval)",
 					},
 					{
 						id: "domainmodeling-to-adr",
@@ -2618,7 +2662,7 @@
 						cat: "io",
 						label: "writes records",
 						detail:
-							"Writes the approved records together with the approved spec or ticket, as docs/adr/NNNN-<slug>.md numbered one above the highest; creates docs/adr/ with the first record.",
+							"Writes the approved records together with the approved spec or ticket, as docs/adr/NNNN-<slug>.md numbered one above the highest; creates docs/adr/ with the first record. (claude-config skills/domain-modeling/SKILL.md, Write after approval)",
 					},
 
 					{
@@ -2628,7 +2672,7 @@
 						cat: "io",
 						label: "writes; deletes once committed",
 						detail:
-							"Writes .scratch/ticket.md once the human approves it, and deletes it when the commit completes the ticket.",
+							"Writes .scratch/ticket.md once the human approves it, and deletes it when the commit completes the ticket. (claude-config skills/advance/SKILL.md, 7. Write)",
 					},
 					{
 						id: "advance-to-spec",
@@ -2637,7 +2681,7 @@
 						cat: "io",
 						label: "marks scope built",
 						detail:
-							"Ends each scope item the commit built with (built in <hash>), then reads the spec to cut the next ticket, and stops when no spec exists.",
+							"Ends each scope item the commit built with (built in <hash>), then reads the spec to cut the next ticket, and stops when no spec exists. (claude-config skills/advance/SKILL.md, 3. Commit)",
 					},
 					{
 						id: "advance-to-deferred",
@@ -2646,7 +2690,7 @@
 						cat: "io",
 						label: "reads; moves taken-up entries",
 						detail:
-							"Reads .scratch/deferred.md, asks about each entry that fits the spec, and moves each entry the human takes up into the spec's scope.",
+							"Reads .scratch/deferred.md, asks about each entry that fits the spec, and moves each entry the human takes up into the spec's scope. (claude-config skills/advance/SKILL.md, 7. Write)",
 					},
 					{
 						id: "advance-to-git",
@@ -2655,7 +2699,7 @@
 						cat: "io",
 						label: "stages by path, commits",
 						detail:
-							"Stages each changed path by name in one Bash call, then commits in a separate call with git commit -F -.",
+							"Stages each changed path by name in one Bash call, then commits in a separate call with git commit -F -. (claude-config skills/advance/SKILL.md, 3. Commit)",
 					},
 					{
 						id: "inspect-to-ticket",
@@ -2664,7 +2708,7 @@
 						cat: "io",
 						label: "reads the intent",
 						detail:
-							"Reads .scratch/ticket.md with the spec and the deferred list, and writes what the change does and why before it opens the diff.",
+							"Reads .scratch/ticket.md with the spec and the deferred list, and writes what the change does and why before it opens the diff. (claude-config skills/inspect/SKILL.md, 1. State the intent)",
 					},
 					{
 						id: "inspect-to-spec",
@@ -2672,7 +2716,8 @@
 						to: "spec",
 						cat: "io",
 						label: "reads; edits on answers",
-						detail: "Reads .scratch/spec.md for the intent, and edits it as the human decided on the findings.",
+						detail:
+							"Reads .scratch/spec.md for the intent, and edits it as the human decided on the findings. (claude-config skills/inspect/SKILL.md, 5. Write the decisions and hand over)",
 					},
 					{
 						id: "inspect-to-deferred",
@@ -2681,7 +2726,7 @@
 						cat: "io",
 						label: "sorts found-in lines",
 						detail:
-							"Puts each found in line to the human, then rewrites it as - <date> <what>, <where>, <why it waits> or deletes it, and appends each deferred finding.",
+							"Puts each found in line to the human, then rewrites it as - <date> <what>, <where>, <why it waits> or deletes it, and appends each deferred finding. (claude-config skills/inspect/SKILL.md, 5. Write the decisions and hand over)",
 					},
 					{
 						id: "inspect-to-git",
@@ -2690,7 +2735,7 @@
 						cat: "io",
 						label: "git diff HEAD",
 						detail:
-							"Reads git diff HEAD and every untracked file that git status --short lists, once the building session has reported done.",
+							"Reads git diff HEAD and every untracked file that git status --short lists, once the building session has reported done. (claude-config skills/inspect/SKILL.md, 2. Review the change)",
 					},
 
 					// --- MAKE TARGETS ---
@@ -2701,7 +2746,7 @@
 						cat: "make",
 						label: "make test, make lint",
 						detail:
-							"Runs single tests with the project's own test runner while building, then make test and make lint at the end.",
+							"Runs make test, then make lint, and fixes every failure the ticket caused. (claude-config skills/implement/SKILL.md, 4. Finish)",
 					},
 					{
 						id: "diagnose-to-makefile",
@@ -2710,7 +2755,7 @@
 						cat: "make",
 						label: "make test",
 						detail:
-							"Runs the reproduction alone with the project's own test runner (make test for a build failure), and runs make test after the fix.",
+							"Runs the reproduction alone with the project's own test runner (make test for a build failure), and runs make test after the fix. (claude-config skills/diagnose/SKILL.md, 2. Build a feedback loop)",
 					},
 					{
 						id: "adhoc-to-makefile",
@@ -2719,7 +2764,7 @@
 						cat: "make",
 						label: "make test, make lint",
 						detail:
-							"The global CLAUDE.md Commands section: make test runs the project's test suite and make lint its static checks.",
+							"The global CLAUDE.md Commands section: make test runs the project's test suite and make lint its static checks. (claude-config CLAUDE.global.md, Commands)",
 					},
 
 					{
@@ -2728,7 +2773,8 @@
 						to: "makefile",
 						cat: "make",
 						label: "make test, make lint",
-						detail: "Runs make test and make lint before committing, whatever earlier runs showed.",
+						detail:
+							"Runs make test and make lint before committing, whatever earlier runs showed. (claude-config skills/advance/SKILL.md, 1. Verify)",
 					},
 					{
 						id: "inspect-to-makefile",
@@ -2736,7 +2782,8 @@
 						to: "makefile",
 						cat: "make",
 						label: "make test, make lint",
-						detail: "Runs make test and make lint after reading the diff, as part of the review.",
+						detail:
+							"Runs make test and make lint after reading the diff, as part of the review. (claude-config skills/inspect/SKILL.md, 2. Review the change)",
 					},
 
 					// --- HUMAN GATES ---
@@ -2747,7 +2794,7 @@
 						cat: "gate",
 						label: "brief gate",
 						detail:
-							"Shows the brief (what not to abstract yet, the seam, the test cases in order) before the first edit and waits; stops when the brief or the seam proves wrong.",
+							"Shows the brief (the goal, the files, the approach, what not to abstract yet, the seam and the test cases in order) and builds only once the user approves it. (claude-config skills/implement/SKILL.md, 3. Build)",
 					},
 					{
 						id: "adhoc-to-user",
@@ -2756,7 +2803,7 @@
 						cat: "gate",
 						label: "pre-edit Brief gate",
 						detail:
-							"CLAUDE.global.md Steering requires a brief before first edit unless exact edit was named or agreed earlier in session.",
+							"CLAUDE.global.md Steering requires a brief before first edit unless exact edit was named or agreed earlier in session. (claude-config CLAUDE.global.md, Steering)",
 					},
 					{
 						id: "diagnose-to-user",
@@ -2765,7 +2812,7 @@
 						cat: "gate",
 						label: "hypotheses & fix wait",
 						detail:
-							"Shows ≤5 ranked hypotheses; reverts experiments, shows root cause + smallest fix, and waits before changing production code.",
+							"Shows ≤5 ranked hypotheses; reverts experiments, shows root cause + smallest fix, and waits before changing production code. (claude-config skills/diagnose/SKILL.md, 5. Show the root cause and the fix, then wait)",
 					},
 					{
 						id: "perm-ask-to-user",
@@ -2774,7 +2821,7 @@
 						cat: "gate",
 						label: "harness prompt",
 						detail:
-							"Mechanical permission prompt for git commit, git push, Edit(Makefile), and repo-local guarded files, enforced even in auto mode.",
+							"Mechanical permission prompt for git commit, git push, Edit(Makefile), and repo-local guarded files, enforced even in auto mode. (claude-config README.md, Safety)",
 					},
 					{
 						id: "makefile-to-perm-ask",
@@ -2782,7 +2829,8 @@
 						to: "perm-ask",
 						cat: "gate",
 						label: "Edit(Makefile)",
-						detail: "Every edit to a Makefile prompts the human because the Makefile defines what passing means.",
+						detail:
+							"Every edit to a Makefile prompts the human because the Makefile defines what passing means. (claude-config README.md, The Makefile)",
 					},
 
 					{
@@ -2792,7 +2840,7 @@
 						cat: "gate",
 						label: "rounds & spec approval",
 						detail:
-							"Wargames the what in rounds of numbered questions, each worded so that yes accepts the recommendation, then shows the spec and writes nothing until the human approves.",
+							"Wargames the what in rounds of numbered questions, each worded so that yes accepts the recommendation, then shows the spec and writes nothing until the human approves. (claude-config skills/frame/SKILL.md, 3. Show the spec and wait)",
 					},
 
 					{
@@ -2802,7 +2850,7 @@
 						cat: "gate",
 						label: "message & ticket approval",
 						detail:
-							"Reports a failing make target and commits despite it only when the human says so, shows the files and the message, then shows the next ticket and writes it only once the human approves.",
+							"Reports a failing make target and commits despite it only when the human says so, shows the files and the message, then shows the next ticket and writes it only once the human approves. (claude-config skills/advance/SKILL.md, 6. Show the ticket and wait)",
 					},
 					{
 						id: "inspect-to-user",
@@ -2811,7 +2859,7 @@
 						cat: "gate",
 						label: "findings rounds",
 						detail:
-							"Reports the findings under Spec and Standards, then loads wargaming and puts each finding to the human as a decision, in rounds.",
+							"Reports the findings under Spec and Standards, then loads wargaming and puts each finding to the human as a decision, in rounds. (claude-config skills/inspect/SKILL.md, 3. Wargame the findings)",
 					},
 
 					// --- SAFETY & HOOKS ---
@@ -2822,7 +2870,7 @@
 						cat: "safety",
 						label: "invokes --staged",
 						detail:
-							"cd to repo root and runs gitleaks git --pre-commit --staged --redact; exits 2 if gitleaks is missing.",
+							"cd to repo root and runs gitleaks git --pre-commit --staged --redact; exits 2 if gitleaks is missing. (claude-config hooks/commit-scan, the gitleaks call)",
 					},
 					{
 						id: "gitleaks-to-git",
@@ -2831,7 +2879,7 @@
 						cat: "safety",
 						label: "scans staged index",
 						detail:
-							"Scans staged diff only (honoring .gitleaks.toml); exit 2 blocks commit without echoing secret values.",
+							"Scans staged diff only (honoring .gitleaks.toml); exit 2 blocks commit without echoing secret values. (claude-config hooks/commit-scan, the gitleaks call)",
 					},
 					{
 						id: "git-to-perm-ask",
@@ -2839,7 +2887,8 @@
 						to: "perm-ask",
 						cat: "safety",
 						label: "Bash(git push *)",
-						detail: "Pushing history always triggers an explicit permission prompt; no skill pushes.",
+						detail:
+							"Pushing history always triggers an explicit permission prompt; no skill pushes. (claude-config settings.snippet.json, permissions.ask)",
 					},
 					{
 						id: "trusted-to-sandbox-bwrap",
@@ -2848,7 +2897,7 @@
 						cat: "safety",
 						label: "OS sandbox (retry)",
 						detail:
-							"Runs Bash inside OS sandbox; allowUnsandboxedCommands: true allows retry only via auto-mode classifier or prompt.",
+							"Runs Bash inside OS sandbox; allowUnsandboxedCommands: true allows retry only via auto-mode classifier or prompt. (claude-config README.md, Safety)",
 					},
 					{
 						id: "trusted-to-perm-deny",
@@ -2857,7 +2906,7 @@
 						cat: "safety",
 						label: "Read tool blocks",
 						detail:
-							"Enforces 21 Read(...) deny rules (with !.env.example/sample/template/dist carve-outs) on built-in file tools.",
+							"Enforces 21 Read(...) deny rules (with !.env.example/sample/template/dist carve-outs) on built-in file tools. (claude-config settings.snippet.json, permissions.deny)",
 					},
 					{
 						id: "sandbox-to-sandbox-bwrap",
@@ -2866,7 +2915,7 @@
 						cat: "safety",
 						label: "strict sandbox (no retry)",
 						detail:
-							"Overrides allowUnsandboxedCommands: false, disableSkillShellExecution: true, ENV_SCRUB=1, unsets GH tokens.",
+							"Overrides allowUnsandboxedCommands: false, disableSkillShellExecution: true, ENV_SCRUB=1, unsets GH tokens. (claude-config shell/claude-aliases.sh, _claude_sandbox)",
 					},
 					{
 						id: "sandbox-to-projrules",
@@ -2875,7 +2924,7 @@
 						cat: "safety",
 						label: "skips project config",
 						detail:
-							"--setting-sources user --strict-mcp-config skips project settings, project .claude/rules/ and MCP servers. The project CLAUDE.md is not loaded into context, still readable by file tools.",
+							"--setting-sources user --strict-mcp-config skips project settings, project .claude/rules/ and MCP servers. The project CLAUDE.md is not loaded into context, still readable by file tools. (claude-config shell/claude-aliases.sh, _claude_sandbox)",
 					},
 					{
 						id: "ro-to-projrules",
@@ -2884,16 +2933,7 @@
 						cat: "safety",
 						label: "plan-only isolation",
 						detail:
-							"--restricted + --strict-mcp-config + --permission-mode plan ignores all settings files and MCP servers and runs no commands, and plan mode blocks edits. --restricted also removes WebFetch and confines file tools to the working directories.",
-					},
-					{
-						id: "sandbox-bwrap-to-global-layer",
-						from: "sandbox-bwrap",
-						to: "global-layer",
-						cat: "safety",
-						label: "denies live dir write",
-						detail:
-							"Claude Code's default sandbox denies in-session writes to the live configuration directory (~/.claude/ or $CLAUDE_CONFIG_DIR).",
+							"--restricted + --strict-mcp-config + --permission-mode plan ignores all settings files and MCP servers and runs no commands, and plan mode blocks edits. --restricted also removes WebFetch and confines file tools to the working directories. (claude-config shell/claude-aliases.sh, claude-ro)",
 					},
 					{
 						id: "sandbox-bwrap-to-projrules",
@@ -2902,7 +2942,7 @@
 						cat: "safety",
 						label: "denies settings.json write",
 						detail:
-							"Claude Code's default sandbox denies in-session writes to .claude/settings.json; changes are shown to the human as exact edits to apply.",
+							"Claude Code's default sandbox denies in-session writes to .claude/settings.json; changes are shown to the human as exact edits to apply. (claude-config CLAUDE.md, Constraints)",
 					},
 
 					{
@@ -2911,7 +2951,8 @@
 						to: "commitscan",
 						cat: "safety",
 						label: "PreToolUse trigger",
-						detail: "Its Bash(git commit *) call fires hooks/commit-scan with onFailure: block before the commit runs.",
+						detail:
+							"Its Bash(git commit *) call fires hooks/commit-scan with onFailure: block before the commit runs. (claude-config settings.snippet.json, hooks.PreToolUse)",
 					},
 					{
 						id: "advance-to-perm-ask",
@@ -2920,7 +2961,7 @@
 						cat: "safety",
 						label: "Bash(git commit *)",
 						detail:
-							"The commit command always raises the ask prompt; /advance reports and stops when the human declines.",
+							"The commit command always raises the ask prompt; /advance reports and stops when the human declines. (claude-config settings.snippet.json, permissions.ask)",
 					},
 
 					// --- INSTALL & PRECEDENCE ---
@@ -2931,7 +2972,7 @@
 						cat: "install",
 						label: "ships global layer",
 						detail:
-							"Feeds CLAUDE.global.md (52 lines), 11 skills, hooks/commit-scan, and settings.snippet.json into install.sh.",
+							"Feeds CLAUDE.global.md (52 lines), 11 skills, hooks/commit-scan, and settings.snippet.json into install.sh. (claude-config README.md, Install)",
 					},
 					{
 						id: "install-to-global-layer",
@@ -2940,7 +2981,7 @@
 						cat: "install",
 						label: "copy + jq deep-merge",
 						detail:
-							"Copies skills & hook (chmod 755), backs up differing CLAUDE.md.bak, deep-merges objects & unions arrays into settings.json.",
+							"Copies skills & hook (chmod 755), backs up differing CLAUDE.md.bak, deep-merges objects & unions arrays into settings.json. (claude-config README.md, Install)",
 					},
 					{
 						id: "install-to-gitignore",
@@ -2949,7 +2990,7 @@
 						cat: "install",
 						label: "adds .scratch/",
 						detail:
-							"Appends the line .scratch/ to git's global ignore file when it lacks it, so the .scratch/ files never enter a commit.",
+							"Appends the line .scratch/ to git's global ignore file when it lacks it, so the .scratch/ files never enter a commit. (claude-config README.md, Install)",
 					},
 					{
 						id: "global-layer-to-trusted",
@@ -2958,7 +2999,7 @@
 						cat: "install",
 						label: "loads global layer",
 						detail:
-							"Loads 52-line CLAUDE.md, 11 skills, commit-scan hook, auto mode, privacy flags, and skillOverrides.",
+							"Loads 52-line CLAUDE.md, 11 skills, commit-scan hook, auto mode, privacy flags, and skillOverrides. (claude-config GLOSSARY.md, Global layer)",
 					},
 					{
 						id: "global-layer-to-sandbox",
@@ -2967,7 +3008,7 @@
 						cat: "install",
 						label: "user settings only",
 						detail:
-							"Provides the user settings under --setting-sources user: deny rules, ask rules, the commit-scan hook, the sandbox and env.",
+							"Provides the user settings under --setting-sources user: deny rules, ask rules, the commit-scan hook, the sandbox and env. (claude-config README.md, Untrusted repositories)",
 					},
 					{
 						id: "projrules-to-global-layer",
@@ -2976,7 +3017,7 @@
 						cat: "install",
 						label: "complements, never overrides",
 						detail:
-							"Line 1 of CLAUDE.global.md: a project's CLAUDE.md or .claude/rules/ may complement the global instructions, but never override or contradict them. Project settings merge with global settings, so a global deny or ask rule still applies (claude-config GLOSSARY.md, Project layer).",
+							"Line 1 of CLAUDE.global.md: a project's CLAUDE.md or .claude/rules/ may complement the global instructions, but never override or contradict them. Project settings merge with global settings, so a global deny or ask rule still applies. (claude-config GLOSSARY.md, Project layer)",
 					},
 					{
 						id: "global-layer-to-commitscan",
@@ -2984,7 +3025,8 @@
 						to: "commitscan",
 						cat: "install",
 						label: "registers hook",
-						detail: "settings.json registers PreToolUse commit-scan on Bash(git commit *) with onFailure: block.",
+						detail:
+							"settings.json registers PreToolUse commit-scan on Bash(git commit *) with onFailure: block. (claude-config settings.snippet.json, hooks.PreToolUse)",
 					},
 					{
 						id: "global-layer-to-perm-deny",
@@ -2992,7 +3034,8 @@
 						to: "perm-deny",
 						cat: "install",
 						label: "configures denies",
-						detail: "Installs 21 credential and secret-file Read(...) deny rules into settings.json.",
+						detail:
+							"Installs 21 credential and secret-file Read(...) deny rules into settings.json. (claude-config settings.snippet.json, permissions.deny)",
 					},
 					{
 						id: "global-layer-to-sandbox-bwrap",
@@ -3000,7 +3043,8 @@
 						to: "sandbox-bwrap",
 						cat: "install",
 						label: "configures denyRead",
-						detail: "Installs 10 concrete OS sandbox filesystem.denyRead paths into settings.json.",
+						detail:
+							"Installs 10 concrete OS sandbox filesystem.denyRead paths into settings.json. (claude-config settings.snippet.json, sandbox.filesystem.denyRead)",
 					},
 					{
 						id: "global-layer-to-perm-ask",
@@ -3008,7 +3052,8 @@
 						to: "perm-ask",
 						cat: "install",
 						label: "configures asks",
-						detail: "Installs global commit, push, and Makefile-edit ask prompts into settings.json.",
+						detail:
+							"Installs global commit, push, and Makefile-edit ask prompts into settings.json. (claude-config settings.snippet.json, permissions.ask)",
 					},
 					{
 						id: "global-layer-to-inspect",
@@ -3017,7 +3062,7 @@
 						cat: "install",
 						label: "7 Code shape criteria",
 						detail:
-							"CLAUDE.global.md lists the 7 Code shape criteria that /inspect, /code-review and /simplify review against.",
+							"CLAUDE.global.md lists the 7 Code shape criteria that /inspect, /code-review and /simplify review against. (claude-config CLAUDE.global.md, Code shape)",
 					},
 				];
 
@@ -3185,8 +3230,14 @@
 								title: "/retro reviews the session and its commits",
 								desc: "The human runs /retro. It reads the session and git log -p over the branch, finds the costliest moments and their cause in the environment, and proposes a check for make lint, a project rule, a global edit or a deletion.",
 								guardrail: "Guardrail: /retro writes only the proposals the human approves.",
-								nodes: ["user", "retro", "agentwriting", "git"],
-								edges: ["user-to-retro", "retro-to-git", "retro-to-agentwriting"],
+								nodes: ["user", "retro", "agentwriting", "wargaming", "git", "deferred"],
+								edges: [
+									"user-to-retro",
+									"retro-to-git",
+									"retro-to-agentwriting",
+									"retro-to-wargaming",
+									"retro-to-deferred",
+								],
 							},
 						],
 					},
@@ -3328,7 +3379,6 @@
 									"trusted-to-perm-deny",
 									"trusted-to-sandbox-bwrap",
 									"sandbox-to-sandbox-bwrap",
-									"sandbox-bwrap-to-global-layer",
 									"sandbox-bwrap-to-projrules",
 								],
 							},
@@ -3353,7 +3403,7 @@
 								desc: "Because the live config directory hot-reloads settings/hooks and Claude Code's default sandbox denies in-session writes to ~/.claude/ and .claude/settings.json, the human runs ./install.sh from a normal terminal. Test installs point CLAUDE_CONFIG_DIR at a temp directory.",
 								guardrail: "Guardrail: Sessions NEVER edit, install into, or test against live ~/.claude/.",
 								nodes: ["user", "install", "sandbox-bwrap", "global-layer", "projrules"],
-								edges: ["user-to-install", "sandbox-bwrap-to-global-layer", "sandbox-bwrap-to-projrules"],
+								edges: ["user-to-install", "sandbox-bwrap-to-projrules"],
 							},
 							{
 								tag: "JQ MERGE",

@@ -276,6 +276,13 @@ test("the page reports a renamed node's old id in journey steps, even though its
 	assert.ok(named.length > 0, `no journey step names "${id}" among:\n${errors.join("\n")}`);
 });
 
+test("each edge's detail names its claude-config source", () => {
+	const source =
+		/ \(claude-config (README\.md|CLAUDE\.global\.md|CLAUDE\.md|GLOSSARY\.md|settings\.snippet\.json|hooks\/commit-scan|shell\/claude-aliases\.sh|skills\/[a-z-]+\/SKILL\.md), \S[^()]*\)$/;
+	const unsourced = pageData.EDGES.filter((edge) => !source.test(edge.detail)).map((edge) => edge.id);
+	assert.deepEqual(unsourced, []);
+});
+
 test("canvas draws every node and edge counted in the stats badge", async () => {
 	const { nodes, edges } = await badgeCounts();
 	assert.ok(nodes > 0, "the stats badge counts no nodes");
