@@ -149,7 +149,10 @@ before(async () => {
 	await devtools.send("Page.enable");
 	await loadPage(PAGE_URL.href);
 	// The data lives inside the page script's function, so a copy of the page hands it out on window.
-	({ value: pageData } = await loadPageCopy("window.pageData = { NODES, EDGES, ZONES, JOURNEYS };", "window.pageData"));
+	({ value: pageData } = await loadPageCopy(
+		"window.pageData = { NODES, EDGES, ZONES, JOURNEYS, MERMAID_IDS };",
+		"window.pageData",
+	));
 });
 
 async function loadPage(url) {
@@ -1402,19 +1405,19 @@ test("each node's canvas subtitle is the full subtitle, or a prefix of it ending
 
 const MERMAID_EDGE_LINE = /^ {2}\S+ (?:-->|-\.->|==>)\|"(.*)"\| \S+$/;
 
-async function mermaidEdgeLabels() {
+async function mermaidLineMatches(pattern) {
 	const markdown = await text("#mdContent");
 	return markdown
 		.split("\n")
-		.map((line) => line.match(MERMAID_EDGE_LINE)?.[1])
-		.filter((label) => label !== undefined);
+		.map((line) => line.match(pattern)?.[1])
+		.filter((match) => match !== undefined);
 }
 
 test("workflow.md Mermaid edge labels are the Relation Matrix labels", async () => {
 	const matrixLabels = await evaluate(
 		`[...document.querySelectorAll("#matrixBody tr td:nth-child(4)")].map((td) => td.textContent)`,
 	);
-	const mermaidLabels = (await mermaidEdgeLabels()).map((label) =>
+	const mermaidLabels = (await mermaidLineMatches(MERMAID_EDGE_LINE)).map((label) =>
 		label.replaceAll("#lt;", "<").replaceAll("#gt;", ">").replaceAll("#quot;", '"').replaceAll("#35;", "#"),
 	);
 	assert.deepEqual(mermaidLabels.sort(), matrixLabels.sort());
@@ -1422,7 +1425,14 @@ test("workflow.md Mermaid edge labels are the Relation Matrix labels", async () 
 
 test("workflow.md Mermaid block has one edge line per edge", async () => {
 	const { edges } = await badgeCounts();
-	assert.equal((await mermaidEdgeLabels()).length, edges);
+	assert.equal((await mermaidLineMatches(MERMAID_EDGE_LINE)).length, edges);
+});
+
+const MERMAID_DECLARATION_LINE = /^ {4}(\w+)[[({]/;
+
+test("each MERMAID_IDS value has exactly one workflow.md declaration", async () => {
+	const declared = await mermaidLineMatches(MERMAID_DECLARATION_LINE);
+	assert.deepEqual(declared.sort(), Object.values(pageData.MERMAID_IDS).sort());
 });
 
 test("workflow.md export has no replacement characters", async () => {

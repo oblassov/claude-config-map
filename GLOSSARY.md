@@ -77,7 +77,7 @@ Its width comes from its **Lane**s.
 A line of the **Map** that routes follow: a card's side line or center line, the middle line of a **Channel**, or a
 zone's title street along its title row. It runs only through channels and stops at cards.
 
-- **Avoid:** "road" (the word the code uses today).
+- **Avoid:** "road".
 
 ## Intersection
 
