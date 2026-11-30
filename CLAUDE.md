@@ -63,7 +63,8 @@ searching for its banner. All views render from the data in sections 1 and 2:
 
 The pixels come from the routes, not from the data. All cards share one size: at least 360 × 120 px, and as
 large as the busiest card side needs. A channel is as wide as its lanes need, and wider where an edge drawn as one
-straight run crosses it, so that its label fits on the edge.
+straight run crosses it, so that its label fits on the edge, and the labels of two such edges between the same two
+cards fit side by side.
 
 The four tabs share this data:
 

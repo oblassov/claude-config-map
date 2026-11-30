@@ -4811,17 +4811,26 @@
 				}
 
 				// The least gap between the cards beside each channel of the x axis, for the edges drawn as one straight run
-				// across it. Such an edge has no other stretch, so the channel is as wide as its label and LABEL_ROOM on
-				// each side, rounded up to whole pixels so that card sizes stay exact. Keys are line indices of channels.
+				// across it. Such an edge has no other stretch, so the edges between the same two cards put their labels side
+				// by side: the channel is as wide as their labels, LABEL_CLEARANCE between neighbouring labels and LABEL_ROOM
+				// at each end. Each label width is rounded up to whole pixels so that card sizes stay exact. Keys are line
+				// indices of channels.
 				function labelGaps(edges, runsByEdge, kinds) {
-					const gaps = new Map();
+					const rows = new Map();
 					for (const edge of edges) {
 						const runs = runsByEdge.get(edge.id);
 						const [run] = runs;
 						if (runs.length !== 1 || run.vertical || run.hi - run.lo !== 2 || kinds.x[run.lo + 1] !== "channel")
 							continue;
-						const gap = Math.ceil(labelWidth(edge.label)) + 2 * LABEL_ROOM;
-						gaps.set(run.lo + 1, Math.max(gaps.get(run.lo + 1) ?? 0, gap));
+						const key = `${run.lo + 1} ${[edge.from, edge.to].sort().join(" ")}`;
+						const row = rows.get(key) ?? { line: run.lo + 1, widths: [] };
+						row.widths.push(Math.ceil(labelWidth(edge.label)));
+						rows.set(key, row);
+					}
+					const gaps = new Map();
+					for (const { line, widths } of rows.values()) {
+						const labels = widths.reduce((sum, width) => sum + width, 0) + (widths.length - 1) * LABEL_CLEARANCE;
+						gaps.set(line, Math.max(gaps.get(line) ?? 0, labels + 2 * LABEL_ROOM));
 					}
 					return gaps;
 				}
@@ -4848,24 +4857,27 @@
 				}
 
 				// The centers a label of this width can have on a straight run, 10 px apart, with its whole length along the
-				// run inside it and LABEL_ROOM from each end, so that it keeps off the arrowhead.
-				function spotsOnRun({ from, to }, width) {
+				// run inside it and LABEL_ROOM from each end, so that it keeps off the arrowhead. The steps start at the low
+				// end of the run, or at its start when `fromStart` is true.
+				function spotsOnRun({ from, to }, width, fromStart) {
 					const horizontal = from.y === to.y;
 					const half = horizontal ? width / 2 : LABEL_HEIGHT / 2;
 					const [start, end] = horizontal ? [from.x, to.x] : [from.y, to.y];
 					const [low, high] = [Math.min(start, end) + half + LABEL_ROOM, Math.max(start, end) - half - LABEL_ROOM];
-					const spots = [];
-					for (let at = low; at <= high; at += 10) spots.push(horizontal ? { x: at, y: from.y } : { x: from.x, y: at });
-					return spots;
+					const fromHigh = fromStart && end < start;
+					const ats = [];
+					for (let at = low; at <= high; at += 10) ats.push(fromHigh ? high - (at - low) : at);
+					return ats.map((at) => (horizontal ? { x: at, y: from.y } : { x: from.x, y: at }));
 				}
 
-				// The center of the label on the straight run of its own route nearest the middle of the route, where the
-				// label clears the cards, the earlier labels and the earlier leader lines.
-				function findLabelSpotOnRoute({ runs, pointAt, length }, width, placed) {
-					const middle = pointAt(length / 2);
-					const distance = (spot) => Math.hypot(spot.x - middle.x, spot.y - middle.y);
+				// The center of the label on the straight run of its own route nearest the middle of the route, or nearest
+				// its start when `nearStart` is true, where the label clears the cards, the earlier labels and the earlier
+				// leader lines.
+				function findLabelSpotOnRoute({ runs, pointAt, length }, width, placed, nearStart) {
+					const target = pointAt(nearStart ? 0 : length / 2);
+					const distance = (spot) => Math.hypot(spot.x - target.x, spot.y - target.y);
 					return runs
-						.flatMap((run) => spotsOnRun(run, width))
+						.flatMap((run) => spotsOnRun(run, width, nearStart))
 						.sort((a, b) => distance(a) - distance(b))
 						.find((spot) => labelClears(spot.x, spot.y, width, placed));
 				}
@@ -4892,9 +4904,11 @@
 
 				// A label on a straight run of its own route, or else off the route with a leader line. `placed` holds the
 				// boxes of the earlier labels and the segments of the earlier leader lines. When neither fits, it reports the
-				// edge and keeps the middle of the route.
-				function placeEdgeLabel(edge, geom, width, placed) {
-					const onRoute = findLabelSpotOnRoute(geom, width, placed);
+				// edge and keeps the middle of the route. A label on the route sits nearest the middle of the route, but
+				// when the edge and its reverse edge are each drawn as one straight run, `nearStart` is true and the label
+				// sits nearest the start, so that the two labels sit side by side.
+				function placeEdgeLabel(edge, geom, width, placed, nearStart) {
+					const onRoute = findLabelSpotOnRoute(geom, width, placed, nearStart);
 					if (onRoute) return { ...onRoute, anchor: onRoute, leader: false };
 					const offRoute = findLabelSpotOffRoute(geom, width, placed);
 					if (offRoute) return offRoute;
@@ -5040,7 +5054,9 @@
 
 						const labelTextStr = e.label;
 						const approxW = labelWidth(labelTextStr);
-						const place = placeEdgeLabel(e, geom, approxW, placed);
+						const reverse = EDGES.find((other) => other.from === e.to && other.to === e.from);
+						const nearStart = geom.runs.length === 1 && routes.get(reverse?.id)?.runs.length === 1;
+						const place = placeEdgeLabel(e, geom, approxW, placed, nearStart);
 						placed.labels.push(labelBox(place.x, place.y, approxW));
 						if (place.leader) placed.leaders.push([place.anchor, { x: place.x, y: place.y }]);
 						const lg = svgEl("g", { class: "edge-label-group", "data-id": e.id });

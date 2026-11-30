@@ -1192,37 +1192,41 @@ test("no two edge labels overlap", async () => {
 	assert.deepEqual(overlaps, []);
 });
 
-// A label lies on a straight stretch of its own edge when its center is on one straight piece of the path and the
-// label's length along that piece, its width on a horizontal piece and its height on a vertical one, lies inside it.
+// An expression that gives each edge label's id, center, size and whether it has a leader line, and the `d` of its
+// edge's drawn path.
+const EDGE_LABELS = `[...document.querySelectorAll("#edgeLabelsLayer .edge-label-group")].map((label) => {
+	const { x, y, width, height } = label.querySelector(".edge-label-bg").getBBox();
+	const path = document.querySelector('#edgesLayer .edge-group[data-id="' + label.dataset.id + '"] .edge-path');
+	return { id: label.dataset.id, center: { x: x + width / 2, y: y + height / 2 }, width, height, d: path.getAttribute("d"), leader: label.querySelector(".edge-label-leader") !== null };
+})`;
+
+// True when a label of EDGE_LABELS lies on a straight stretch of its own edge: its center is on one straight piece of
+// the path and the label's length along that piece, its width on a horizontal piece and its height on a vertical one,
+// lies inside it.
+function onStraightStretch({ center, width, height, d }) {
+	const points = [...d.matchAll(/([MLA])([^MLA]*)/g)].map(([, command, args]) => {
+		const [x, y] = args.trim().split(/[ ,]+/).slice(-2).map(Number);
+		return { command, x, y };
+	});
+	return points.some((end, i) => {
+		if (end.command !== "L") return false;
+		const start = points[i - 1];
+		const horizontal = start.y === end.y;
+		const [along, across, half] = horizontal ? [center.x, center.y, width / 2] : [center.y, center.x, height / 2];
+		const [from, to] = horizontal ? [start.x, end.x] : [start.y, end.y];
+		const line = horizontal ? start.y : start.x;
+		return (
+			Math.abs(across - line) < 1 &&
+			along - half >= Math.min(from, to) - 0.5 &&
+			along + half <= Math.max(from, to) + 0.5
+		);
+	});
+}
+
 test("each edge label lies on a straight stretch of its own edge, or has a leader line", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
-	const labels = await evaluate(`[...document.querySelectorAll("#edgeLabelsLayer .edge-label-group")].map((label) => {
-		const { x, y, width, height } = label.querySelector(".edge-label-bg").getBBox();
-		const path = document.querySelector('#edgesLayer .edge-group[data-id="' + label.dataset.id + '"] .edge-path');
-		return { id: label.dataset.id, center: { x: x + width / 2, y: y + height / 2 }, width, height, d: path.getAttribute("d"), leader: label.querySelector(".edge-label-leader") !== null };
-	})`);
-	const off = [];
-	for (const { id, center, width, height, d, leader } of labels) {
-		if (leader) continue;
-		const points = [...d.matchAll(/([MLA])([^MLA]*)/g)].map(([, command, args]) => {
-			const [x, y] = args.trim().split(/[ ,]+/).slice(-2).map(Number);
-			return { command, x, y };
-		});
-		const onStretch = points.some((end, i) => {
-			if (end.command !== "L") return false;
-			const start = points[i - 1];
-			const horizontal = start.y === end.y;
-			const [along, across, half] = horizontal ? [center.x, center.y, width / 2] : [center.y, center.x, height / 2];
-			const [from, to] = horizontal ? [start.x, end.x] : [start.y, end.y];
-			const line = horizontal ? start.y : start.x;
-			return (
-				Math.abs(across - line) < 1 &&
-				along - half >= Math.min(from, to) - 0.5 &&
-				along + half <= Math.max(from, to) + 0.5
-			);
-		});
-		if (!onStretch) off.push(id);
-	}
+	const labels = await evaluate(EDGE_LABELS);
+	const off = labels.filter((label) => !label.leader && !onStraightStretch(label)).map((label) => label.id);
 	assert.deepEqual(off, []);
 });
 
@@ -1237,6 +1241,53 @@ test("the label of an edge drawn as one straight line sits on it, with no leader
 		})
 		.map((label) => label.dataset.id)`);
 	assert.deepEqual(withLeader, []);
+});
+
+// Two cards of one zone with an edge each way that sit, or can sit, side by side in one map row: the ids of the two
+// edges, the id of the card to move and the slot it moves to. A pair that already sits side by side comes first, with
+// no card to move and no slot. Otherwise the second card moves into an empty slot of its zone beside the first card.
+function findOppositeEdgesBesideEachOther({ NODES, EDGES }) {
+	const nodeById = new Map(NODES.map((node) => [node.id, node]));
+	const pairs = EDGES.flatMap((edge) => {
+		const reverse = EDGES.find((other) => other.from === edge.to && other.to === edge.from);
+		const [stay, move] = [nodeById.get(edge.from), nodeById.get(edge.to)];
+		return reverse && stay.zone === move.zone ? [{ edges: [edge.id, reverse.id], stay, move }] : [];
+	});
+	const beside = pairs.find(({ stay, move }) => stay.row === move.row && Math.abs(stay.col - move.col) === 1);
+	if (beside) return { edges: beside.edges, move: null, slot: null };
+	const taken = new Set(NODES.map((node) => `${node.col},${node.row}`));
+	for (const { edges, stay, move } of pairs) {
+		const cols = NODES.filter((node) => node.zone === stay.zone).map((node) => node.col);
+		for (const col of [stay.col - 1, stay.col + 1]) {
+			if (col >= Math.min(...cols) && col <= Math.max(...cols) && !taken.has(`${col},${stay.row}`))
+				return { edges, move: move.id, slot: { col, row: stay.row } };
+		}
+	}
+	return null;
+}
+
+// Both edges then cross the channel between the two cards as straight runs in neighbouring lanes, so their labels must
+// sit side by side along the channel.
+test("two edges in opposite directions between cards that sit, or can sit, side by side each keep their label on their edge, with no leader line", async () => {
+	const pair = findOppositeEdgesBesideEachOther(pageData);
+	assert.ok(pair, "no two cards of one zone with an edge each way sit, or can sit, side by side");
+	const { errors, value: labels } = await loadPageCopy(
+		pair.move
+			? `Object.assign(NODES.find((n) => n.id === ${JSON.stringify(pair.move)}), ${JSON.stringify(pair.slot)});`
+			: "",
+		EDGE_LABELS,
+	);
+	assert.deepEqual(
+		errors.filter((message) => message.endsWith("has no room for its label")),
+		[],
+	);
+	const placed = labels
+		.filter((label) => pair.edges.includes(label.id))
+		.map((label) => ({ id: label.id, leader: label.leader, onStretch: onStraightStretch(label) }));
+	assert.deepEqual(
+		placed.sort((a, b) => a.id.localeCompare(b.id)),
+		pair.edges.map((id) => ({ id, leader: false, onStretch: true })).sort((a, b) => a.id.localeCompare(b.id)),
+	);
 });
 
 test("no leader line crosses a label other than its own", async () => {
