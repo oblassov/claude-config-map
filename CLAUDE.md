@@ -56,7 +56,8 @@ searching for its banner. All views render from the data in sections 1 and 2:
   finds the rectangle of its slots from its nodes.
 - `NODES`: each node has `id`, `zone`, `type`, `badge`, `title`, `subtitle`, `meta`, `path`, its slot `col` and `row`,
   `summary` and `rules`. At startup, `layOutPage()` routes the edges, chooses the lanes and writes the pixel `x/y/w/h`
-  of each node.
+  of each node. Each node id is its card name in lower case, without `/`, `.scratch/` or a type prefix, such as `frame`
+  and `commitscan`. The person's node id is `user`.
 - `EDGES`: each edge has `id` (`e01`…), `from`, `to`, `cat`, `label` and `detail`.
 - `JOURNEYS`: five walkthroughs. Each step lists the node ids and edge ids it highlights.
 
@@ -91,9 +92,9 @@ The four tabs share this data:
   not edit it.
 - Adding, removing or renaming a node or edge touches several places. Update `NODES` or `EDGES`, every `JOURNEYS` step
   that refers to the id. Adding or removing a node also needs its hand-written Mermaid declaration line in
-  `generateWorkflowMarkdown()` and its `MERMAID_IDS` entry. The Mermaid lines use their own short ids, such as
-  `trusted` and `ro`, which differ from the `NODES` ids. Edges need no Mermaid edit: the arrow comes from the edge's
-  category in `MERMAID_ARROWS`.
+  `generateWorkflowMarkdown()` and its `MERMAID_IDS` entry. The Mermaid lines use their own short ids
+  without hyphens, such as `sbx` and `tix`, and a Mermaid id may differ from its `NODES` id. Edges need no Mermaid edit:
+  the arrow comes from the edge's category in `MERMAID_ARROWS`.
 - The node and edge counts are not written in the HTML or in comments. The runtime fills `statsBadge`, `matrixCount`
   and `journeyStepNum`.
 - Node `rules` entries are inserted as raw HTML and may contain `<code>`. Every other text field goes through
