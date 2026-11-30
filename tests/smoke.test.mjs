@@ -1439,6 +1439,33 @@ test("workflow.md export has no replacement characters", async () => {
 	assert.equal((await text("#mdContent")).includes("\uFFFD"), false);
 });
 
+// Each string inside `value`, with the path that leads to it, such as "NODES.3.rules.1".
+function stringsWithPaths(value, path) {
+	if (typeof value === "string") return [{ path, value }];
+	if (value === null || typeof value !== "object") return [];
+	return Object.entries(value).flatMap(([key, child]) => stringsWithPaths(child, `${path}.${key}`));
+}
+
+test("the displayed text names no retired pipeline part", async () => {
+	const retired = /\/prospect|\/ship|blueprint|tickets\//;
+	const texts = [
+		...stringsWithPaths(pageData, "pageData"),
+		{ path: "#mdContent", value: await text("#mdContent") },
+		{
+			path: "body without scripts",
+			value: await evaluate(`(() => {
+				const body = document.body.cloneNode(true);
+				for (const script of body.querySelectorAll("script")) script.remove();
+				return body.textContent;
+			})()`),
+		},
+	];
+	const found = texts
+		.filter(({ value }) => retired.test(value))
+		.map(({ path, value }) => `${path}: ${value.match(retired)[0]}`);
+	assert.deepEqual(found, []);
+});
+
 // Table rows start with "| `source` |". Cell 0 is the text before the first "|", so the Relation cell is index 4.
 async function exportTableRelationCells() {
 	const markdown = await text("#mdContent");
