@@ -1493,7 +1493,7 @@
 						desc: "make test and make lint from the project's Makefile",
 					},
 					gate: {
-						label: "Human Gates",
+						label: "User Gates",
 						color: NODE_COLORS.gate,
 						desc: "Wargaming rounds, approval waits, briefs, reviews & permissions.ask",
 					},
@@ -1517,8 +1517,8 @@
 					},
 					{
 						id: "z2",
-						title: "ZONE 2 // MAIN HUMAN-STEERED WORKFLOW",
-						sub: "Human steers every edit · /frame, /advance, /clear, /implement, /inspect, /advance, then /retro · or an ad-hoc request",
+						title: "ZONE 2 // MAIN USER-STEERED WORKFLOW",
+						sub: "User steers every edit · /frame, /advance, /clear, /implement, /inspect, /advance, then /retro · or an ad-hoc request",
 					},
 					{
 						id: "z3",
@@ -1580,7 +1580,7 @@
 						rules: [
 							'<code>defaultMode: "auto"</code> reduces routine prompts while explicit <code>ask</code> rules still enforce hard stops.',
 							"<code>sandbox.allowUnsandboxedCommands: true</code> lets a blocked command retry unsandboxed only after auto-mode classifier or prompt approval.",
-							"Loads global <code>CLAUDE.md</code> (52 lines) plus project <code>CLAUDE.md</code> and <code>.claude/rules/</code>.",
+							"Loads global <code>CLAUDE.md</code> (55 lines) plus project <code>CLAUDE.md</code> and <code>.claude/rules/</code>.",
 						],
 					},
 					{
@@ -1622,13 +1622,13 @@
 						],
 					},
 
-					// --- ZONE 2: Main Human-Steered Workflow ---
+					// --- ZONE 2: Main User-Steered Workflow ---
 					{
 						id: "user",
 						zone: "z2",
 						type: "gate",
 						badge: "DRIVER",
-						title: "Human",
+						title: "User",
 						subtitle: "Steers every edit · approves specs, tickets, briefs & commits",
 						meta: "Chooses model/effort per session · runs ./install.sh",
 						path: "CLAUDE.global.md § Steering",
@@ -1656,9 +1656,9 @@
 						summary:
 							"Reviews what was supposed to happen, what happened, why, and what to keep or change in the agent's environment.",
 						rules: [
-							"Reads the session and <code>git log -p</code> over the range the request names, or else the current branch against the default branch. A human change to code the agent wrote shows a rule the agent lacked.",
-							"Finds the costliest moments, such as a mistake, a correction by the human, a repeated question, an expensive tool call or an ignored instruction, and their cause in the environment.",
-							"Proposes, most costly first, a check that <code>make lint</code> runs, a rule in the project <code>CLAUDE.md</code>, a global edit or a deletion, and writes only the ones the human approves.",
+							"Reads the session and <code>git log -p</code> over the range the request names, or else the current branch against the default branch. A user change to code the agent wrote shows a rule the agent lacked.",
+							"Finds the costliest moments, such as a mistake, a correction by the user, a repeated question, an expensive tool call or an ignored instruction, and their cause in the environment.",
+							"Proposes, most costly first, a check that <code>make lint</code> runs, a rule in the project <code>CLAUDE.md</code>, a global edit or a deletion, and writes only the ones the user approves.",
 						],
 					},
 					{
@@ -1677,9 +1677,9 @@
 						rules: [
 							"Reads the code the request touches, <code>GLOSSARY.md</code>, <code>docs/adr/</code> and <code>.scratch/deferred.md</code>. When <code>.scratch/spec.md</code> exists, also reads <code>.scratch/ticket.md</code> and <code>git status</code>, keeps the decisions and scope items that still hold, and asks which of the others to drop and which to defer.",
 							"Loads <code>wargaming</code> and <code>domain-modeling</code>, asks about behaviour, edge cases, failure handling, scope and names, and offers each deferred entry that fits as a scope question.",
-							"Shows the spec (Goal, Decisions, Scope, Out of scope) and writes nothing until the human approves.",
+							"Shows the spec (Goal, Decisions, Scope, Out of scope) and writes nothing until the user approves.",
 							"Then writes <code>.scratch/spec.md</code> and the approved glossary entries and decision records, deletes the deferred entries the spec takes up, and appends the items it rules out to <code>.scratch/deferred.md</code>.",
-							"Says so when <code>.scratch/ticket.md</code> exists and the new spec changes what it builds, then asks the human to run <code>/advance</code> in the same session.",
+							"Says so when <code>.scratch/ticket.md</code> exists and the new spec changes what it builds, then asks the user to run <code>/advance</code> in the same session.",
 						],
 					},
 					{
@@ -1696,12 +1696,12 @@
 						summary:
 							"Commits the reviewed change after make test and make lint, deletes the ticket, then settles the seam and the refactors and cuts the next ticket, with the riskiest decision first. Runs in the session that built the change, or at the end of /frame to cut the first ticket.",
 						rules: [
-							"Runs <code>make test</code> and <code>make lint</code> whatever earlier runs showed, and checks the change against the &ldquo;Done when&rdquo; of <code>.scratch/ticket.md</code>. On a failure, reports the output, says whether the change caused it, proposes a fix, and commits only when the human says so. With no change in the tree, goes straight to the next ticket.",
+							"Runs <code>make test</code> and <code>make lint</code> whatever earlier runs showed, and checks the change against the &ldquo;Done when&rdquo; of <code>.scratch/ticket.md</code>. On a failure, reports the output, says whether the change caused it, proposes a fix, and commits only when the user says so. With no change in the tree, goes straight to the next ticket.",
 							"Follows <code>git log --oneline -20</code>, or else an imperative subject of about fifty characters and a body wrapped at 72 that says why. Never names a ticket or a file under <code>.scratch/</code>. Shows the files and the message.",
-							"Stages each path by name in one Bash call, then commits in a separate call with <code>git commit -F -</code>. Reports and stops when the human declines the prompt or the secret scan blocks. Otherwise ends each scope item the commit built with <code>(built in &lt;hash&gt;)</code> and deletes <code>.scratch/ticket.md</code>.",
+							"Stages each path by name in one Bash call, then commits in a separate call with <code>git commit -F -</code>. Reports and stops when the user declines the prompt or the secret scan blocks. Otherwise ends each scope item the commit built with <code>(built in &lt;hash&gt;)</code> and deletes <code>.scratch/ticket.md</code>.",
 							"Reads <code>.scratch/spec.md</code>, <code>.scratch/deferred.md</code>, the code and the tests the spec touches, <code>GLOSSARY.md</code> and <code>docs/adr/</code>. Stops when there is no spec, and recommends <code>/frame</code> when every scope item is built.",
 							"Loads <code>wargaming</code> and <code>domain-modeling</code>, asks about the seam, the refactors and each deferred entry that fits the spec, and cuts one ticket: a refactor first when it makes the change easier, and for a new spec the decision most likely to fail.",
-							"Shows the ticket and writes nothing until the human approves, then writes <code>.scratch/ticket.md</code>, moves each deferred entry the human took up into the spec, and asks for <code>/clear</code> and then <code>/implement</code>.",
+							"Shows the ticket and writes nothing until the user approves, then writes <code>.scratch/ticket.md</code>, moves each deferred entry the user took up into the spec, and asks for <code>/clear</code> and then <code>/implement</code>.",
 						],
 					},
 					{
@@ -1742,7 +1742,7 @@
 							"Loads <code>tdd</code> and builds the test cases in order.",
 							"Appends work the ticket does not ask for to <code>.scratch/deferred.md</code> as a <code>found in</code> line, without opening the list.",
 							"Ends with <code>make test</code> and <code>make lint</code>, reports a failure outside the ticket and stops, leaves the tree uncommitted and asks for <code>/inspect</code> in a second terminal.",
-							"Applies the fixes that <code>/inspect</code> sends, reruns both targets and replies. When the human ends the review, asks for <code>/advance</code> in the same session.",
+							"Applies the fixes that <code>/inspect</code> sends, reruns both targets and replies. When the user ends the review, asks for <code>/advance</code> in the same session.",
 						],
 					},
 					{
@@ -1762,9 +1762,9 @@
 							"Runs in a terminal of its own beside the building session, on the same working tree, and never saw the build. Leaves every edit outside <code>.scratch/</code> to the building session.",
 							"Reads <code>.scratch/spec.md</code>, <code>.scratch/ticket.md</code> and <code>.scratch/deferred.md</code>, and writes the intent of the change before it opens the diff.",
 							"Reads <code>git diff HEAD</code> and every untracked file, runs <code>make test</code> and <code>make lint</code>, and checks the change against the spec, the ticket, the 7 Code shape criteria and each <code>CLAUDE.md</code> rule. A new test that stays green with one guarded condition inverted is a finding.",
-							"Loads <code>wargaming</code> and puts each finding, and each <code>found in</code> line of the deferred list, to the human with a destination: this ticket, the spec, the deferred list or dismissed.",
-							"Sends the accepted fixes to the building session in one <code>SendMessage</code> and reviews its changes again, until the human asks for no further change.",
-							"Edits the spec as the human decided, rewrites or deletes each sorted <code>found in</code> line, and recommends <code>/advance</code> in the building session, <code>/frame</code>, or both.",
+							"Loads <code>wargaming</code> and puts each finding, and each <code>found in</code> line of the deferred list, to the user with a destination: this ticket, the spec, the deferred list or dismissed.",
+							"Sends the accepted fixes to the building session in one <code>SendMessage</code> and reviews its changes again, until the user asks for no further change.",
+							"Edits the spec as the user decided, rewrites or deletes each sorted <code>found in</code> line, and recommends <code>/advance</code> in the building session, <code>/frame</code>, or both.",
 						],
 					},
 					{
@@ -1774,12 +1774,12 @@
 						badge: "DIRECT MODE",
 						title: "Ad-hoc Request",
 						subtitle: "Direct prompts without slash commands",
-						meta: "Governed by 52-line CLAUDE.global.md",
+						meta: "Governed by 55-line CLAUDE.global.md",
 						path: "CLAUDE.global.md",
 						col: 0,
 						row: 1,
 						summary:
-							"Everyday questions or direct edits without a slash command, governed by the always-loaded 52-line global CLAUDE.md.",
+							"Everyday questions or direct edits without a slash command, governed by the always-loaded 55-line global CLAUDE.md.",
 						rules: [
 							"Shows a pre-edit brief (goal, files, simplest approach, test cases or why none) and waits unless the request names the exact edit or was agreed earlier.",
 							"Runs <code>make test</code> and <code>make lint</code>, the project commands the global <code>CLAUDE.md</code> names.",
@@ -1858,12 +1858,12 @@
 						col: 0,
 						row: 3,
 						summary:
-							"Stress-tests a plan, a design or a decision with the human until both share one understanding of it. /frame, /advance and /inspect load it for their rounds of questions.",
+							"Stress-tests a plan, a design or a decision with the user until both share one understanding of it. /frame, /advance and /inspect load it for their rounds of questions.",
 						rules: [
-							"Triggers: any idea stress-tested with the human against the available resources and the project state, to shape a target into a goal. <code>/frame</code>, <code>/advance</code> and <code>/inspect</code> load it for their rounds.",
-							"Finds every fact itself in the code, the docs and the history, and asks the human only for decisions: behaviour, edge cases, failure handling, scope and names.",
+							"Triggers: any idea stress-tested with the user against the available resources and the project state, to shape a target into a goal. <code>/frame</code>, <code>/advance</code> and <code>/inspect</code> load it for their rounds.",
+							"Finds every fact itself in the code, the docs and the history, and asks the user only for decisions: behaviour, edge cases, failure handling, scope and names.",
 							"Asks the whole frontier of open decisions in one round. Each question is numbered, has a bold title and is worded so that &ldquo;yes&rdquo; accepts the recommendation, which comes with a one-line reason.",
-							"Answers each challenge with evidence and its source, changes the recommendation when the evidence favours the human, and stops when every decision has an answer or a recorded default.",
+							"Answers each challenge with evidence and its source, changes the recommendation when the evidence favours the user, and stops when every decision has an answer or a recorded default.",
 						],
 					},
 					{
@@ -1881,7 +1881,7 @@
 							"The skill that changes GLOSSARY.md and docs/adr/. /frame and /advance load it when they settle terms and decisions. Reading both files is a habit of every session.",
 						rules: [
 							"Triggers: a project term introduced, challenged or used in two senses, a change to <code>GLOSSARY.md</code> or <code>docs/adr/</code>, and <code>/frame</code> or <code>/advance</code> settling terms and decisions.",
-							"Names a term used in a sense other than the one <code>GLOSSARY.md</code> gives, proposes one precise term for a vague one, checks the human's account of the code against the code, and puts each new term to the human in the current round.",
+							"Names a term used in a sense other than the one <code>GLOSSARY.md</code> gives, proposes one precise term for a vague one, checks the user's account of the code against the code, and puts each new term to the user in the current round.",
 							"Offers a decision record only when the decision is hard to reverse, surprising without context and the result of a real trade-off.",
 							"Writes the approved terms and records only together with the approved spec or ticket: a <code>## &lt;Term&gt;</code> entry with an <code>Avoid:</code> line, and <code>docs/adr/NNNN-&lt;slug&gt;.md</code> numbered one above the highest.",
 						],
@@ -1900,7 +1900,7 @@
 						summary:
 							"Builds one behaviour at a time, each proven by a test at a seam the brief names. /implement loads it to build the ticket's test cases in order.",
 						rules: [
-							"Triggers: building a feature or fixing a bug test-first, <code>/implement</code> building a ticket, and the human mentioning red-green-refactor.",
+							"Triggers: building a feature or fixing a bug test-first, <code>/implement</code> building a ticket, and the user mentioning red-green-refactor.",
 							"For each test case of the brief: red (one test that fails because the behaviour is missing), green (the least code that passes), refactor (undo a change that turns the test red).",
 							"Runs single tests with the project&rsquo;s own test runner while working, and <code>make test</code> when the slices are done.",
 							"Tests behaviour through the seam against an independent expected value, one test at a time. A change to documentation, configuration or static content gets no test, and the brief says so.",
@@ -1922,7 +1922,7 @@
 						summary:
 							"The spec written by /frame: the goal, the numbered decisions, the numbered scope items and what is out of scope (claude-config GLOSSARY.md, Spec).",
 						rules: [
-							"Written by <code>/frame</code>, which rewrites it on a reframe. <code>/inspect</code> edits it on the human's answers, and <code>/advance</code> ends each scope item a commit built with <code>(built in &lt;hash&gt;)</code>.",
+							"Written by <code>/frame</code>, which rewrites it on a reframe. <code>/inspect</code> edits it on the user's answers, and <code>/advance</code> ends each scope item a commit built with <code>(built in &lt;hash&gt;)</code>.",
 							"Read by <code>/advance</code> to cut the next ticket and by <code>/inspect</code> to review the change. <code>/implement</code> does not read it.",
 							"Git's global ignore file keeps <code>.scratch/</code> out of every commit.",
 						],
@@ -1941,7 +1941,7 @@
 						summary:
 							"The one change being built, worded to stand without the spec, in the layout of step 6 of /advance. One ticket exists at a time (claude-config GLOSSARY.md, Ticket).",
 						rules: [
-							"<code>/advance</code> writes it once the human approves it: the goal, one text with the behaviour, how to tell it holds, the files and the context, then the seam and the &ldquo;Done when&rdquo;.",
+							"<code>/advance</code> writes it once the user approves it: the goal, one text with the behaviour, how to tell it holds, the files and the context, then the seam and the &ldquo;Done when&rdquo;.",
 							"<code>/implement</code> builds it from the ticket and the code alone.",
 							"<code>/advance</code> deletes it once its commit lands.",
 						],
@@ -2001,7 +2001,7 @@
 							"Read by <code>/frame</code> and <code>/advance</code>. Changed through <code>domain-modeling</code>, which they load: approved entries are written together with the spec or the ticket that holds them.",
 							"Enforced in every session by the global Project knowledge section: use the terms exactly as defined.",
 							"Preserved verbatim by <code>/say-what-again</code>.",
-							"When a project term is introduced, challenged or used in two senses, the model loads <code>domain-modeling</code>, which puts the term to the human in the current round.",
+							"When a project term is introduced, challenged or used in two senses, the model loads <code>domain-modeling</code>, which puts the term to the user in the current round.",
 						],
 					},
 					{
@@ -2036,7 +2036,7 @@
 							"Repository-specific constraints, path-scoped rules, and local .claude/settings.json. Its CLAUDE.md and rules may complement Global CLAUDE.md, but never override or contradict it.",
 						rules: [
 							"<code>CLAUDE.md</code> orders: never touch live config dir; source <code>tests/lib.sh</code>; only <code>git</code>/<code>jq</code> (+<code>gitleaks</code>) in shipped scripts; reread shipped files for tool names; edit <code>ask</code>-guarded files via file tools only.",
-							"Claude Code's default sandbox denies in-session writes to <code>.claude/settings.json</code> (show exact edit to human); skipped by <code>claude-sandbox</code>.",
+							"Claude Code's default sandbox denies in-session writes to <code>.claude/settings.json</code> (show exact edit to the user); skipped by <code>claude-sandbox</code>.",
 						],
 					},
 					{
@@ -2111,7 +2111,7 @@
 						rules: [
 							"Global asks: <code>Bash(git commit *)</code>, <code>Bash(git push *)</code>, <code>Edit(Makefile)</code>.",
 							"Repo-local <code>.claude/settings.json</code> adds Edit asks for <code>.shellcheckrc</code>, <code>.editorconfig</code>, <code>hooks/**</code>, <code>shell/**</code>, <code>tests/**</code>, <code>settings.snippet.json</code>, <code>install.sh</code>.",
-							"<code>CLAUDE.md</code> forbids shell writes to guarded files so prompts cannot be bypassed; the human's diff review before <code>/advance</code> is the only other check.",
+							"<code>CLAUDE.md</code> forbids shell writes to guarded files so prompts cannot be bypassed; the user's diff review before <code>/advance</code> is the only other check.",
 						],
 					},
 					{
@@ -2161,14 +2161,14 @@
 						badge: "SOURCE REPO",
 						title: "claude-config Repo",
 						subtitle: "CLAUDE.global.md · 11 skills · commit-scan · snippet",
-						meta: "52-line global doc · tests/run.sh + lib.sh + commit-scan & install tests",
+						meta: "55-line global doc · tests/run.sh + lib.sh + commit-scan & install tests",
 						path: "~/claude-projects/claude-config",
 						col: 6,
 						row: 4,
 						summary:
 							"Version-controlled source of the global layer, also governed by that same global layer, its Makefile, and isolated POSIX shell tests.",
 						rules: [
-							"Ships: <code>CLAUDE.global.md</code> (52 lines), 11 single-file skills, <code>hooks/commit-scan</code>, <code>settings.snippet.json</code>, and the <code>.scratch/</code> line for git's global ignore file.",
+							"Ships: <code>CLAUDE.global.md</code> (55 lines), 11 single-file skills, <code>hooks/commit-scan</code>, <code>settings.snippet.json</code>, and the <code>.scratch/</code> line for git's global ignore file.",
 							"<code>install.sh</code> and <code>hooks/commit-scan</code> call only <code>git</code> and <code>jq</code> (+ <code>gitleaks</code> in <code>commit-scan</code>); ask before adding another. <code>shellcheck -s sh</code> and <code>shfmt -d</code> run in <code>make lint</code>.",
 							"Every test sources <code>tests/lib.sh</code> first to isolate <code>HOME</code>, <code>CLAUDE_CONFIG_DIR</code>, <code>XDG_CONFIG_HOME</code> and <code>TMPDIR</code>. <code>tests/commit-scan.test.sh</code> and <code>tests/install.test.sh</code> run through <code>tests/run.sh</code>.",
 						],
@@ -2185,7 +2185,7 @@
 						col: 7,
 						row: 4,
 						summary:
-							"Idempotent POSIX sh installer run by the human from a normal terminal with no Claude Code session open.",
+							"Idempotent POSIX sh installer run by the user from a normal terminal with no Claude Code session open.",
 						rules: [
 							"Merges <code>settings.snippet.json</code> into <code>settings.json</code> via <code>jq</code>: objects merge key-by-key, arrays union via <code>index([$x])</code>, other values replace.",
 							"Copies <code>skills/*/SKILL.md</code> dirs and <code>hooks/commit-scan</code> (<code>chmod 755</code>); backs up differing <code>CLAUDE.md</code> as <code>CLAUDE.md.bak</code>; removes nothing.",
@@ -2207,7 +2207,7 @@
 						summary:
 							"Live user-level Claude Code configuration directory shared across every repository. Preserves personal skills and extra user settings keys alongside synced defaults.",
 						rules: [
-							"<code>CLAUDE.md</code> (52 lines): the precedence paragraph first, Steering, Commands name make test and make lint, Tests, 7 Code shape criteria, Project knowledge, Git, 10-rule Communication.",
+							"<code>CLAUDE.md</code> (55 lines): the precedence paragraph first, Steering, Commands name make test and make lint, Tests, 7 Code shape criteria, Project knowledge, Git, 10-rule Communication.",
 							"Merged <code>settings.json</code>: privacy env, empty commit/PR <code>attribution</code>, <code>defaultMode: auto</code>, deny/ask, OS sandbox, <code>commit-scan</code> hook, <code>skillOverrides</code>, <code>idleCompaction: true</code>, <code>autoCompact/autoMemory/awaySummary/switchModelsOnFlag/autoContinueAtUsageLimit: false</code>.",
 							"Never edited, installed into, or tested against from inside a session because settings and hooks hot-reload mid-session.",
 						],
@@ -2288,7 +2288,7 @@
 						cat: "flow",
 						label: "/implement the ticket",
 						detail:
-							"After /clear, the human runs /implement, which builds the ticket test-first from the ticket and the code alone and leaves it uncommitted. (claude-config README.md, The pipeline)",
+							"After /clear, the user runs /implement, which builds the ticket test-first from the ticket and the code alone and leaves it uncommitted. (claude-config README.md, The pipeline)",
 					},
 					{
 						id: "user-to-adhoc",
@@ -2333,7 +2333,7 @@
 						cat: "flow",
 						label: "auto-triggers",
 						detail:
-							"Model auto-loads tdd when a feature is built or a bug is fixed test-first, or when the human mentions red-green-refactor. (claude-config skills/tdd/SKILL.md, description)",
+							"Model auto-loads tdd when a feature is built or a bug is fixed test-first, or when the user mentions red-green-refactor. (claude-config skills/tdd/SKILL.md, description)",
 					},
 					{
 						id: "adhoc-to-agentwriting",
@@ -2405,7 +2405,7 @@
 						cat: "flow",
 						label: "runs in terminal",
 						detail:
-							"Human runs ./install.sh from a normal terminal with no Claude Code session open. (claude-config README.md, Install)",
+							"User runs ./install.sh from a normal terminal with no Claude Code session open. (claude-config README.md, Install)",
 					},
 
 					{
@@ -2434,7 +2434,7 @@
 						cat: "flow",
 						label: "then /advance",
 						detail:
-							"Once the spec is written, /frame asks the human to run /advance in the same session to cut the next ticket. (claude-config skills/frame/SKILL.md, 4. Write)",
+							"Once the spec is written, /frame asks the user to run /advance in the same session to cut the next ticket. (claude-config skills/frame/SKILL.md, 4. Write)",
 					},
 					{
 						id: "advance-to-wargaming",
@@ -2461,7 +2461,7 @@
 						cat: "flow",
 						label: "then /clear",
 						detail:
-							"Once the ticket is written, asks the human to run /clear and then /implement. (claude-config skills/advance/SKILL.md, 7. Write)",
+							"Once the ticket is written, asks the user to run /clear and then /implement. (claude-config skills/advance/SKILL.md, 7. Write)",
 					},
 					{
 						id: "advance-to-frame",
@@ -2479,7 +2479,7 @@
 						cat: "flow",
 						label: "/inspect in a second terminal",
 						detail:
-							"After make test and make lint, reports the change, leaves it uncommitted and asks the human to run /inspect in a second terminal. (claude-config skills/implement/SKILL.md, 4. Finish)",
+							"After make test and make lint, reports the change, leaves it uncommitted and asks the user to run /inspect in a second terminal. (claude-config skills/implement/SKILL.md, 4. Finish)",
 					},
 					{
 						id: "inspect-to-wargaming",
@@ -2488,7 +2488,7 @@
 						cat: "flow",
 						label: "loads",
 						detail:
-							"Loads wargaming and puts each finding to the human as a decision with a destination: this ticket, the spec, the deferred list or dismissed. (claude-config skills/inspect/SKILL.md, 3. Wargame the findings)",
+							"Loads wargaming and puts each finding to the user as a decision with a destination: this ticket, the spec, the deferred list or dismissed. (claude-config skills/inspect/SKILL.md, 3. Wargame the findings)",
 					},
 					{
 						id: "inspect-to-implement",
@@ -2506,7 +2506,7 @@
 						cat: "flow",
 						label: "then /advance",
 						detail:
-							"When the human ends the review, /implement asks the human to run /advance in the same session. (claude-config skills/implement/SKILL.md, 5. Apply the fixes from /inspect)",
+							"When the user ends the review, /implement asks the user to run /advance in the same session. (claude-config skills/implement/SKILL.md, 5. Apply the fixes from /inspect)",
 					},
 					{
 						id: "adhoc-to-advance",
@@ -2617,7 +2617,7 @@
 						cat: "io",
 						label: "reads git log -p",
 						detail:
-							"Reads git log -p over the range the request names, or the current branch against the default branch; a human change to code the agent wrote shows a rule the agent lacked. (claude-config skills/retro/SKILL.md, 1. Read the evidence)",
+							"Reads git log -p over the range the request names, or the current branch against the default branch; a user change to code the agent wrote shows a rule the agent lacked. (claude-config skills/retro/SKILL.md, 1. Read the evidence)",
 					},
 					{
 						id: "retro-to-deferred",
@@ -2672,7 +2672,7 @@
 						cat: "io",
 						label: "writes; deletes once committed",
 						detail:
-							"Writes .scratch/ticket.md once the human approves it, and deletes it when the commit completes the ticket. (claude-config skills/advance/SKILL.md, 7. Write)",
+							"Writes .scratch/ticket.md once the user approves it, and deletes it when the commit completes the ticket. (claude-config skills/advance/SKILL.md, 7. Write)",
 					},
 					{
 						id: "advance-to-spec",
@@ -2690,7 +2690,7 @@
 						cat: "io",
 						label: "reads; moves taken-up entries",
 						detail:
-							"Reads .scratch/deferred.md, asks about each entry that fits the spec, and moves each entry the human takes up into the spec's scope. (claude-config skills/advance/SKILL.md, 7. Write)",
+							"Reads .scratch/deferred.md, asks about each entry that fits the spec, and moves each entry the user takes up into the spec's scope. (claude-config skills/advance/SKILL.md, 7. Write)",
 					},
 					{
 						id: "advance-to-git",
@@ -2717,7 +2717,7 @@
 						cat: "io",
 						label: "reads; edits on answers",
 						detail:
-							"Reads .scratch/spec.md for the intent, and edits it as the human decided on the findings. (claude-config skills/inspect/SKILL.md, 5. Write the decisions and hand over)",
+							"Reads .scratch/spec.md for the intent, and edits it as the user decided on the findings. (claude-config skills/inspect/SKILL.md, 5. Write the decisions and hand over)",
 					},
 					{
 						id: "inspect-to-deferred",
@@ -2726,7 +2726,7 @@
 						cat: "io",
 						label: "sorts found-in lines",
 						detail:
-							"Puts each found in line to the human, then rewrites it as - <date> <what>, <where>, <why it waits> or deletes it, and appends each deferred finding. (claude-config skills/inspect/SKILL.md, 5. Write the decisions and hand over)",
+							"Puts each found in line to the user, then rewrites it as - <date> <what>, <where>, <why it waits> or deletes it, and appends each deferred finding. (claude-config skills/inspect/SKILL.md, 5. Write the decisions and hand over)",
 					},
 					{
 						id: "inspect-to-git",
@@ -2786,7 +2786,7 @@
 							"Runs make test and make lint after reading the diff, as part of the review. (claude-config skills/inspect/SKILL.md, 2. Review the change)",
 					},
 
-					// --- HUMAN GATES ---
+					// --- USER GATES ---
 					{
 						id: "implement-to-user",
 						from: "implement",
@@ -2830,7 +2830,7 @@
 						cat: "gate",
 						label: "Edit(Makefile)",
 						detail:
-							"Every edit to a Makefile prompts the human because the Makefile defines what passing means. (claude-config README.md, The Makefile)",
+							"Every edit to a Makefile prompts the user because the Makefile defines what passing means. (claude-config README.md, The Makefile)",
 					},
 
 					{
@@ -2840,7 +2840,7 @@
 						cat: "gate",
 						label: "rounds & spec approval",
 						detail:
-							"Wargames the what in rounds of numbered questions, each worded so that yes accepts the recommendation, then shows the spec and writes nothing until the human approves. (claude-config skills/frame/SKILL.md, 3. Show the spec and wait)",
+							"Wargames the what in rounds of numbered questions, each worded so that yes accepts the recommendation, then shows the spec and writes nothing until the user approves. (claude-config skills/frame/SKILL.md, 3. Show the spec and wait)",
 					},
 
 					{
@@ -2850,7 +2850,7 @@
 						cat: "gate",
 						label: "message & ticket approval",
 						detail:
-							"Reports a failing make target and commits despite it only when the human says so, shows the files and the message, then shows the next ticket and writes it only once the human approves. (claude-config skills/advance/SKILL.md, 6. Show the ticket and wait)",
+							"Reports a failing make target and commits despite it only when the user says so, shows the files and the message, then shows the next ticket and writes it only once the user approves. (claude-config skills/advance/SKILL.md, 6. Show the ticket and wait)",
 					},
 					{
 						id: "inspect-to-user",
@@ -2859,7 +2859,7 @@
 						cat: "gate",
 						label: "findings rounds",
 						detail:
-							"Reports the findings under Spec and Standards, then loads wargaming and puts each finding to the human as a decision, in rounds. (claude-config skills/inspect/SKILL.md, 3. Wargame the findings)",
+							"Reports the findings under Spec and Standards, then loads wargaming and puts each finding to the user as a decision, in rounds. (claude-config skills/inspect/SKILL.md, 3. Wargame the findings)",
 					},
 
 					// --- SAFETY & HOOKS ---
@@ -2942,7 +2942,7 @@
 						cat: "safety",
 						label: "denies settings.json write",
 						detail:
-							"Claude Code's default sandbox denies in-session writes to .claude/settings.json; changes are shown to the human as exact edits to apply. (claude-config CLAUDE.md, Constraints)",
+							"Claude Code's default sandbox denies in-session writes to .claude/settings.json; changes are shown to the user as exact edits to apply. (claude-config CLAUDE.md, Constraints)",
 					},
 
 					{
@@ -2961,7 +2961,7 @@
 						cat: "safety",
 						label: "Bash(git commit *)",
 						detail:
-							"The commit command always raises the ask prompt; /advance reports and stops when the human declines. (claude-config settings.snippet.json, permissions.ask)",
+							"The commit command always raises the ask prompt; /advance reports and stops when the user declines. (claude-config settings.snippet.json, permissions.ask)",
 					},
 
 					// --- INSTALL & PRECEDENCE ---
@@ -2972,7 +2972,7 @@
 						cat: "install",
 						label: "ships global layer",
 						detail:
-							"Feeds CLAUDE.global.md (52 lines), 11 skills, hooks/commit-scan, and settings.snippet.json into install.sh. (claude-config README.md, Install)",
+							"Feeds CLAUDE.global.md (55 lines), 11 skills, hooks/commit-scan, and settings.snippet.json into install.sh. (claude-config README.md, Install)",
 					},
 					{
 						id: "install-to-global-layer",
@@ -2999,7 +2999,7 @@
 						cat: "install",
 						label: "loads global layer",
 						detail:
-							"Loads 52-line CLAUDE.md, 11 skills, commit-scan hook, auto mode, privacy flags, and skillOverrides. (claude-config GLOSSARY.md, Global layer)",
+							"Loads 55-line CLAUDE.md, 11 skills, commit-scan hook, auto mode, privacy flags, and skillOverrides. (claude-config GLOSSARY.md, Global layer)",
 					},
 					{
 						id: "global-layer-to-sandbox",
@@ -3077,7 +3077,7 @@
 							{
 								tag: "FRAME",
 								title: "/frame agrees what the change does",
-								desc: "The human runs /frame <change>. It reads the code the request touches, GLOSSARY.md, docs/adr/ and .scratch/deferred.md, and when a spec exists also .scratch/ticket.md, then wargames behaviour, edge cases, failure handling, scope and names. After approval it writes .scratch/spec.md, deletes the deferred entries the spec takes up and appends the items it rules out.",
+								desc: "The user runs /frame <change>. It reads the code the request touches, GLOSSARY.md, docs/adr/ and .scratch/deferred.md, and when a spec exists also .scratch/ticket.md, then wargames behaviour, edge cases, failure handling, scope and names. After approval it writes .scratch/spec.md, deletes the deferred entries the spec takes up and appends the items it rules out.",
 								guardrail: "Guardrail: /frame settles the what only and writes no code or test.",
 								nodes: [
 									"user",
@@ -3107,7 +3107,7 @@
 							{
 								tag: "ADVANCE",
 								title: "/advance cuts the first ticket",
-								desc: "In the same session, /advance finds no change to commit and reads the spec, the deferred list, GLOSSARY.md and docs/adr/. It loads wargaming and domain-modeling and asks about the seam, the refactors and each deferred entry that fits, and takes the decision most likely to fail as the first ticket. After approval it writes .scratch/ticket.md and moves the deferred entries the human took up into the spec.",
+								desc: "In the same session, /advance finds no change to commit and reads the spec, the deferred list, GLOSSARY.md and docs/adr/. It loads wargaming and domain-modeling and asks about the seam, the refactors and each deferred entry that fits, and takes the decision most likely to fail as the first ticket. After approval it writes .scratch/ticket.md and moves the deferred entries the user took up into the spec.",
 								guardrail:
 									"Guardrail: The ticket is worded to stand without the spec, for an /implement that reads only the ticket and the code.",
 								nodes: [
@@ -3135,7 +3135,7 @@
 							{
 								tag: "CLEAR",
 								title: "/clear resets the window cleanly",
-								desc: "/advance asks the human to run /clear and then /implement. Clearing flushes the wargaming context so the build runs lean. The settings snippet sets autoCompactEnabled: false and autoMemoryEnabled: false (idleCompaction: true handles idle windows).",
+								desc: "/advance asks the user to run /clear and then /implement. Clearing flushes the wargaming context so the build runs lean. The settings snippet sets autoCompactEnabled: false and autoMemoryEnabled: false (idleCompaction: true handles idle windows).",
 								guardrail: "Guardrail: Only git and the three .scratch/ files carry state across /clear.",
 								nodes: ["advance", "clear", "implement", "spec", "ticket", "deferred", "git"],
 								edges: ["advance-to-clear", "clear-to-implement"],
@@ -3158,9 +3158,9 @@
 							{
 								tag: "INSPECT",
 								title: "/inspect reviews the change in a second terminal",
-								desc: "/inspect reads the spec, the ticket and the deferred list and writes the intent, then reads git diff HEAD and runs make test and make lint. It checks the change against the spec, the ticket and the 7 Code shape criteria, loads wargaming to put each finding to the human with a destination, and sends the accepted fixes to /implement, which makes them and replies.",
+								desc: "/inspect reads the spec, the ticket and the deferred list and writes the intent, then reads git diff HEAD and runs make test and make lint. It checks the change against the spec, the ticket and the 7 Code shape criteria, loads wargaming to put each finding to the user with a destination, and sends the accepted fixes to /implement, which makes them and replies.",
 								guardrail:
-									"Guardrail: /inspect edits nothing outside .scratch/, and reviews each round of fixes until the human asks for no further change.",
+									"Guardrail: /inspect edits nothing outside .scratch/, and reviews each round of fixes until the user asks for no further change.",
 								nodes: [
 									"implement",
 									"inspect",
@@ -3189,9 +3189,9 @@
 							{
 								tag: "ADVANCE",
 								title: "/advance commits and cuts the next ticket",
-								desc: "In the /implement session, /advance runs make test and make lint, shows the files and a message that says why, stages each path by name in one Bash call and commits in a separate call. hooks/commit-scan runs redacted gitleaks on the staged changes and permissions.ask prompts the human. It then marks the scope items the commit built, deletes the ticket, cuts the next one and asks for /clear, or recommends /frame when the spec is done.",
+								desc: "In the /implement session, /advance runs make test and make lint, shows the files and a message that says why, stages each path by name in one Bash call and commits in a separate call. hooks/commit-scan runs redacted gitleaks on the staged changes and permissions.ask prompts the user. It then marks the scope items the commit built, deletes the ticket, cuts the next one and asks for /clear, or recommends /frame when the spec is done.",
 								guardrail:
-									"Guardrail: The message never names a ticket or a .scratch/ file; /advance reports and stops when the human declines or the secret scan blocks.",
+									"Guardrail: The message never names a ticket or a .scratch/ file; /advance reports and stops when the user declines or the secret scan blocks.",
 								nodes: [
 									"implement",
 									"advance",
@@ -3228,8 +3228,8 @@
 							{
 								tag: "RETRO",
 								title: "/retro reviews the session and its commits",
-								desc: "The human runs /retro. It reads the session and git log -p over the branch, finds the costliest moments and their cause in the environment, and proposes a check for make lint, a project rule, a global edit or a deletion.",
-								guardrail: "Guardrail: /retro writes only the proposals the human approves.",
+								desc: "The user runs /retro. It reads the session and git log -p over the branch, finds the costliest moments and their cause in the environment, and proposes a check for make lint, a project rule, a global edit or a deletion.",
+								guardrail: "Guardrail: /retro writes only the proposals the user approves.",
 								nodes: ["user", "retro", "agentwriting", "wargaming", "git", "deferred"],
 								edges: [
 									"user-to-retro",
@@ -3248,7 +3248,7 @@
 							{
 								tag: "PLAIN REQUEST",
 								title: "Ask in plain words & approve the brief",
-								desc: "A small change skips the pipeline. The human asks for it in plain words, with no slash command, and the global CLAUDE.md Steering section has Claude show a brief (goal, files, simplest approach, test cases or why there are none) and wait.",
+								desc: "A small change skips the pipeline. The user asks for it in plain words, with no slash command, and the global CLAUDE.md Steering section has Claude show a brief (goal, files, simplest approach, test cases or why there are none) and wait.",
 								guardrail:
 									"Guardrail: A request naming the exact edit, or a change agreed earlier in the session, counts as approval.",
 								nodes: ["user", "adhoc"],
@@ -3271,8 +3271,8 @@
 							{
 								tag: "ADVANCE",
 								title: "/advance commits through the staged secret scan",
-								desc: "After reading the diff, the human runs /advance: make test and make lint, the file list and message, git add -- <paths> and git commit -F - in separate Bash calls, the gitleaks staged scan and the harness commit prompt. With no spec, /advance stops after the commit.",
-								guardrail: "Guardrail: /advance commits despite a failing make target only when the human says so.",
+								desc: "After reading the diff, the user runs /advance: make test and make lint, the file list and message, git add -- <paths> and git commit -F - in separate Bash calls, the gitleaks staged scan and the harness commit prompt. With no spec, /advance stops after the commit.",
+								guardrail: "Guardrail: /advance commits despite a failing make target only when the user says so.",
 								nodes: ["adhoc", "advance", "user", "makefile", "git", "commitscan", "gitleaks", "perm-ask"],
 								edges: [
 									"adhoc-to-advance",
@@ -3312,7 +3312,7 @@
 							{
 								tag: "HYPOTHESES",
 								title: "Minimise, rank ≤5 hypotheses & test 1 at a time",
-								desc: "Minimises reproduction input/setup, shows ≤5 ranked hypotheses with falsifying experiments to the human, and tags temporary debug logs with DIAGNOSE:.",
+								desc: "Minimises reproduction input/setup, shows ≤5 ranked hypotheses with falsifying experiments to the user, and tags temporary debug logs with DIAGNOSE:.",
 								guardrail: "Guardrail: One variable changed per experiment; never guess-edit production code.",
 								nodes: ["diagnose", "user"],
 								edges: ["diagnose-to-user"],
@@ -3321,7 +3321,7 @@
 								tag: "APPROVAL WAIT",
 								title: "Revert experiments -> show root cause & wait",
 								desc: "Reverts all experimental edits, shows file:line root cause, why it happens, and the smallest fix at the cause (calling out symptom patches like retries, sleeps, or special cases), and waits for approval.",
-								guardrail: "Guardrail: Zero production code changes until the human approves the diagnosed fix.",
+								guardrail: "Guardrail: Zero production code changes until the user approves the diagnosed fix.",
 								nodes: ["diagnose", "user"],
 								edges: ["diagnose-to-user"],
 							},
@@ -3391,7 +3391,7 @@
 							{
 								tag: "SOURCE TREE",
 								title: "Lean claude-config repository",
-								desc: "Holds CLAUDE.global.md (52 lines), 11 single-file skills, hooks/commit-scan, settings.snippet.json, shell/claude-aliases.sh, and isolated POSIX shell tests (tests/run.sh, tests/lib.sh, tests/commit-scan.test.sh, tests/install.test.sh).",
+								desc: "Holds CLAUDE.global.md (55 lines), 11 single-file skills, hooks/commit-scan, settings.snippet.json, shell/claude-aliases.sh, and isolated POSIX shell tests (tests/run.sh, tests/lib.sh, tests/commit-scan.test.sh, tests/install.test.sh).",
 								guardrail:
 									"Guardrail: install.sh and hooks/commit-scan call only git and jq (+ gitleaks in commit-scan); shipped files name no stack-specific tool.",
 								nodes: ["repo", "install"],
@@ -3399,8 +3399,8 @@
 							},
 							{
 								tag: "OFFLINE CUTOVER",
-								title: "Human runs ./install.sh with Claude closed",
-								desc: "Because the live config directory hot-reloads settings/hooks and Claude Code's default sandbox denies in-session writes to ~/.claude/ and .claude/settings.json, the human runs ./install.sh from a normal terminal. Test installs point CLAUDE_CONFIG_DIR at a temp directory.",
+								title: "User runs ./install.sh with Claude closed",
+								desc: "Because the live config directory hot-reloads settings/hooks and Claude Code's default sandbox denies in-session writes to ~/.claude/ and .claude/settings.json, the user runs ./install.sh from a normal terminal. Test installs point CLAUDE_CONFIG_DIR at a temp directory.",
 								guardrail: "Guardrail: Sessions NEVER edit, install into, or test against live ~/.claude/.",
 								nodes: ["user", "install", "sandbox-bwrap", "global-layer", "projrules"],
 								edges: ["user-to-install", "sandbox-bwrap-to-projrules"],
@@ -3426,7 +3426,7 @@
 							{
 								tag: "GLOBAL ACTIVATION",
 								title: "~/.claude/ wires hooks, denies, asks & defaults",
-								desc: "Live ~/.claude/ activates 52-line CLAUDE.md (7 Code Shape criteria), defaultMode: auto, commit-scan hook, permissions.deny/ask, OS sandbox denyRead, privacy env, attribution strip, skillOverrides, and idleCompaction.",
+								desc: "Live ~/.claude/ activates 55-line CLAUDE.md (7 Code Shape criteria), defaultMode: auto, commit-scan hook, permissions.deny/ask, OS sandbox denyRead, privacy env, attribution strip, skillOverrides, and idleCompaction.",
 								guardrail:
 									"Guardrail: Global layer stays 100% stack-agnostic and names only make test and make lint as project commands.",
 								nodes: ["global-layer", "trusted", "commitscan", "perm-deny", "sandbox-bwrap", "perm-ask"],
@@ -3443,7 +3443,7 @@
 								title: "Project layer complements Global CLAUDE.md",
 								desc: "Line 1 of CLAUDE.global.md states precedence up front: a project's CLAUDE.md and .claude/rules/ may complement Global CLAUDE.md, but never override or contradict it. Project settings merge with global settings, so a global deny or ask rule still applies (claude-config GLOSSARY.md, Project layer).",
 								guardrail:
-									"Guardrail: To change .claude/settings.json, the agent shows the human the exact edit, because the sandbox denies the session's writes to it (claude-config CLAUDE.md).",
+									"Guardrail: To change .claude/settings.json, the agent shows the user the exact edit, because the sandbox denies the session's writes to it (claude-config CLAUDE.md).",
 								nodes: ["projrules", "global-layer"],
 								edges: ["projrules-to-global-layer"],
 							},
@@ -5383,7 +5383,7 @@
 					inspBody.innerHTML = `
           <div class="insp-section">
             <p class="insp-summary">
-              Stack-agnostic, human-steered Claude Code configuration: a 52-line <code>CLAUDE.global.md</code>
+              Stack-agnostic, user-steered Claude Code configuration: a 55-line <code>CLAUDE.global.md</code>
               (precedence first, 7 Code Shape criteria, 10-rule Communication), 11 single-file skills, one
               <code>gitleaks</code> staged commit hook, three <code>.scratch/</code> working files, and OS sandbox isolation.
             </p>
@@ -5905,7 +5905,7 @@
 					lines.push("# claude-config — Workflow & Architecture Relations");
 					lines.push("");
 					lines.push(
-						"Stack-agnostic, human-steered Claude Code configuration: 52-line `CLAUDE.global.md` (7 Code Shape criteria,",
+						"Stack-agnostic, user-steered Claude Code configuration: 55-line `CLAUDE.global.md` (7 Code Shape criteria,",
 					);
 					lines.push(
 						"precedence first), 11 single-file skills, 1 staged-only `gitleaks` hook (`hooks/commit-scan`), three `.scratch/`",
@@ -5929,16 +5929,16 @@
 					);
 					lines.push("  end");
 					lines.push("");
-					lines.push("  %% Zone 2: Main Human-Steered Workflow");
-					lines.push('  subgraph Z2["2. Main Human-Steered Workflow"]');
-					lines.push('    user(("Human<br/>Driver & Gatekeeper"))');
+					lines.push("  %% Zone 2: Main User-Steered Workflow");
+					lines.push('  subgraph Z2["2. Main User-Steered Workflow"]');
+					lines.push('    user(("User<br/>Driver & Gatekeeper"))');
 					lines.push('    retro["/retro<br/>After-action review of a session & its commits"]');
 					lines.push('    frame["/frame<br/>Wargames the what -> .scratch/spec.md"]');
 					lines.push('    adv["/advance<br/>make test & lint, one commit, then the next ticket"]');
 					lines.push('    clr["/clear<br/>autoCompact: false · idleCompaction: true · autoMemory: false"]');
 					lines.push('    imp["/implement<br/>The ticket: brief, then test-first, left uncommitted"]');
 					lines.push('    insp["/inspect<br/>Second-terminal review · findings rounds · sends fixes"]');
-					lines.push('    adhoc["Ad-hoc Request<br/>52-line CLAUDE.global.md Steering brief"]');
+					lines.push('    adhoc["Ad-hoc Request<br/>55-line CLAUDE.global.md Steering brief"]');
 					lines.push("  end");
 					lines.push("");
 					lines.push("  %% Zone 3: Side Loops & Utilities");
@@ -5980,7 +5980,7 @@
 					lines.push("");
 					lines.push("  %% Zone 6: Source Repo & Install Pipeline");
 					lines.push('  subgraph Z6["6. Source Repo & Install Pipeline"]');
-					lines.push('    repo["claude-config Repo<br/>52-line CLAUDE.global.md · 11 skills · commit-scan · snippet"]');
+					lines.push('    repo["claude-config Repo<br/>55-line CLAUDE.global.md · 11 skills · commit-scan · snippet"]');
 					lines.push('    inst["install.sh<br/>POSIX sh + jq deep-merge & array union"]');
 					lines.push(
 						'    global["~/.claude/ (Live Global Layer)<br/>Settings and hooks hot-reload · never edited in-session"]',

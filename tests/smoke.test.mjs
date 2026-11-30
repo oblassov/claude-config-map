@@ -1453,8 +1453,8 @@ function stringsWithPaths(value, path) {
 	return Object.entries(value).flatMap(([key, child]) => stringsWithPaths(child, `${path}.${key}`));
 }
 
-test("the displayed text names no retired pipeline part", async () => {
-	const retired = /\/prospect|\/ship|blueprint|tickets\//;
+test("the displayed text names no retired pipeline part and no stale term", async () => {
+	const retired = /\/prospect|\/ship|blueprint|tickets\/|52[- ]line|\bhuman/i;
 	const texts = [
 		...stringsWithPaths(pageData, "pageData"),
 		{ path: "#mdContent", value: await text("#mdContent") },
