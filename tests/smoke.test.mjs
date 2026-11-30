@@ -214,6 +214,22 @@ test("the page reports an edge from a node to itself", async () => {
 	assert.ok(errors.includes(expected), `no "${expected}" among:\n${errors.join("\n")}`);
 });
 
+test("the page reports an edge whose id is not <from>-to-<to>", async () => {
+	const [edge] = pageData.EDGES;
+	const errors = await loadPageWithData(`EDGES[0].id = "renamed";`);
+	const expected = `edge "renamed" runs from node "${edge.from}" to node "${edge.to}", so its id must be "${edge.from}-to-${edge.to}"`;
+	assert.ok(errors.includes(expected), `no "${expected}" among:\n${errors.join("\n")}`);
+});
+
+test("the page reports two edges sharing an id", async () => {
+	const errors = await loadPageWithData(`EDGES.push({ ...EDGES[0] }, { ...EDGES[0] });`);
+	const expected = `two edges share the id "${pageData.EDGES[0].id}"`;
+	assert.deepEqual(
+		errors.filter((e) => e.startsWith("two edges share the id ")),
+		[expected],
+	);
+});
+
 test("the page reports a node whose zone names no zone", async () => {
 	const errors = await loadPageWithData(`NODES[0].zone = "z9";`);
 	const expected = `node "${pageData.NODES[0].id}" names no zone "z9"`;

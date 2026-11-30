@@ -20,8 +20,9 @@ The `type` field of a **Node**: workflow, utility, gate, artifact, safety or con
 
 ## Edge
 
-A directed connection from one **Node** to another: an entry of `EDGES` with an `id` (`e01`…), `from`, `to`, a
-**Category**, a `label` and a `detail`.
+A directed connection from one **Node** to another: an entry of `EDGES` with an `id` (`<from>-to-<to>`, as in
+`aliases-to-ro`), `from`, `to`, a **Category**, a `label` and a `detail`. At most one edge runs from one node to
+another.
 
 - **Avoid:** "relation" (the screen shows it as a label, for example the stats badge's "relations" and "Outgoing Relations").
 

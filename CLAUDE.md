@@ -25,8 +25,8 @@ There is no build step. The `Makefile` has two targets:
 
 The smoke tests catch an edge whose `from` or `to` names a missing node, because routing it throws. They also catch
 each data error, which the page writes as one `console.error` at startup. `reportDataErrors()` writes these before
-routing: an unknown id in a journey step, an edge from a node to itself, a node whose zone names no zone, two nodes
-sharing a slot, a zone with no nodes, two zones sharing a slot and a card inside another zone's outline. After
+routing: an unknown id in a journey step, an edge from a node to itself, an edge whose id is not `<from>-to-<to>`, two
+edges sharing an id, a node whose zone names no zone, two nodes sharing a slot, a zone with no nodes, two zones sharing a slot and a card inside another zone's outline. After
 routing, `init()` writes one for each edge with no route and for each route that breaks a rule, and the page does not
 draw an edge with no route. `placeEdgeLabel()`
 writes one for each edge whose label fits neither on its edge nor off it with a leader line. The "page loads without
@@ -58,7 +58,7 @@ searching for its banner. All views render from the data in sections 1 and 2:
   `summary` and `rules`. At startup, `layOutPage()` routes the edges, chooses the lanes and writes the pixel `x/y/w/h`
   of each node. Each node id is its card name in lower case, without `/`, `.scratch/` or a type prefix, such as `frame`
   and `commitscan`. The person's node id is `user`.
-- `EDGES`: each edge has `id` (`e01`…), `from`, `to`, `cat`, `label` and `detail`.
+- `EDGES`: each edge has `id` (`<from>-to-<to>`, as in `aliases-to-ro`), `from`, `to`, `cat`, `label` and `detail`.
 - `JOURNEYS`: five walkthroughs. Each step lists the node ids and edge ids it highlights.
 
 The pixels come from the routes, not from the data. All cards share one size: at least 360 × 120 px, and as

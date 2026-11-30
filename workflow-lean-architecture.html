@@ -2271,7 +2271,7 @@
 				const EDGES = [
 					// --- FLOW ---
 					{
-						id: "e01",
+						id: "aliases-to-ro",
 						from: "aliases",
 						to: "ro",
 						cat: "flow",
@@ -2279,7 +2279,7 @@
 						detail: "Defines claude-ro for zero-execution, read-only plan inspection of untrusted repos.",
 					},
 					{
-						id: "e02",
+						id: "aliases-to-sandbox",
 						from: "aliases",
 						to: "sandbox",
 						cat: "flow",
@@ -2288,7 +2288,7 @@
 							"Defines claude-sandbox subshell function with scrubbed env, unset GH tokens, and strict sandbox JSON.",
 					},
 					{
-						id: "e03",
+						id: "user-to-trusted",
 						from: "user",
 						to: "trusted",
 						cat: "flow",
@@ -2296,7 +2296,7 @@
 						detail: "Starts normal auto-mode + OS-sandboxed session inside a trusted repository.",
 					},
 					{
-						id: "e04",
+						id: "user-to-ro",
 						from: "user",
 						to: "ro",
 						cat: "flow",
@@ -2304,7 +2304,7 @@
 						detail: "Opens an untrusted repo in read-only plan mode with no commands, settings file, or MCP server.",
 					},
 					{
-						id: "e05",
+						id: "user-to-sandbox",
 						from: "user",
 						to: "sandbox",
 						cat: "flow",
@@ -2312,7 +2312,7 @@
 						detail: "Opens an untrusted repo when commands must run inside strict OS sandbox containment.",
 					},
 					{
-						id: "e06",
+						id: "clear-to-implement",
 						from: "clear",
 						to: "implement",
 						cat: "flow",
@@ -2321,7 +2321,7 @@
 							"A fresh session takes the lowest-numbered ticket in .scratch/tickets/, or the one the request names.",
 					},
 					{
-						id: "e07",
+						id: "implement-to-review",
 						from: "implement",
 						to: "review",
 						cat: "flow",
@@ -2329,7 +2329,7 @@
 						detail: "Stops after make test and make lint with the change uncommitted, for the human's review.",
 					},
 					{
-						id: "e08",
+						id: "user-to-adhoc",
 						from: "user",
 						to: "adhoc",
 						cat: "flow",
@@ -2337,7 +2337,7 @@
 						detail: "Questions or ad-hoc edits made without typing a slash command.",
 					},
 					{
-						id: "e09",
+						id: "user-to-saywhat",
 						from: "user",
 						to: "saywhat",
 						cat: "flow",
@@ -2345,7 +2345,7 @@
 						detail: "User-invoked request to restate the previous reply in ASD-STE100 plain technical English.",
 					},
 					{
-						id: "e10",
+						id: "saywhat-to-user",
 						from: "saywhat",
 						to: "user",
 						cat: "flow",
@@ -2354,7 +2354,7 @@
 							"Zero-tool, read-only ASD-STE100 restatement adding/dropping nothing and keeping any closing question.",
 					},
 					{
-						id: "e11",
+						id: "adhoc-to-diagnose",
 						from: "adhoc",
 						to: "diagnose",
 						cat: "flow",
@@ -2363,7 +2363,7 @@
 							"Model auto-loads diagnose on unknown bug/failure, flakiness, regression, unverified fix, or special-case creep.",
 					},
 					{
-						id: "e93",
+						id: "adhoc-to-tdd",
 						from: "adhoc",
 						to: "tdd",
 						cat: "flow",
@@ -2372,7 +2372,7 @@
 							"Model auto-loads tdd when a feature is built or a bug is fixed test-first, or when the human mentions red-green-refactor.",
 					},
 					{
-						id: "e94",
+						id: "adhoc-to-agentwriting",
 						from: "adhoc",
 						to: "agentwriting",
 						cat: "flow",
@@ -2381,7 +2381,7 @@
 							"Model auto-loads agent-writing when a skill, a CLAUDE.md or a .claude/rules/ file is written or edited, in any project.",
 					},
 					{
-						id: "e12",
+						id: "implement-to-diagnose",
 						from: "implement",
 						to: "diagnose",
 						cat: "flow",
@@ -2390,7 +2390,7 @@
 							"Model auto-loads diagnose if a test fails for an unknown reason or a function is about to gain a special case.",
 					},
 					{
-						id: "e13",
+						id: "diagnose-to-review",
 						from: "diagnose",
 						to: "review",
 						cat: "flow",
@@ -2399,7 +2399,7 @@
 							"After approved root-cause fix passes make test and DIAGNOSE: logs are removed, proceeds to review.",
 					},
 					{
-						id: "e14",
+						id: "frame-to-wargaming",
 						from: "frame",
 						to: "wargaming",
 						cat: "flow",
@@ -2408,7 +2408,7 @@
 							"Loads wargaming and follows it: rounds of numbered questions about behaviour, edge cases, failure handling, scope and names.",
 					},
 					{
-						id: "e15",
+						id: "frame-to-domainmodeling",
 						from: "frame",
 						to: "domainmodeling",
 						cat: "flow",
@@ -2417,7 +2417,7 @@
 							"Loads domain-modeling and follows it to settle new glossary terms and decision records with the spec.",
 					},
 					{
-						id: "e16",
+						id: "prospect-to-wargaming",
 						from: "prospect",
 						to: "wargaming",
 						cat: "flow",
@@ -2426,7 +2426,7 @@
 							"Loads wargaming and follows it: rounds of numbered questions about the seams, the order of the tickets and the refactors.",
 					},
 					{
-						id: "e17",
+						id: "prospect-to-domainmodeling",
 						from: "prospect",
 						to: "domainmodeling",
 						cat: "flow",
@@ -2435,7 +2435,7 @@
 							"Loads domain-modeling and follows it to settle new glossary terms and decision records with the blueprint.",
 					},
 					{
-						id: "e18",
+						id: "implement-to-tdd",
 						from: "implement",
 						to: "tdd",
 						cat: "flow",
@@ -2443,7 +2443,7 @@
 						detail: "Loads tdd and builds the brief's test cases in order, one behaviour at a time.",
 					},
 					{
-						id: "e19",
+						id: "retro-to-agentwriting",
 						from: "retro",
 						to: "agentwriting",
 						cat: "flow",
@@ -2451,7 +2451,7 @@
 						detail: "Loads agent-writing, because it defines what earns a place in a skill or a CLAUDE.md.",
 					},
 					{
-						id: "e20",
+						id: "user-to-install",
 						from: "user",
 						to: "install",
 						cat: "flow",
@@ -2460,7 +2460,7 @@
 					},
 
 					{
-						id: "e21",
+						id: "user-to-frame",
 						from: "user",
 						to: "frame",
 						cat: "flow",
@@ -2469,7 +2469,7 @@
 							"Starts the pipeline: /frame wargames what the change does and what it leaves out before any code is written.",
 					},
 					{
-						id: "e22",
+						id: "frame-to-prospect",
 						from: "frame",
 						to: "prospect",
 						cat: "flow",
@@ -2477,7 +2477,7 @@
 						detail: "After writing the spec, /frame offers /prospect in the same session or after /clear.",
 					},
 					{
-						id: "e23",
+						id: "prospect-to-clear",
 						from: "prospect",
 						to: "clear",
 						cat: "flow",
@@ -2486,7 +2486,7 @@
 							"After writing the blueprint and the tickets, /prospect offers /clear and then /implement, or /implement in the same session.",
 					},
 					{
-						id: "e24",
+						id: "review-to-ship",
 						from: "review",
 						to: "ship",
 						cat: "flow",
@@ -2494,7 +2494,7 @@
 						detail: "After the one review, /implement asks the human to run /ship.",
 					},
 					{
-						id: "e25",
+						id: "ship-to-clear",
 						from: "ship",
 						to: "clear",
 						cat: "flow",
@@ -2502,7 +2502,7 @@
 						detail: "Ends by offering /clear and then /implement for the next ticket.",
 					},
 					{
-						id: "e26",
+						id: "ship-to-frame",
 						from: "ship",
 						to: "frame",
 						cat: "flow",
@@ -2510,7 +2510,7 @@
 						detail: "When no ticket is left, /ship offers /frame for the next change.",
 					},
 					{
-						id: "e27",
+						id: "user-to-retro",
 						from: "user",
 						to: "retro",
 						cat: "flow",
@@ -2518,7 +2518,7 @@
 						detail: "The last step of the README pipeline: an after-action review of a session and its commits.",
 					},
 					{
-						id: "e28",
+						id: "adhoc-to-ship",
 						from: "adhoc",
 						to: "ship",
 						cat: "flow",
@@ -2529,7 +2529,7 @@
 
 					// --- READS / WRITES ---
 					{
-						id: "e29",
+						id: "implement-to-glossary",
 						from: "implement",
 						to: "glossary",
 						cat: "io",
@@ -2537,7 +2537,7 @@
 						detail: "Uses GLOSSARY.md terms verbatim in code, test names, and briefs.",
 					},
 					{
-						id: "e30",
+						id: "implement-to-adr",
 						from: "implement",
 						to: "adr",
 						cat: "io",
@@ -2545,7 +2545,7 @@
 						detail: "Project knowledge: reads the relevant docs/adr/ record before changing what it decided.",
 					},
 					{
-						id: "e31",
+						id: "diagnose-to-git",
 						from: "diagnose",
 						to: "git",
 						cat: "io",
@@ -2553,7 +2553,7 @@
 						detail: "Uses git bisect run with the reproduction test when something that used to work stopped working.",
 					},
 					{
-						id: "e32",
+						id: "adhoc-to-glossary",
 						from: "adhoc",
 						to: "glossary",
 						cat: "io",
@@ -2561,7 +2561,7 @@
 						detail: "Project knowledge: uses the GLOSSARY.md terms exactly as defined.",
 					},
 					{
-						id: "e33",
+						id: "adhoc-to-adr",
 						from: "adhoc",
 						to: "adr",
 						cat: "io",
@@ -2569,7 +2569,7 @@
 						detail: "Project knowledge: reads the relevant docs/adr/ record before changing what it decided.",
 					},
 					{
-						id: "e34",
+						id: "adhoc-to-git",
 						from: "adhoc",
 						to: "git",
 						cat: "io",
@@ -2578,7 +2578,7 @@
 							"Git: stages with git add -- <path>, never with git add -A, git add ., git commit -a or a glob; commits on the branch made for the work; stages and commits in separate Bash calls.",
 					},
 					{
-						id: "e35",
+						id: "saywhat-to-glossary",
 						from: "saywhat",
 						to: "glossary",
 						cat: "io",
@@ -2587,7 +2587,7 @@
 					},
 
 					{
-						id: "e36",
+						id: "frame-to-spec",
 						from: "frame",
 						to: "spec",
 						cat: "io",
@@ -2596,7 +2596,7 @@
 							"Asks whether the request replaces an existing .scratch/spec.md, then writes the spec after approval.",
 					},
 					{
-						id: "e37",
+						id: "frame-to-deferred",
 						from: "frame",
 						to: "deferred",
 						cat: "io",
@@ -2605,7 +2605,7 @@
 							"Reads .scratch/deferred.md when it starts, deletes the entries the spec takes up, and appends the items the spec rules out.",
 					},
 					{
-						id: "e38",
+						id: "frame-to-ticket",
 						from: "frame",
 						to: "ticket",
 						cat: "io",
@@ -2614,7 +2614,7 @@
 							"When a spec exists, names the tickets left in .scratch/tickets/ while asking whether the request replaces the spec.",
 					},
 					{
-						id: "e39",
+						id: "prospect-to-spec",
 						from: "prospect",
 						to: "spec",
 						cat: "io",
@@ -2623,7 +2623,7 @@
 							"Reads .scratch/spec.md and stops when it is missing; edits it once the human answers a question that changes it.",
 					},
 					{
-						id: "e40",
+						id: "prospect-to-blueprint",
 						from: "prospect",
 						to: "blueprint",
 						cat: "io",
@@ -2631,7 +2631,7 @@
 						detail: "Writes the decisions that two or more tickets share, then an empty Open section, after approval.",
 					},
 					{
-						id: "e41",
+						id: "prospect-to-ticket",
 						from: "prospect",
 						to: "ticket",
 						cat: "io",
@@ -2640,7 +2640,7 @@
 							"Writes .scratch/tickets/NN-<slug>.md in build order after approval; asks whether new tickets go after the remaining ones or replace them.",
 					},
 					{
-						id: "e42",
+						id: "implement-to-ticket",
 						from: "implement",
 						to: "ticket",
 						cat: "io",
@@ -2648,7 +2648,7 @@
 						detail: "Reads the lowest-numbered ticket, or the one the request names, and no other ticket.",
 					},
 					{
-						id: "e43",
+						id: "implement-to-spec",
 						from: "implement",
 						to: "spec",
 						cat: "io",
@@ -2656,7 +2656,7 @@
 						detail: "Reads the spec items that the ticket's Spec line names.",
 					},
 					{
-						id: "e44",
+						id: "implement-to-blueprint",
 						from: "implement",
 						to: "blueprint",
 						cat: "io",
@@ -2665,7 +2665,7 @@
 							"Reads the blueprint, deletes an Open item when it acts on it, and appends an item that a later ticket may need.",
 					},
 					{
-						id: "e45",
+						id: "implement-to-deferred",
 						from: "implement",
 						to: "deferred",
 						cat: "io",
@@ -2674,7 +2674,7 @@
 							"Appends a change that lies outside the spec, and each review finding the human defers there, one line each.",
 					},
 					{
-						id: "e46",
+						id: "ship-to-ticket",
 						from: "ship",
 						to: "ticket",
 						cat: "io",
@@ -2682,7 +2682,7 @@
 						detail: "Deletes the ticket file once the commit completes it.",
 					},
 					{
-						id: "e47",
+						id: "ship-to-blueprint",
 						from: "ship",
 						to: "blueprint",
 						cat: "io",
@@ -2690,7 +2690,7 @@
 						detail: "When no ticket is left, moves the Open items to the deferred list and deletes the blueprint.",
 					},
 					{
-						id: "e48",
+						id: "ship-to-deferred",
 						from: "ship",
 						to: "deferred",
 						cat: "io",
@@ -2699,7 +2699,7 @@
 							"After the last ticket, appends each Open item as a line of the form - <date> <what>, <where>, <why it waits>.",
 					},
 					{
-						id: "e49",
+						id: "ship-to-git",
 						from: "ship",
 						to: "git",
 						cat: "io",
@@ -2708,7 +2708,7 @@
 							"Stages each changed path by name in one Bash call, then commits in a separate call with git commit -F -.",
 					},
 					{
-						id: "e50",
+						id: "retro-to-git",
 						from: "retro",
 						to: "git",
 						cat: "io",
@@ -2717,7 +2717,7 @@
 							"Reads git log -p over the range the request names, or the current branch against the default branch; a human change to code the agent wrote shows a rule the agent lacked.",
 					},
 					{
-						id: "e51",
+						id: "frame-to-glossary",
 						from: "frame",
 						to: "glossary",
 						cat: "io",
@@ -2726,7 +2726,7 @@
 							"Reads GLOSSARY.md before asking, so each question uses the project's terms in their defined sense.",
 					},
 					{
-						id: "e52",
+						id: "frame-to-adr",
 						from: "frame",
 						to: "adr",
 						cat: "io",
@@ -2734,7 +2734,7 @@
 						detail: "Reads docs/adr/ before asking, so the spec does not reopen a recorded decision unasked.",
 					},
 					{
-						id: "e53",
+						id: "prospect-to-glossary",
 						from: "prospect",
 						to: "glossary",
 						cat: "io",
@@ -2742,7 +2742,7 @@
 						detail: "Reads GLOSSARY.md with the spec, the code and the tests before asking about seams and order.",
 					},
 					{
-						id: "e54",
+						id: "prospect-to-adr",
 						from: "prospect",
 						to: "adr",
 						cat: "io",
@@ -2750,7 +2750,7 @@
 						detail: "Reads docs/adr/ with the spec, the code and the tests before asking about seams and order.",
 					},
 					{
-						id: "e55",
+						id: "domainmodeling-to-glossary",
 						from: "domainmodeling",
 						to: "glossary",
 						cat: "io",
@@ -2759,7 +2759,7 @@
 							"Writes the approved terms only when the human approves the spec or the blueprint that holds them, together with it: ## <Term>, one paragraph and an Avoid: line.",
 					},
 					{
-						id: "e56",
+						id: "domainmodeling-to-adr",
 						from: "domainmodeling",
 						to: "adr",
 						cat: "io",
@@ -2770,7 +2770,7 @@
 
 					// --- MAKE TARGETS ---
 					{
-						id: "e57",
+						id: "implement-to-makefile",
 						from: "implement",
 						to: "makefile",
 						cat: "make",
@@ -2779,7 +2779,7 @@
 							"Runs single tests with the project's own test runner while building, then make test and make lint at the end.",
 					},
 					{
-						id: "e58",
+						id: "diagnose-to-makefile",
 						from: "diagnose",
 						to: "makefile",
 						cat: "make",
@@ -2788,7 +2788,7 @@
 							"Runs the reproduction alone with the project's own test runner (make test for a build failure), and runs make test after the fix.",
 					},
 					{
-						id: "e59",
+						id: "adhoc-to-makefile",
 						from: "adhoc",
 						to: "makefile",
 						cat: "make",
@@ -2798,7 +2798,7 @@
 					},
 
 					{
-						id: "e60",
+						id: "ship-to-makefile",
 						from: "ship",
 						to: "makefile",
 						cat: "make",
@@ -2808,7 +2808,7 @@
 
 					// --- HUMAN GATES ---
 					{
-						id: "e61",
+						id: "implement-to-user",
 						from: "implement",
 						to: "user",
 						cat: "gate",
@@ -2817,7 +2817,7 @@
 							"Shows the brief (what not to abstract yet, the seam, the test cases in order) before the first edit and waits; stops when the brief or the seam proves wrong.",
 					},
 					{
-						id: "e62",
+						id: "review-to-user",
 						from: "review",
 						to: "user",
 						cat: "gate",
@@ -2826,7 +2826,7 @@
 							"The human reviews the diff or runs one /code-review; /implement wargames the findings in one round, applies the accepted fixes and records the deferred ones, with no second review. The review is the backstop for guarded files.",
 					},
 					{
-						id: "e63",
+						id: "adhoc-to-user",
 						from: "adhoc",
 						to: "user",
 						cat: "gate",
@@ -2835,7 +2835,7 @@
 							"CLAUDE.global.md Steering requires a brief before first edit unless exact edit was named or agreed earlier in session.",
 					},
 					{
-						id: "e64",
+						id: "diagnose-to-user",
 						from: "diagnose",
 						to: "user",
 						cat: "gate",
@@ -2844,7 +2844,7 @@
 							"Shows ≤5 ranked hypotheses; reverts experiments, shows root cause + smallest fix, and waits before changing production code.",
 					},
 					{
-						id: "e65",
+						id: "perm-ask-to-user",
 						from: "perm-ask",
 						to: "user",
 						cat: "gate",
@@ -2853,7 +2853,7 @@
 							"Mechanical permission prompt for git commit, git push, Edit(Makefile), and repo-local guarded files, enforced even in auto mode.",
 					},
 					{
-						id: "e66",
+						id: "makefile-to-perm-ask",
 						from: "makefile",
 						to: "perm-ask",
 						cat: "gate",
@@ -2862,7 +2862,7 @@
 					},
 
 					{
-						id: "e67",
+						id: "frame-to-user",
 						from: "frame",
 						to: "user",
 						cat: "gate",
@@ -2871,7 +2871,7 @@
 							"Wargames the what in rounds of numbered questions, each worded so that yes accepts the recommendation, then shows the spec and writes nothing until the human approves.",
 					},
 					{
-						id: "e68",
+						id: "prospect-to-user",
 						from: "prospect",
 						to: "user",
 						cat: "gate",
@@ -2880,7 +2880,7 @@
 							"Wargames the how (seams, order, refactors), asks before changing the spec, then shows the blueprint and the tickets and writes nothing until the human approves.",
 					},
 					{
-						id: "e69",
+						id: "ship-to-user",
 						from: "ship",
 						to: "user",
 						cat: "gate",
@@ -2891,7 +2891,7 @@
 
 					// --- SAFETY & HOOKS ---
 					{
-						id: "e70",
+						id: "commitscan-to-gitleaks",
 						from: "commitscan",
 						to: "gitleaks",
 						cat: "safety",
@@ -2900,7 +2900,7 @@
 							"cd to repo root and runs gitleaks git --pre-commit --staged --redact; exits 2 if gitleaks is missing.",
 					},
 					{
-						id: "e71",
+						id: "gitleaks-to-git",
 						from: "gitleaks",
 						to: "git",
 						cat: "safety",
@@ -2909,7 +2909,7 @@
 							"Scans staged diff only (honoring .gitleaks.toml); exit 2 blocks commit without echoing secret values.",
 					},
 					{
-						id: "e72",
+						id: "git-to-perm-ask",
 						from: "git",
 						to: "perm-ask",
 						cat: "safety",
@@ -2917,7 +2917,7 @@
 						detail: "Pushing history always triggers an explicit permission prompt; no skill pushes.",
 					},
 					{
-						id: "e73",
+						id: "trusted-to-sandbox-bwrap",
 						from: "trusted",
 						to: "sandbox-bwrap",
 						cat: "safety",
@@ -2926,7 +2926,7 @@
 							"Runs Bash inside OS sandbox; allowUnsandboxedCommands: true allows retry only via auto-mode classifier or prompt.",
 					},
 					{
-						id: "e74",
+						id: "trusted-to-perm-deny",
 						from: "trusted",
 						to: "perm-deny",
 						cat: "safety",
@@ -2935,7 +2935,7 @@
 							"Enforces 21 Read(...) deny rules (with !.env.example/sample/template/dist carve-outs) on built-in file tools.",
 					},
 					{
-						id: "e75",
+						id: "sandbox-to-sandbox-bwrap",
 						from: "sandbox",
 						to: "sandbox-bwrap",
 						cat: "safety",
@@ -2944,7 +2944,7 @@
 							"Overrides allowUnsandboxedCommands: false, disableSkillShellExecution: true, ENV_SCRUB=1, unsets GH tokens.",
 					},
 					{
-						id: "e76",
+						id: "sandbox-to-projrules",
 						from: "sandbox",
 						to: "projrules",
 						cat: "safety",
@@ -2953,7 +2953,7 @@
 							"--setting-sources user --strict-mcp-config skips project settings, project .claude/rules/ and MCP servers. The project CLAUDE.md is not loaded into context, still readable by file tools.",
 					},
 					{
-						id: "e77",
+						id: "ro-to-projrules",
 						from: "ro",
 						to: "projrules",
 						cat: "safety",
@@ -2962,7 +2962,7 @@
 							"--restricted + --strict-mcp-config + --permission-mode plan ignores all settings files and MCP servers and runs no commands, and plan mode blocks edits. --restricted also removes WebFetch and confines file tools to the working directories.",
 					},
 					{
-						id: "e78",
+						id: "sandbox-bwrap-to-global-layer",
 						from: "sandbox-bwrap",
 						to: "global-layer",
 						cat: "safety",
@@ -2971,7 +2971,7 @@
 							"Claude Code's default sandbox denies in-session writes to the live configuration directory (~/.claude/ or $CLAUDE_CONFIG_DIR).",
 					},
 					{
-						id: "e79",
+						id: "sandbox-bwrap-to-projrules",
 						from: "sandbox-bwrap",
 						to: "projrules",
 						cat: "safety",
@@ -2981,7 +2981,7 @@
 					},
 
 					{
-						id: "e80",
+						id: "ship-to-commitscan",
 						from: "ship",
 						to: "commitscan",
 						cat: "safety",
@@ -2989,7 +2989,7 @@
 						detail: "Issuing Bash(git commit *) fires hooks/commit-scan with onFailure: block before the commit runs.",
 					},
 					{
-						id: "e81",
+						id: "ship-to-perm-ask",
 						from: "ship",
 						to: "perm-ask",
 						cat: "safety",
@@ -3000,7 +3000,7 @@
 
 					// --- INSTALL & PRECEDENCE ---
 					{
-						id: "e82",
+						id: "repo-to-install",
 						from: "repo",
 						to: "install",
 						cat: "install",
@@ -3009,7 +3009,7 @@
 							"Feeds CLAUDE.global.md (52 lines), 11 skills, hooks/commit-scan, and settings.snippet.json into install.sh.",
 					},
 					{
-						id: "e83",
+						id: "install-to-global-layer",
 						from: "install",
 						to: "global-layer",
 						cat: "install",
@@ -3018,7 +3018,7 @@
 							"Copies skills & hook (chmod 755), backs up differing CLAUDE.md.bak, deep-merges objects & unions arrays into settings.json.",
 					},
 					{
-						id: "e84",
+						id: "install-to-gitignore",
 						from: "install",
 						to: "gitignore",
 						cat: "install",
@@ -3027,7 +3027,7 @@
 							"Appends the line .scratch/ to git's global ignore file when it lacks it, so the .scratch/ files never enter a commit.",
 					},
 					{
-						id: "e85",
+						id: "global-layer-to-trusted",
 						from: "global-layer",
 						to: "trusted",
 						cat: "install",
@@ -3036,7 +3036,7 @@
 							"Loads 52-line CLAUDE.md, 11 skills, commit-scan hook, auto mode, privacy flags, and skillOverrides.",
 					},
 					{
-						id: "e86",
+						id: "global-layer-to-sandbox",
 						from: "global-layer",
 						to: "sandbox",
 						cat: "install",
@@ -3045,7 +3045,7 @@
 							"Provides the user settings under --setting-sources user: deny rules, ask rules, the commit-scan hook, the sandbox and env.",
 					},
 					{
-						id: "e87",
+						id: "global-layer-to-review",
 						from: "global-layer",
 						to: "review",
 						cat: "install",
@@ -3054,7 +3054,7 @@
 							"CLAUDE.global.md defines the 7 active Code Shape orders used when writing code and reviewed by /code-review and /simplify.",
 					},
 					{
-						id: "e88",
+						id: "projrules-to-global-layer",
 						from: "projrules",
 						to: "global-layer",
 						cat: "install",
@@ -3063,7 +3063,7 @@
 							"Line 1 of CLAUDE.global.md: project CLAUDE.md and .claude/rules/ override Global CLAUDE.md. Project settings merge with global settings, so a global deny or ask rule still applies (claude-config GLOSSARY.md, Project layer).",
 					},
 					{
-						id: "e89",
+						id: "global-layer-to-commitscan",
 						from: "global-layer",
 						to: "commitscan",
 						cat: "install",
@@ -3071,7 +3071,7 @@
 						detail: "settings.json registers PreToolUse commit-scan on Bash(git commit *) with onFailure: block.",
 					},
 					{
-						id: "e90",
+						id: "global-layer-to-perm-deny",
 						from: "global-layer",
 						to: "perm-deny",
 						cat: "install",
@@ -3079,7 +3079,7 @@
 						detail: "Installs 21 credential and secret-file Read(...) deny rules into settings.json.",
 					},
 					{
-						id: "e91",
+						id: "global-layer-to-sandbox-bwrap",
 						from: "global-layer",
 						to: "sandbox-bwrap",
 						cat: "install",
@@ -3087,7 +3087,7 @@
 						detail: "Installs 10 concrete OS sandbox filesystem.denyRead paths into settings.json.",
 					},
 					{
-						id: "e92",
+						id: "global-layer-to-perm-ask",
 						from: "global-layer",
 						to: "perm-ask",
 						cat: "install",
@@ -3120,7 +3120,19 @@
 									"glossary",
 									"adr",
 								],
-								edges: ["e21", "e67", "e36", "e37", "e38", "e51", "e52", "e14", "e15", "e55", "e56"],
+								edges: [
+									"user-to-frame",
+									"frame-to-user",
+									"frame-to-spec",
+									"frame-to-deferred",
+									"frame-to-ticket",
+									"frame-to-glossary",
+									"frame-to-adr",
+									"frame-to-wargaming",
+									"frame-to-domainmodeling",
+									"domainmodeling-to-glossary",
+									"domainmodeling-to-adr",
+								],
 							},
 							{
 								tag: "PROSPECT",
@@ -3140,7 +3152,17 @@
 									"glossary",
 									"adr",
 								],
-								edges: ["e22", "e68", "e39", "e40", "e41", "e53", "e54", "e16", "e17"],
+								edges: [
+									"frame-to-prospect",
+									"prospect-to-user",
+									"prospect-to-spec",
+									"prospect-to-blueprint",
+									"prospect-to-ticket",
+									"prospect-to-glossary",
+									"prospect-to-adr",
+									"prospect-to-wargaming",
+									"prospect-to-domainmodeling",
+								],
 							},
 							{
 								tag: "CONTEXT RESET",
@@ -3148,7 +3170,7 @@
 								desc: "Clearing flushes the wargaming context so implementation runs lean. The settings snippet sets autoCompactEnabled: false and autoMemoryEnabled: false (idleCompaction: true handles idle windows).",
 								guardrail: "Guardrail: Only the files under .scratch/ and git carry state across /clear.",
 								nodes: ["prospect", "clear", "implement", "spec", "ticket", "blueprint", "deferred", "git"],
-								edges: ["e23", "e06"],
+								edges: ["prospect-to-clear", "clear-to-implement"],
 							},
 							{
 								tag: "VERTICAL TDD",
@@ -3157,7 +3179,15 @@
 								guardrail:
 									"Guardrail: Never weaken a failing test; a failure outside the ticket is reported and stops the run.",
 								nodes: ["implement", "tdd", "user", "ticket", "spec", "blueprint", "deferred", "makefile"],
-								edges: ["e42", "e43", "e44", "e45", "e61", "e57", "e18"],
+								edges: [
+									"implement-to-ticket",
+									"implement-to-spec",
+									"implement-to-blueprint",
+									"implement-to-deferred",
+									"implement-to-user",
+									"implement-to-makefile",
+									"implement-to-tdd",
+								],
 							},
 							{
 								tag: "ONE REVIEW",
@@ -3165,7 +3195,7 @@
 								desc: "The human reviews the uncommitted diff or runs one built-in /code-review against the 7 Code Shape criteria in CLAUDE.global.md. /implement wargames the findings in one round, applies the fixes the human accepts and records the deferred ones, then asks for /ship.",
 								guardrail: "Guardrail: A ticket gets one review; findings are fixed or deferred, never re-reviewed.",
 								nodes: ["implement", "review", "user", "global-layer", "ship"],
-								edges: ["e07", "e87", "e62", "e24"],
+								edges: ["implement-to-review", "global-layer-to-review", "review-to-user", "review-to-ship"],
 							},
 							{
 								tag: "SAFE COMMIT",
@@ -3174,7 +3204,16 @@
 								guardrail:
 									"Guardrail: The message never names a ticket or a .scratch/ file; /ship reports and stops when the human declines or the secret scan blocks.",
 								nodes: ["ship", "makefile", "user", "git", "commitscan", "gitleaks", "perm-ask"],
-								edges: ["e60", "e69", "e49", "e80", "e70", "e71", "e81", "e65"],
+								edges: [
+									"ship-to-makefile",
+									"ship-to-user",
+									"ship-to-git",
+									"ship-to-commitscan",
+									"commitscan-to-gitleaks",
+									"gitleaks-to-git",
+									"ship-to-perm-ask",
+									"perm-ask-to-user",
+								],
 							},
 							{
 								tag: "CONSUME & NEXT",
@@ -3182,7 +3221,7 @@
 								desc: "/ship deletes the shipped ticket. After the last ticket it appends the blueprint's Open items to .scratch/deferred.md and deletes the blueprint. It then offers /clear and /implement for the next ticket, or /frame when no ticket is left.",
 								guardrail: "Guardrail: A .scratch/ file is deleted once its work ships.",
 								nodes: ["ship", "ticket", "blueprint", "deferred", "clear", "frame"],
-								edges: ["e46", "e47", "e48", "e25", "e26"],
+								edges: ["ship-to-ticket", "ship-to-blueprint", "ship-to-deferred", "ship-to-clear", "ship-to-frame"],
 							},
 							{
 								tag: "RETRO",
@@ -3190,7 +3229,7 @@
 								desc: "The human runs /retro. It reads the session and git log -p over the branch, finds the costliest moments and their cause in the environment, and proposes a check for make lint, a project rule, a global edit or a deletion.",
 								guardrail: "Guardrail: /retro writes only the proposals the human approves.",
 								nodes: ["user", "retro", "agentwriting", "git"],
-								edges: ["e27", "e50", "e19"],
+								edges: ["user-to-retro", "retro-to-git", "retro-to-agentwriting"],
 							},
 						],
 					},
@@ -3205,7 +3244,7 @@
 								guardrail:
 									"Guardrail: A request naming the exact edit, or a change agreed earlier in the session, counts as approval.",
 								nodes: ["user", "adhoc"],
-								edges: ["e08", "e63"],
+								edges: ["user-to-adhoc", "adhoc-to-user"],
 							},
 							{
 								tag: "MAKE TARGETS",
@@ -3213,7 +3252,13 @@
 								desc: "The global CLAUDE.md Commands section names make test for the test suite and make lint for the static checks. The Makefile defines what passing means, so every edit to it raises the Edit(Makefile) permission prompt.",
 								guardrail: "Guardrail: Every edit to a Makefile triggers a mechanical permission prompt.",
 								nodes: ["adhoc", "makefile", "perm-ask", "user", "glossary", "adr"],
-								edges: ["e59", "e66", "e65", "e32", "e33"],
+								edges: [
+									"adhoc-to-makefile",
+									"makefile-to-perm-ask",
+									"perm-ask-to-user",
+									"adhoc-to-glossary",
+									"adhoc-to-adr",
+								],
 							},
 							{
 								tag: "SHIP",
@@ -3221,7 +3266,17 @@
 								desc: "The human runs /ship: make test and make lint, the file list and message, git add -- <paths> and git commit -F - in separate Bash calls, the gitleaks staged scan and the harness commit prompt. With no ticket built, /ship deletes no file.",
 								guardrail: "Guardrail: /ship commits despite a failing make target only when the human says so.",
 								nodes: ["adhoc", "ship", "user", "makefile", "git", "commitscan", "gitleaks", "perm-ask"],
-								edges: ["e28", "e60", "e69", "e49", "e80", "e70", "e71", "e81", "e65"],
+								edges: [
+									"adhoc-to-ship",
+									"ship-to-makefile",
+									"ship-to-user",
+									"ship-to-git",
+									"ship-to-commitscan",
+									"commitscan-to-gitleaks",
+									"gitleaks-to-git",
+									"ship-to-perm-ask",
+									"perm-ask-to-user",
+								],
 							},
 						],
 					},
@@ -3236,7 +3291,7 @@
 								guardrail:
 									"Guardrail: No method summary in description prevents the model from skipping the procedure.",
 								nodes: ["adhoc", "implement", "diagnose"],
-								edges: ["e11", "e12"],
+								edges: ["adhoc-to-diagnose", "implement-to-diagnose"],
 							},
 							{
 								tag: "FEEDBACK LOOP",
@@ -3244,7 +3299,7 @@
 								desc: "Picks one bug if several are reported, writes an automated test at a public seam, run with the project's own test runner (make test for build failures). Fails every run: the loop is ready. Fails sometimes: 20 or more runs. Used to work: git bisect run.",
 								guardrail: "Guardrail: Never attempt a fix without a repeatable automated reproduction.",
 								nodes: ["diagnose", "makefile", "git"],
-								edges: ["e58", "e31"],
+								edges: ["diagnose-to-makefile", "diagnose-to-git"],
 							},
 							{
 								tag: "HYPOTHESES",
@@ -3252,7 +3307,7 @@
 								desc: "Minimises reproduction input/setup, shows ≤5 ranked hypotheses with falsifying experiments to the human, and tags temporary debug logs with DIAGNOSE:.",
 								guardrail: "Guardrail: One variable changed per experiment; never guess-edit production code.",
 								nodes: ["diagnose", "user"],
-								edges: ["e64"],
+								edges: ["diagnose-to-user"],
 							},
 							{
 								tag: "APPROVAL WAIT",
@@ -3260,7 +3315,7 @@
 								desc: "Reverts all experimental edits, shows file:line root cause, why it happens, and the smallest fix at the cause (calling out symptom patches like retries, sleeps, or special cases), and waits for approval.",
 								guardrail: "Guardrail: Zero production code changes until the human approves the diagnosed fix.",
 								nodes: ["diagnose", "user"],
-								edges: ["e64"],
+								edges: ["diagnose-to-user"],
 							},
 							{
 								tag: "REGRESSION TEST",
@@ -3269,7 +3324,7 @@
 								guardrail:
 									"Guardrail: If hypotheses run out, stop with ruled-out evidence and next experiment—never ship a guess.",
 								nodes: ["diagnose", "makefile", "review", "user"],
-								edges: ["e58", "e13", "e62"],
+								edges: ["diagnose-to-makefile", "diagnose-to-review", "review-to-user"],
 							},
 						],
 					},
@@ -3284,7 +3339,7 @@
 								guardrail:
 									"Guardrail: Two tiers — claude-ro for pure reading/planning, claude-sandbox when commands must run.",
 								nodes: ["aliases", "ro", "sandbox", "user"],
-								edges: ["e01", "e02", "e04", "e05"],
+								edges: ["aliases-to-ro", "aliases-to-sandbox", "user-to-ro", "user-to-sandbox"],
 							},
 							{
 								tag: "TIER 1: READ-ONLY",
@@ -3292,7 +3347,7 @@
 								desc: "Runs claude --restricted --strict-mcp-config --permission-mode plan. No tool runs commands, no settings file or MCP server is loaded, and the session starts in plan mode.",
 								guardrail: "Guardrail: Safe first look at unknown repositories before running anything.",
 								nodes: ["ro", "projrules"],
-								edges: ["e77"],
+								edges: ["ro-to-projrules"],
 							},
 							{
 								tag: "TIER 2: STRICT SANDBOX",
@@ -3301,7 +3356,7 @@
 								guardrail:
 									"Guardrail: Skills cannot run shell commands; untrusted repo configs cannot weaken the sandbox.",
 								nodes: ["sandbox", "global-layer", "projrules", "sandbox-bwrap"],
-								edges: ["e86", "e76", "e75"],
+								edges: ["global-layer-to-sandbox", "sandbox-to-projrules", "sandbox-to-sandbox-bwrap"],
 							},
 							{
 								tag: "DEFENSE IN DEPTH",
@@ -3310,7 +3365,15 @@
 								guardrail:
 									"Guardrail: failIfUnavailable: true ensures sessions never silently run without the OS sandbox.",
 								nodes: ["global-layer", "perm-deny", "sandbox-bwrap", "trusted", "sandbox", "projrules"],
-								edges: ["e90", "e91", "e74", "e73", "e75", "e78", "e79"],
+								edges: [
+									"global-layer-to-perm-deny",
+									"global-layer-to-sandbox-bwrap",
+									"trusted-to-perm-deny",
+									"trusted-to-sandbox-bwrap",
+									"sandbox-to-sandbox-bwrap",
+									"sandbox-bwrap-to-global-layer",
+									"sandbox-bwrap-to-projrules",
+								],
 							},
 						],
 					},
@@ -3325,7 +3388,7 @@
 								guardrail:
 									"Guardrail: install.sh and hooks/commit-scan call only git and jq (+ gitleaks in commit-scan); shipped files name no stack-specific tool.",
 								nodes: ["repo", "install"],
-								edges: ["e82"],
+								edges: ["repo-to-install"],
 							},
 							{
 								tag: "OFFLINE CUTOVER",
@@ -3333,7 +3396,7 @@
 								desc: "Because the live config directory hot-reloads settings/hooks and Claude Code's default sandbox denies in-session writes to ~/.claude/ and .claude/settings.json, the human runs ./install.sh from a normal terminal. Test installs point CLAUDE_CONFIG_DIR at a temp directory.",
 								guardrail: "Guardrail: Sessions NEVER edit, install into, or test against live ~/.claude/.",
 								nodes: ["user", "install", "sandbox-bwrap", "global-layer", "projrules"],
-								edges: ["e20", "e78", "e79"],
+								edges: ["user-to-install", "sandbox-bwrap-to-global-layer", "sandbox-bwrap-to-projrules"],
 							},
 							{
 								tag: "JQ MERGE",
@@ -3342,7 +3405,7 @@
 								guardrail:
 									"Guardrail: Idempotent and removes nothing; personal skills and extra user settings keys stay untouched.",
 								nodes: ["install", "global-layer"],
-								edges: ["e83"],
+								edges: ["install-to-global-layer"],
 							},
 							{
 								tag: "GIT IGNORE",
@@ -3351,7 +3414,7 @@
 								guardrail:
 									"Guardrail: A second install adds no second line, and an existing last line without a newline stays whole (tests/install.test.sh).",
 								nodes: ["install", "gitignore"],
-								edges: ["e84"],
+								edges: ["install-to-gitignore"],
 							},
 							{
 								tag: "GLOBAL ACTIVATION",
@@ -3360,7 +3423,13 @@
 								guardrail:
 									"Guardrail: Global layer stays 100% stack-agnostic and names only make test and make lint as project commands.",
 								nodes: ["global-layer", "trusted", "commitscan", "perm-deny", "sandbox-bwrap", "perm-ask"],
-								edges: ["e85", "e89", "e90", "e91", "e92"],
+								edges: [
+									"global-layer-to-trusted",
+									"global-layer-to-commitscan",
+									"global-layer-to-perm-deny",
+									"global-layer-to-sandbox-bwrap",
+									"global-layer-to-perm-ask",
+								],
 							},
 							{
 								tag: "PRECEDENCE",
@@ -3369,7 +3438,7 @@
 								guardrail:
 									"Guardrail: To change .claude/settings.json, the agent shows the human the exact edit, because the sandbox denies the session's writes to it (claude-config CLAUDE.md).",
 								nodes: ["projrules", "global-layer"],
-								edges: ["e88"],
+								edges: ["projrules-to-global-layer"],
 							},
 						],
 					},
@@ -6000,8 +6069,21 @@
 				// errors" fails on it.
 				function reportDataErrors() {
 					for (const message of findMapErrors(NODES, ZONES)) console.error(message);
+					const seenIds = new Set();
+					const sharedIds = new Set();
 					for (const e of EDGES) {
 						if (e.from === e.to) console.error(`edge "${e.id}" runs from node "${e.from}" to itself`);
+						const expectedId = `${e.from}-to-${e.to}`;
+						if (e.id !== expectedId) {
+							console.error(
+								`edge "${e.id}" runs from node "${e.from}" to node "${e.to}", so its id must be "${expectedId}"`,
+							);
+						}
+						if (seenIds.has(e.id) && !sharedIds.has(e.id)) {
+							sharedIds.add(e.id);
+							console.error(`two edges share the id "${e.id}"`);
+						}
+						seenIds.add(e.id);
 					}
 					JOURNEYS.forEach((j) => {
 						j.steps.forEach((step) => {
