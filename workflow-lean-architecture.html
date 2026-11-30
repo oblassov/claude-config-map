@@ -3321,7 +3321,7 @@
 							},
 							{
 								tag: "APPROVAL WAIT",
-								title: "Revert experiments -> show root cause & wait",
+								title: "Revert experiments, then show the root cause and wait",
 								desc: "Reverts all experimental edits, shows file:line root cause, why it happens, and the smallest fix at the cause (calling out symptom patches like retries, sleeps, or special cases), and waits for approval.",
 								guardrail: "Guardrail: Zero production code changes until the user approves the diagnosed fix.",
 								nodes: ["diagnose", "user"],

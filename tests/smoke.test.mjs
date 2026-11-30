@@ -1473,6 +1473,24 @@ test("the displayed text names no retired pipeline part and no stale term", asyn
 	assert.deepEqual(found, []);
 });
 
+const MERMAID_DECLARATION = /^ {4}(\w+[[({].*)$/;
+
+test("every card subtitle, journey step title and Mermaid label spells its arrows out", async () => {
+	const arrow = /->|=>|→/;
+	const texts = [
+		...pageData.NODES.map((node) => ({ place: `node ${node.id} subtitle`, value: node.subtitle })),
+		...pageData.JOURNEYS.flatMap((journey) =>
+			journey.steps.map((step) => ({ place: `journey ${journey.id} step ${step.tag} title`, value: step.title })),
+		),
+		...(await mermaidLineMatches(MERMAID_DECLARATION)).map((declaration) => ({
+			place: "workflow.md declaration",
+			value: declaration,
+		})),
+	];
+	const found = texts.filter(({ value }) => arrow.test(value)).map(({ place, value }) => `${place}: ${value}`);
+	assert.deepEqual(found, []);
+});
+
 // Table rows start with "| `source` |". Cell 0 is the text before the first "|", so the Relation cell is index 4.
 async function exportTableRelationCells() {
 	const markdown = await text("#mdContent");
