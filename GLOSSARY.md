@@ -40,6 +40,12 @@ the edge's `cat` field holds it. The filter pills show and hide edges by categor
 The dashed line from an **Edge**'s label to the point of its route that the label belongs to. A label sits off its route
 only together with a leader line, and the line crosses no card and no label.
 
+## Key
+
+The overview inspector's title and its two lists, which explain each **Node type** color and each **Category**'s line.
+
+- **Avoid:** "legend" (the overview inspector's category list uses it as a CSS class, `legend-row`).
+
 ## Layer
 
 A level of the `claude-config` configuration that this diagram describes: the global layer (the installed

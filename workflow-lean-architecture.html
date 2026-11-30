@@ -424,15 +424,18 @@
 					stroke-width 0.18s ease;
 			}
 
-			.edge-group.cat-io .edge-path {
+			.edge-group.cat-io .edge-path,
+			.key-edge.cat-io {
 				stroke-dasharray: 6 4;
 			}
 
-			.edge-group.cat-gate .edge-path {
+			.edge-group.cat-gate .edge-path,
+			.key-edge.cat-gate {
 				stroke-dasharray: 3 3;
 			}
 
-			.edge-group.cat-install .edge-path {
+			.edge-group.cat-install .edge-path,
+			.key-edge.cat-install {
 				stroke-dasharray: 8 3 2 3;
 			}
 
@@ -983,6 +986,19 @@
 				flex-shrink: 0;
 			}
 
+			/* Category lines of the overview inspector's "Relation Layers" list */
+			.key-line {
+				width: 36px;
+				height: 10px;
+				margin-top: 3px;
+				flex-shrink: 0;
+			}
+
+			.key-edge {
+				fill: none;
+				stroke-width: 1.65;
+			}
+
 			.legend-name {
 				font-family: var(--font-mono);
 				font-size: 11.5px;
@@ -1470,6 +1486,16 @@
 					config: "#79c0ff",
 				};
 
+				// The meaning of each node type, which the key shows next to its color.
+				const NODE_TYPES = {
+					workflow: "a pipeline skill the user starts",
+					utility: "a skill or request outside the pipeline",
+					gate: "a point where the user approves",
+					artifact: "a file or record in the repository",
+					safety: "a guard against unsafe actions",
+					config: "a source or installed configuration",
+				};
+
 				// The CSS reads these as --c-<type>. Writing them here, not in init(), keeps the stylesheet working
 				// when a later statement of the script throws.
 				for (const [type, color] of Object.entries(NODE_COLORS)) {
@@ -1480,32 +1506,32 @@
 					flow: {
 						label: "Flow",
 						color: NODE_COLORS.workflow,
-						desc: "Workflow transitions, invocation & /clear resets",
+						desc: "The user runs a command or skill, an alias defines a launch command, and a skill loads another skill or hands over to the next one",
 					},
 					io: {
 						label: "Reads / Writes",
 						color: NODE_COLORS.artifact,
-						desc: "Reads, writes and deletions of the .scratch/ files, GLOSSARY.md, docs/adr/, git & rule files",
+						desc: "A skill or request reads, writes or deletes a .scratch/ file, GLOSSARY.md, a docs/adr/ record or the git repository",
 					},
 					make: {
 						label: "Make Targets",
 						color: NODE_COLORS.utility,
-						desc: "make test and make lint from the project's Makefile",
+						desc: "A skill or request runs make test or make lint from the project's Makefile",
 					},
 					gate: {
 						label: "User Gates",
 						color: NODE_COLORS.gate,
-						desc: "Wargaming rounds, approval waits, briefs, reviews & permissions.ask",
+						desc: "Work waits for the user: a brief to approve, question rounds, or a permission prompt from the ask rules",
 					},
 					safety: {
 						label: "Safety & Hooks",
 						color: NODE_COLORS.safety,
-						desc: "commit-scan, gitleaks, OS sandbox denyRead, permissions.deny & untrusted isolation",
+						desc: "A guard against unsafe actions: a gitleaks scan before each commit, the OS sandbox, the deny and ask rules, and launch commands that skip project settings",
 					},
 					install: {
 						label: "Install & Precedence",
 						color: NODE_COLORS.config,
-						desc: "install.sh jq merge, live ~/.claude/ load & the project layer",
+						desc: "install.sh copies the global layer into ~/.claude/, merges its settings and adds .scratch/ to git's global ignore file. The installed global layer supplies the rules, the hook and the settings, and the project layer adds to it and never overrides it",
 					},
 				};
 
@@ -5363,19 +5389,36 @@
 					setInspectorHeader(
 						"LEAN ARCHITECTURE",
 						NODE_COLORS.workflow,
-						"claude-config Overview",
+						"claude-config: workflow and configuration, at commit 6248ba6",
 						`${NODES.length} components · ${EDGES.length} explicit relations · 6 zones`,
 					);
 
+					const typeHtml = Object.keys(NODE_COLORS)
+						.map(
+							(type) => `
+            <div class="legend-row">
+              <span class="legend-dot" style="--dot-color:var(--c-${type})"></span>
+              <div>
+                <div class="legend-name">${escapeHtml(type)}</div>
+                <div class="legend-desc">${escapeHtml(NODE_TYPES[type])}</div>
+              </div>
+            </div>`,
+						)
+						.join("");
+
+					// Each category line uses the arrowhead buildGraph() defines for it, and the dash pattern of its drawn
+					// edges through the shared .key-edge.cat-<key> rules.
 					const catHtml = Object.entries(EDGE_CATEGORIES)
 						.map(([k, v]) => {
 							const count = EDGES.filter((e) => e.cat === k).length;
 							return `
             <div class="legend-row">
-              <span class="legend-dot" style="--dot-color:${v.color}"></span>
+              <svg class="key-line" viewBox="0 0 36 10" aria-hidden="true">
+                <path class="key-edge cat-${k}" d="M 1 5 H 33" stroke="${v.color}" marker-end="url(#arrow-${k})"></path>
+              </svg>
               <div>
-                <div class="legend-name">${v.label} <span class="legend-count">(${count})</span></div>
-                <div class="legend-desc">${v.desc}</div>
+                <div class="legend-name">${escapeHtml(v.label)} <span class="legend-count">(${count})</span></div>
+                <div class="legend-desc">${escapeHtml(v.desc)}</div>
               </div>
             </div>`;
 						})
@@ -5388,6 +5431,10 @@
               (precedence first, 7 Code shape criteria, 11 Communication rules), 11 single-file skills, one
               <code>gitleaks</code> staged commit hook, three <code>.scratch/</code> working files, and OS sandbox isolation.
             </p>
+          </div>
+          <div class="insp-section">
+            <h3 class="insp-section-title">Node types</h3>
+            ${typeHtml}
           </div>
           <div class="insp-section">
             <h3 class="insp-section-title">Relation Layers</h3>

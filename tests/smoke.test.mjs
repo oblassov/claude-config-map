@@ -150,7 +150,7 @@ before(async () => {
 	await loadPage(PAGE_URL.href);
 	// The data lives inside the page script's function, so a copy of the page hands it out on window.
 	({ value: pageData } = await loadPageCopy(
-		"window.pageData = { NODES, EDGES, ZONES, JOURNEYS, MERMAID_IDS };",
+		"window.pageData = { NODE_COLORS, EDGE_CATEGORIES, NODES, EDGES, ZONES, JOURNEYS, MERMAID_IDS };",
 		"window.pageData",
 	));
 });
@@ -356,7 +356,7 @@ test("Escape restores the overview inspector", async () => {
 	await assertNoErrorsDuring(() =>
 		evaluate(`document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`),
 	);
-	assert.equal(await text("#inspTitle"), "claude-config Overview");
+	assert.equal(await text("#inspTitle"), "claude-config: workflow and configuration, at commit 6248ba6");
 });
 
 test("a matrix node button opens the full graph with that node selected", async () => {
@@ -1385,6 +1385,52 @@ test("the Labels button shows a label for each visible edge and none for a hidde
 		const labelsAreOn = await evaluate(`document.getElementById("toggleLabelsBtn").classList.contains("active")`);
 		if (labelsAreOn) await click("#toggleLabelsBtn");
 	}
+});
+
+test("the overview inspector's title names claude-config and its commit", async () => {
+	await showGraphWithNothingSelected();
+	assert.equal(await text("#inspTitle"), "claude-config: workflow and configuration, at commit 6248ba6");
+});
+
+// "#3fb950" becomes "rgb(63, 185, 80)", the form getComputedStyle() returns.
+function rgbOfHex(hex) {
+	const [r, g, b] = hex.match(/[0-9a-f]{2}/gi).map((pair) => parseInt(pair, 16));
+	return `rgb(${r}, ${g}, ${b})`;
+}
+
+// The .legend-row elements of the overview inspector section with this title.
+function inspectorRows(title) {
+	return `[...document.querySelectorAll("#inspBody .insp-section")]
+		.find((section) => section.querySelector(".insp-section-title")?.textContent === ${JSON.stringify(title)})
+		.querySelectorAll(".legend-row")`;
+}
+
+test("the overview inspector lists each node type in its color and each category in the line style of its drawn edges", async () => {
+	await showGraphWithNothingSelected();
+	const swatches = await evaluate(`[...${inspectorRows("Node types")}].map((row) => ({
+		name: row.querySelector(".legend-name").textContent,
+		color: getComputedStyle(row.querySelector(".legend-dot")).backgroundColor,
+	}))`);
+	assert.deepEqual(
+		swatches,
+		Object.entries(pageData.NODE_COLORS).map(([name, hex]) => ({ name, color: rgbOfHex(hex) })),
+	);
+
+	const lineStyle = (path) => `(() => {
+		const style = getComputedStyle(${path});
+		return { stroke: style.stroke, dash: style.strokeDasharray };
+	})()`;
+	// The name is the label without its count, which is the first text node of .legend-name.
+	const categoryLines = await evaluate(`[...${inspectorRows("Relation Layers")}].map((row) => ({
+		name: row.querySelector(".legend-name").firstChild.textContent.trim(),
+		...${lineStyle(`row.querySelector(".key-edge")`)},
+	}))`);
+	const drawnLines = [];
+	for (const [cat, { label }] of Object.entries(pageData.EDGE_CATEGORIES)) {
+		const drawn = `document.querySelector("#edgesLayer .edge-group.cat-${cat} .edge-path")`;
+		drawnLines.push({ name: label, ...(await evaluate(lineStyle(drawn))) });
+	}
+	assert.deepEqual(categoryLines, drawnLines);
 });
 
 // The edge inspector shows the full subtitle of both endpoints, so clicking every edge collects all of them.
