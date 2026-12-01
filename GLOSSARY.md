@@ -48,6 +48,19 @@ The overview inspector's title and its "Relation Layers" list, which explains ea
 
 - **Avoid:** "legend" (the overview inspector's category list uses it as a CSS class, `legend-row`).
 
+## Theme
+
+The set of page colors in effect: light or dark. The **Theme setting** decides which one is in effect.
+
+- **Avoid:** "mode" and "skin".
+
+## Theme setting
+
+The reader's choice on the theme button: auto, light or dark. Auto follows the system's light or dark setting, which
+CSS reads as `prefers-color-scheme`.
+
+- **Not to be confused with:** **Theme**, the colors in effect. The setting auto shows a light or a dark theme.
+
 ## Layer
 
 A level of the `claude-config` configuration that this diagram describes: the global layer (the installed
