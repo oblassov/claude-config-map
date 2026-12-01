@@ -27,8 +27,9 @@ The smoke tests catch an edge whose `from` or `to` names a missing node, because
 each data error, which the page writes as one `console.error` at startup. `reportDataErrors()` writes these before
 routing: an unknown id in a journey step, an edge from a node to itself, an edge whose id is not `<from>-to-<to>`, two
 edges sharing an id, a node whose zone names no zone, two nodes sharing a slot, a zone with no nodes, two zones sharing a slot and a card inside another zone's outline. After
-routing, `init()` writes one for each edge with no route and for each route that breaks a rule, and the page does not
-draw an edge with no route. `placeEdgeLabel()`
+routing, `init()` writes one for each edge with no route, one for each route that breaks a rule, and one when rerouting
+stops after `REROUTE_ROUNDS` rounds with a route still changing. The page does not draw an edge with no route.
+`placeEdgeLabel()`
 writes one for each edge whose label finds no spot on a straight run of its edge. The "page loads without
 errors" test fails on each of them. To test a check, call `loadPageWithData(edit)` in the smoke tests. It loads a copy
 of the page that runs the statements `edit` on the data before `init()`, and returns the errors.

@@ -4025,8 +4025,9 @@
 
 				// Routes each edge in order. It then goes over the edges again, each time taking an edge's route away,
 				// finding its best route among all the other routes of the edges that share a card with it, those before
-				// it and those after it, and keeping the new route when it costs less. It goes on until no route changes.
-				// An edge that finds no route or breaks a rule adds one message to the errors.
+				// it and those after it, and keeping the new route when it costs less. It goes on until no route changes,
+				// for at most REROUTE_ROUNDS rounds. An edge that finds no route or breaks a rule adds one message to the
+				// errors, and so does a last round that still changed a route.
 				function routeEdges(map, nodes, edges) {
 					const nodeById = new Map(nodes.map((n) => [n.id, n]));
 					const passes = newPasses(map);
@@ -4050,8 +4051,9 @@
 						take(edge, route, 1);
 						routes.set(edge.id, route);
 					}
-					for (let round = 0, changed = true; changed && round < REROUTE_ROUNDS; round++) {
-						changed = false;
+					let changed = [];
+					for (let round = 0; round < REROUTE_ROUNDS; round++) {
+						changed = [];
 						for (const edge of edges.filter((e) => routes.has(e.id))) {
 							const old = routes.get(edge.id);
 							take(edge, old, -1);
@@ -4061,11 +4063,16 @@
 								routeCost(map, old, crossable(edge), sideUses, nodeById.get(edge.from), nodeById.get(edge.to))
 							) {
 								routes.set(edge.id, better);
-								changed = true;
+								changed.push(edge.id);
 							}
 							take(edge, routes.get(edge.id), 1);
 						}
+						if (changed.length === 0) break;
 					}
+					if (changed.length > 0)
+						errors.push(
+							`rerouting stopped after ${REROUTE_ROUNDS} rounds with the routes of edges ${changed.map((id) => `"${id}"`).join(", ")} still changing`,
+						);
 					for (const edge of edges.filter((e) => routes.has(e.id))) {
 						for (const message of findRouteErrors(
 							map,

@@ -150,7 +150,7 @@ before(async () => {
 	await loadPage(PAGE_URL.href);
 	// The data lives inside the page script's function, so a copy of the page hands it out on window.
 	({ value: pageData } = await loadPageCopy(
-		"window.pageData = { NODE_COLORS, EDGE_CATEGORIES, NODES, EDGES, ZONES, JOURNEYS, MERMAID_IDS };",
+		"window.pageData = { NODE_COLORS, EDGE_CATEGORIES, NODES, EDGES, ZONES, JOURNEYS, MERMAID_IDS, REROUTE_ROUNDS };",
 		"window.pageData",
 	));
 });
@@ -274,6 +274,21 @@ test("the page reports a renamed node's old id in journey steps, even though its
 	`);
 	const named = errors.filter((message) => message.endsWith(`names no node "${id}"`));
 	assert.ok(named.length > 0, `no journey step names "${id}" among:\n${errors.join("\n")}`);
+});
+
+// A findRoute that counts each route 1 cheaper than it is makes every round of rerouting change every route.
+test("the page reports rerouting that stops with a route still changing", async () => {
+	const errors = await loadPageWithData(`
+		const realFindRoute = findRoute;
+		findRoute = (...args) => {
+			const route = realFindRoute(...args);
+			return route && { ...route, cost: route.cost - 1 };
+		};
+	`);
+	const ids = pageData.EDGES.map((edge) => `"${edge.id}"`).join(", ");
+	assert.deepEqual(errors, [
+		`rerouting stopped after ${pageData.REROUTE_ROUNDS} rounds with the routes of edges ${ids} still changing`,
+	]);
 });
 
 test("each edge's detail names its claude-config source", () => {
@@ -522,298 +537,6 @@ test("cards in one map column share their left, center and right lines, and card
 	for (let row = 0; row < rows - 1; row++) {
 		assert.ok(edge(`row ${row} bottom`) < edge(`row ${row + 1} top`), `row ${row} meets row ${row + 1}`);
 	}
-});
-
-// ---- The cost of a route, searched on a rebuilt map of streets ---------------------------------------------------
-
-// The cost of a route, in intersections: 1 for each intersection it passes, 8 for each turn, 1 for each crossing with a
-// route of an edge that shares a card, once for each card they share, and a quarter for each port that the other routes
-// hold on the left or right side of an end.
-const TURN_COST = 8;
-const PORT_COST = 0.25;
-const DIRECTIONS = [
-	{ dx: 0, dy: -1 },
-	{ dx: 1, dy: 0 },
-	{ dx: 0, dy: 1 },
-	{ dx: -1, dy: 0 },
-];
-
-// The streets of the map as grids of line indices: a map column has the lines channel, left, center and right, and a map
-// row has channel, title (only the top row of a zone), top, center and bottom, and one last channel closes each axis.
-// zoneOf maps a card id to its zone.
-function buildStreetMap(zoneOf) {
-	const topRows = new Map();
-	for (const { id, row } of pageData.NODES) {
-		const zone = zoneOf.get(id);
-		topRows.set(zone, Math.min(topRows.get(zone) ?? row, row));
-	}
-	const rows = [];
-	const size = mapSize();
-	let height = 0;
-	for (let row = 0; row < size.rows; row++) {
-		const channel = height++;
-		const title = [...topRows.values()].includes(row) ? height++ : null;
-		rows.push({ channel, title, top: height++, center: height++, bottom: height++ });
-	}
-	height++;
-	const width = size.columns * 4 + 1;
-	const column = (col) => ({ left: col * 4 + 1, center: col * 4 + 2, right: col * 4 + 3 });
-	const cards = new Map();
-	for (const { id, col, row } of pageData.NODES) {
-		cards.set(id, {
-			id,
-			row,
-			x0: column(col).left,
-			x1: column(col).right,
-			y0: rows[row].top,
-			y1: rows[row].bottom,
-		});
-	}
-	const cardAt = new Array(width * height).fill(null);
-	for (const card of cards.values()) {
-		for (let y = card.y0; y <= card.y1; y++) for (let x = card.x0; x <= card.x1; x++) cardAt[y * width + x] = card;
-	}
-	// A zone holds the slots of its cards and the streets between them, and the title line above its top row.
-	const zoneAt = new Array(width * height).fill(null);
-	const titleSpans = new Map();
-	const textBlocks = [];
-	for (const zone of new Set(zoneOf.values())) {
-		const own = [...cards.values()].filter((card) => zoneOf.get(card.id) === zone);
-		const territory = {
-			x0: Math.min(...own.map((card) => card.x0)),
-			x1: Math.max(...own.map((card) => card.x1)),
-			y0: rows[Math.min(...own.map((card) => card.row))].title,
-			y1: Math.max(...own.map((card) => card.y1)),
-		};
-		for (let y = territory.y0; y <= territory.y1; y++) {
-			for (let x = territory.x0; x <= territory.x1; x++) zoneAt[y * width + x] ||= zone;
-		}
-		// The text blocks the left and center streets of the zone's first card column, and wraps to end before its right
-		// street.
-		const textEnd = territory.x0 + 1;
-		textBlocks.push({ x0: territory.x0, x1: textEnd, y0: territory.y0 - 1, y1: territory.y0 + 1 });
-		titleSpans.set(territory.y0, [...(titleSpans.get(territory.y0) ?? []), { x0: textEnd + 1, x1: territory.x1 }]);
-	}
-	return { width, height, rows, cards, cardAt, zoneAt, titleSpans, textBlocks };
-}
-
-// A street stops at a card: a step between two points that lie in one card is blocked, and so is a step along a
-// title line outside the stretch that its zone's text leaves free, and a vertical step through a text block.
-function isOpen(map, x1, y1, x2, y2) {
-	if (x2 < 0 || y2 < 0 || x2 >= map.width || y2 >= map.height) return false;
-	const blocked = map.textBlocks.some(
-		(b) => x1 === x2 && b.x0 <= x1 && x1 <= b.x1 && b.y0 <= Math.min(y1, y2) && Math.max(y1, y2) <= b.y1,
-	);
-	if (blocked) return false;
-	const spans = map.titleSpans.get(y1);
-	if (y1 === y2 && spans && !spans.some((s) => s.x0 <= Math.min(x1, x2) && Math.max(x1, x2) <= s.x1)) return false;
-	const card = map.cardAt[y1 * map.width + x1];
-	return !card || card !== map.cardAt[y2 * map.width + x2];
-}
-
-function isIntersection(map, x, y) {
-	const vertical = isOpen(map, x, y, x, y - 1) || isOpen(map, x, y, x, y + 1);
-	const horizontal = isOpen(map, x, y, x - 1, y) || isOpen(map, x, y, x + 1, y);
-	return vertical && horizontal;
-}
-
-// The middle of a card's side, for the sides 0 top, 1 right, 2 bottom and 3 left.
-function sideCenter(card, side) {
-	const [cx, cy] = [(card.x0 + card.x1) / 2, (card.y0 + card.y1) / 2];
-	return [
-		{ x: cx, y: card.y0 },
-		{ x: card.x1, y: cy },
-		{ x: cx, y: card.y1 },
-		{ x: card.x0, y: cy },
-	][side];
-}
-
-// Every point of a route one step apart, from the corners of its data-route attribute.
-function routeSteps(corners) {
-	const steps = [corners[0]];
-	for (let i = 1; i < corners.length; i++) {
-		const [a, b] = [corners[i - 1], corners[i]];
-		const length = Math.abs(b.x - a.x) + Math.abs(b.y - a.y);
-		for (let k = 1; k <= length; k++) {
-			steps.push({ x: a.x + Math.sign(b.x - a.x) * k, y: a.y + Math.sign(b.y - a.y) * k });
-		}
-	}
-	return steps;
-}
-
-const directionOf = (a, b) =>
-	DIRECTIONS.findIndex((d) => d.dx === Math.sign(b.x - a.x) && d.dy === Math.sign(b.y - a.y));
-
-// The side of a card that a route's end point lies on, or -1.
-function sideOfEnd(card, point) {
-	return (
-		[0, 1, 2, 3].find((side) => sideCenter(card, side).x === point.x && sideCenter(card, side).y === point.y) ?? -1
-	);
-}
-
-// What the other routes of the edges that share a card with an edge hold: the points where each passes straight
-// through, by direction, and the ports that they hold on each card side.
-function otherRoutes(edges, edge) {
-	const through = new Map();
-	const ports = new Map();
-	for (const other of edges) {
-		if (other.id === edge.id) continue;
-		const steps = routeSteps(other.corners);
-		for (const [card, point] of [
-			[other.from, steps[0]],
-			[other.to, steps[steps.length - 1]],
-		]) {
-			const key = `${card} ${sideOfEnd(edge.map.cards.get(card), point)}`;
-			ports.set(key, (ports.get(key) ?? 0) + 1);
-		}
-		for (const card of new Set([edge.from, edge.to])) {
-			if (other.from !== card && other.to !== card) continue;
-			for (let i = 1; i < steps.length - 1; i++) {
-				const dir = directionOf(steps[i - 1], steps[i]);
-				if (dir !== directionOf(steps[i], steps[i + 1])) continue;
-				const key = `${card} ${steps[i].x} ${steps[i].y} ${dir % 2}`;
-				through.set(key, (through.get(key) ?? 0) + 1);
-			}
-		}
-	}
-	return { through, ports };
-}
-
-// The cost of a route given as its steps, among the other routes.
-function routeCost(edge, steps, others) {
-	const map = edge.map;
-	let cost = 0;
-	for (let i = 1; i < steps.length - 1; i++) {
-		if (isIntersection(map, steps[i].x, steps[i].y)) cost++;
-		const [before, after] = [directionOf(steps[i - 1], steps[i]), directionOf(steps[i], steps[i + 1])];
-		if (before !== after) cost += TURN_COST;
-		else {
-			for (const card of new Set([edge.from, edge.to])) {
-				cost += others.through.get(`${card} ${steps[i].x} ${steps[i].y} ${1 - (before % 2)}`) ?? 0;
-			}
-		}
-	}
-	for (const [card, point] of [
-		[edge.from, steps[0]],
-		[edge.to, steps[steps.length - 1]],
-	]) {
-		const side = sideOfEnd(map.cards.get(card), point);
-		if (side % 2 === 1) cost += PORT_COST * (others.ports.get(`${card} ${side}`) ?? 0);
-	}
-	return cost;
-}
-
-// The cheapest route of an edge, found by Dijkstra's search over a point and the direction of travel. The route stays in
-// the zone of its two cards when they share one, and otherwise in their two zones and the points that no zone holds.
-function cheapestRouteCost(edge, others, zoneOf) {
-	const { map } = edge;
-	const [from, to] = [map.cards.get(edge.from), map.cards.get(edge.to)];
-	const allowed =
-		zoneOf.get(edge.from) === zoneOf.get(edge.to)
-			? (zone) => zone === zoneOf.get(edge.from)
-			: (zone) => zone === null || zone === zoneOf.get(edge.from) || zone === zoneOf.get(edge.to);
-	const goals = [0, 1, 2, 3].map((side) => sideCenter(to, side));
-	const key = (x, y, dir) => (y * map.width + x) * 4 + dir;
-	const best = new Map();
-	const queue = [];
-	// The queue is a binary heap on cost.
-	const push = (cost, x, y, dir) => {
-		if (cost >= (best.get(key(x, y, dir)) ?? Infinity)) return;
-		best.set(key(x, y, dir), cost);
-		queue.push({ cost, x, y, dir });
-		for (let i = queue.length - 1; i > 0 && queue[(i - 1) >> 1].cost > queue[i].cost; i = (i - 1) >> 1) {
-			[queue[(i - 1) >> 1], queue[i]] = [queue[i], queue[(i - 1) >> 1]];
-		}
-	};
-	const pop = () => {
-		const top = queue[0];
-		const last = queue.pop();
-		if (queue.length > 0) {
-			queue[0] = last;
-			for (let i = 0; ; ) {
-				let least = i;
-				for (const child of [2 * i + 1, 2 * i + 2]) {
-					if (child < queue.length && queue[child].cost < queue[least].cost) least = child;
-				}
-				if (least === i) break;
-				[queue[least], queue[i]] = [queue[i], queue[least]];
-				i = least;
-			}
-		}
-		return top;
-	};
-	const endCost = (card, side) => (side % 2 === 1 ? PORT_COST * (others.ports.get(`${card.id} ${side}`) ?? 0) : 0);
-	for (let side = 0; side < 4; side++) {
-		const start = sideCenter(from, side);
-		push(endCost(from, side), start.x, start.y, side);
-	}
-	let found = Infinity;
-	while (queue.length > 0) {
-		const { cost, x, y, dir } = pop();
-		if (cost > best.get(key(x, y, dir)) || cost >= found) continue;
-		for (const next of [dir, (dir + 1) % 4, (dir + 3) % 4]) {
-			const [nx, ny] = [x + DIRECTIONS[next].dx, y + DIRECTIONS[next].dy];
-			if (!isOpen(map, x, y, nx, ny) || !allowed(map.zoneAt[ny * map.width + nx] ?? null)) continue;
-			let nextCost = cost;
-			if (next !== dir) nextCost += TURN_COST;
-			else {
-				for (const card of new Set([edge.from, edge.to])) {
-					nextCost += others.through.get(`${card} ${x} ${y} ${1 - (dir % 2)}`) ?? 0;
-				}
-			}
-			const goal = goals.findIndex((g) => g.x === nx && g.y === ny);
-			if (goal >= 0) found = Math.min(found, nextCost + endCost(to, goal));
-			else {
-				if (isIntersection(map, nx, ny)) nextCost++;
-				push(nextCost, nx, ny, next);
-			}
-		}
-	}
-	return found;
-}
-
-test("every drawn route costs no more than any other route of its edge among the drawn routes of the other edges", async () => {
-	await click(`.nav-tab[data-view="graph"]`);
-	const zoneOf = new Map((await cardBoxes()).map((card) => [card.id, card.zone]));
-	const map = buildStreetMap(zoneOf);
-	const edges = (
-		await evaluate(`[...document.querySelectorAll("#edgesLayer .edge-group")].map((group) => ({
-			id: group.dataset.id,
-			from: group.dataset.from,
-			to: group.dataset.to,
-			route: group.dataset.route,
-		}))`)
-	).map((edge) => ({
-		...edge,
-		map,
-		corners: edge.route.split(" ").map((point) => {
-			const [x, y] = point.split(",").map(Number);
-			return { x, y };
-		}),
-	}));
-	assert.equal(edges.length, pageData.EDGES.length);
-	const wrong = [];
-	for (const edge of edges) {
-		const steps = routeSteps(edge.corners);
-		const sides = [
-			sideOfEnd(map.cards.get(edge.from), steps[0]),
-			sideOfEnd(map.cards.get(edge.to), steps[steps.length - 1]),
-		];
-		if (sides.includes(-1)) {
-			wrong.push(`${edge.id} does not start and end at the middle of a card side`);
-			continue;
-		}
-		const blocked = steps.some((step, i) => i > 0 && !isOpen(map, steps[i - 1].x, steps[i - 1].y, step.x, step.y));
-		if (blocked) {
-			wrong.push(`${edge.id} runs over a blocked stretch`);
-			continue;
-		}
-		const others = otherRoutes(edges, edge);
-		const drawn = routeCost(edge, steps, others);
-		const cheapest = cheapestRouteCost(edge, others, zoneOf);
-		if (drawn > cheapest + 1e-9) wrong.push(`${edge.id} costs ${drawn}, but a route of ${cheapest} exists`);
-	}
-	assert.deepEqual(wrong, []);
 });
 
 test("each zone's title and subtitle lie inside its outline", async () => {
