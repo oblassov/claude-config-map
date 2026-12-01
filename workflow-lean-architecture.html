@@ -4713,10 +4713,10 @@
 					return { routes, errors: routed.errors };
 				}
 
-				// Straight runs through the points, joined at each corner by a quarter circle of radius CORNER_RADIUS. A run
-				// between two corners is at least 30 px long where the lanes of the two corners are at least 30 px apart, and a
-				// run to a port at least 45 px, so the circles fit there. Lanes closer together than 30 px can leave two
-				// neighbouring arcs overlapping.
+				// Straight runs through the points, joined at each corner by a quarter circle of radius CORNER_RADIUS. Each arc
+				// starts CORNER_RADIUS before its corner and ends CORNER_RADIUS after it, so the run between two corners is their
+				// distance less 2 * CORNER_RADIUS, and a run to a port at least 45 px. Two corners closer than 2 * CORNER_RADIUS
+				// would overlap their arcs and draw a line backwards between them.
 				// pointAt(distance) gives the point that far along the route from its start.
 				function laneRoute(chain) {
 					const turns = (p, q, r) => (q.x - p.x) * (r.y - q.y) - (q.y - p.y) * (r.x - q.x);

@@ -951,6 +951,39 @@ test("no edge passes under a card other than its own two", async () => {
 	assert.deepEqual([...crossings], []);
 });
 
+// Each corner is drawn as a quarter circle "A r r 0 0 sweep x y" from the point r before the corner to the point r
+// after it. Two corners less than 2r apart overlap, and the path draws a short line backwards between them. A corner
+// shares its y with the arc's start and its x with the arc's end when the path turns from a horizontal run, and the
+// other way round from a vertical run. It turns from a horizontal run exactly when the sweep flag is 1 (clockwise) and
+// the arc's x and y change with the same sign, or the flag is 0 and they change with opposite signs.
+test("no two neighbouring corners of an edge lie closer than twice the corner radius", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const paths = await evaluate(
+		`[...document.querySelectorAll("#edgesLayer .edge-group")].map((group) => ({ id: group.dataset.id, d: group.querySelector(".edge-path").getAttribute("d") }))`,
+	);
+	const close = [];
+	for (const { id, d } of paths) {
+		const commands = [...d.matchAll(/([MLA])([^MLA]*)/g)].map(([, command, args]) => {
+			const numbers = args.trim().split(/[ ,]+/).map(Number);
+			return { command, numbers, x: numbers[numbers.length - 2], y: numbers[numbers.length - 1] };
+		});
+		const corners = [];
+		let radius = 0;
+		commands.forEach(({ command, numbers, x, y }, i) => {
+			if (command !== "A") return;
+			const start = commands[i - 1];
+			radius = numbers[0];
+			const fromHorizontal = (numbers[4] === 1) === (x - start.x) * (y - start.y) > 0;
+			corners.push(fromHorizontal ? { x, y: start.y } : { x: start.x, y });
+		});
+		for (let i = 1; i < corners.length; i++) {
+			const gap = Math.hypot(corners[i].x - corners[i - 1].x, corners[i].y - corners[i - 1].y);
+			if (gap < 2 * radius) close.push(`${id} corners ${gap} px apart`);
+		}
+	}
+	assert.deepEqual(close, []);
+});
+
 test("edges between the same two cards draw apart", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
 	const edges = await evaluate(`[...document.querySelectorAll("#edgesLayer .edge-group")].map((group) => {
