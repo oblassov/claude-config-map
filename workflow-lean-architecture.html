@@ -477,11 +477,6 @@
 				pointer-events: auto;
 			}
 
-			.edge-label-leader {
-				stroke-width: 1;
-				stroke-dasharray: 2 2;
-			}
-
 			.edge-label-bg {
 				fill: var(--bg-canvas);
 				stroke-width: 1;
@@ -3590,31 +3585,6 @@
 					return `${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
 				}
 
-				// True when the segment from p to q passes through the inside of rect grown by margin. It clips the
-				// segment against the four sides (Liang–Barsky); a segment that only touches the border stays outside.
-				function segmentEntersRect(p, q, rect, margin) {
-					const dx = q.x - p.x;
-					const dy = q.y - p.y;
-					let enter = 0;
-					let leave = 1;
-					const bounds = [
-						[-dx, p.x - (rect.x - margin)],
-						[dx, rect.x + rect.w + margin - p.x],
-						[-dy, p.y - (rect.y - margin)],
-						[dy, rect.y + rect.h + margin - p.y],
-					];
-					for (const [d, gap] of bounds) {
-						if (d === 0) {
-							if (gap <= 0) return false;
-						} else if (d < 0) {
-							enter = Math.max(enter, gap / d);
-						} else {
-							leave = Math.min(leave, gap / d);
-						}
-					}
-					return enter < leave;
-				}
-
 				// A map column has 4 line indices: the channel line before it, then its left, center and right
 				// lines. A map row has the same 4, with top, center and bottom, and a row that is the top row of a
 				// zone has a title line between its channel line and its top line. The last channel line closes the
@@ -4809,7 +4779,7 @@
 					};
 				}
 
-				const LABEL_HEIGHT = 20;
+				const LABEL_HEIGHT = 18;
 				const LABEL_CLEARANCE = 4;
 				// The room between a label and each end of the straight run it sits on, and so between a label and each of
 				// the two cards beside an edge that is one straight run.
@@ -4849,30 +4819,77 @@
 					return gaps;
 				}
 
-				// True when a label centered on (x, y) keeps LABEL_CLEARANCE from every node card and earlier label, and
-				// covers no earlier leader line.
-				function labelClears(x, y, width, placed) {
-					const box = labelBox(x, y, width);
-					return (
-						[...NODES, ...placed.labels].every(
-							(o) =>
-								box.x - LABEL_CLEARANCE >= o.x + o.w ||
-								box.x + box.w + LABEL_CLEARANCE <= o.x ||
-								box.y - LABEL_CLEARANCE >= o.y + o.h ||
-								box.y + box.h + LABEL_CLEARANCE <= o.y,
-						) && placed.leaders.every(([a, b]) => !segmentEntersRect(a, b, box, LABEL_CLEARANCE))
-					);
+				// The side of the square cells that indexRouteParts() sorts the route parts into.
+				const ROUTE_CELL = 40;
+
+				// The keys of the ROUTE_CELL cells that a rectangle touches.
+				function cellsUnder({ x, y, w, h }) {
+					const keys = [];
+					for (let cx = Math.floor(x / ROUTE_CELL); cx <= Math.floor((x + w) / ROUTE_CELL); cx++) {
+						for (let cy = Math.floor(y / ROUTE_CELL); cy <= Math.floor((y + h) / ROUTE_CELL); cy++)
+							keys.push(`${cx} ${cy}`);
+					}
+					return keys;
 				}
 
-				// True when the leader line from `anchor` to the label center keeps LABEL_CLEARANCE from every node card and
-				// crosses no earlier label.
-				function leaderClears(anchor, label, placed) {
-					return [...NODES, ...placed.labels].every((o) => !segmentEntersRect(anchor, label, o, LABEL_CLEARANCE));
+				// The straight runs and corners of every route, as rectangles in a map from each ROUTE_CELL cell they touch.
+				// A corner's rectangle spans from the end of one run to the start of the next, and so holds the arc of
+				// radius CORNER_RADIUS between them. Each part keeps its edge id and whether it is a vertical run.
+				function indexRouteParts(routes) {
+					const cells = new Map();
+					const add = (part) => {
+						for (const key of cellsUnder(part)) {
+							if (!cells.has(key)) cells.set(key, []);
+							cells.get(key).push(part);
+						}
+					};
+					const rect = (id, p, q, vertical) => ({
+						id,
+						vertical,
+						x: Math.min(p.x, q.x),
+						y: Math.min(p.y, q.y),
+						w: Math.abs(q.x - p.x),
+						h: Math.abs(q.y - p.y),
+					});
+					for (const [id, { runs }] of routes) {
+						runs.forEach(({ from, to }, i) => {
+							add(rect(id, from, to, from.x === to.x));
+							if (i > 0) add(rect(id, runs[i - 1].to, from, false));
+						});
+					}
+					return cells;
+				}
+
+				// True when the label box overlaps no route part of indexRouteParts() but those of its own edge, touching aside.
+				// `own` is { id, horizontal } for the label's edge and the run it sits on: a label on a horizontal run may be
+				// crossed by another edge's vertical run.
+				function edgesClear(box, routeParts, own) {
+					for (const key of cellsUnder(box)) {
+						for (const part of routeParts.get(key) ?? []) {
+							if (part.id === own.id || (own.horizontal && part.vertical)) continue;
+							const overlaps =
+								box.x < part.x + part.w && box.x + box.w > part.x && box.y < part.y + part.h && box.y + box.h > part.y;
+							if (overlaps) return false;
+						}
+					}
+					return true;
+				}
+
+				// True when a label centered on (x, y) keeps LABEL_CLEARANCE from every node card and earlier label.
+				function labelClears(x, y, width, placed) {
+					const box = labelBox(x, y, width);
+					return [...NODES, ...placed.labels].every(
+						(o) =>
+							box.x - LABEL_CLEARANCE >= o.x + o.w ||
+							box.x + box.w + LABEL_CLEARANCE <= o.x ||
+							box.y - LABEL_CLEARANCE >= o.y + o.h ||
+							box.y + box.h + LABEL_CLEARANCE <= o.y,
+					);
 				}
 
 				// The centers a label of this width can have on a straight run, 10 px apart, with its whole length along the
 				// run inside it and LABEL_ROOM from each end, so that it keeps off the arrowhead. The steps start at the low
-				// end of the run, or at its start when `fromStart` is true.
+				// end of the run, or at its start when `fromStart` is true. Each center records whether the run is horizontal.
 				function spotsOnRun({ from, to }, width, fromStart) {
 					const horizontal = from.y === to.y;
 					const half = horizontal ? width / 2 : LABEL_HEIGHT / 2;
@@ -4881,54 +4898,60 @@
 					const fromHigh = fromStart && end < start;
 					const ats = [];
 					for (let at = low; at <= high; at += 10) ats.push(fromHigh ? high - (at - low) : at);
-					return ats.map((at) => (horizontal ? { x: at, y: from.y } : { x: from.x, y: at }));
+					return ats.map((at) => (horizontal ? { x: at, y: from.y, horizontal } : { x: from.x, y: at, horizontal }));
 				}
 
 				// The center of the label on the straight run of its own route nearest the middle of the route, or nearest
-				// its start when `nearStart` is true, where the label clears the cards, the earlier labels and the earlier
-				// leader lines.
-				function findLabelSpotOnRoute({ runs, pointAt, length }, width, placed, nearStart) {
+				// its start when `nearStart` is true, where the label clears the cards and the earlier labels. When
+				// `avoidEdges` is true, the label also covers no other edge but those edgesClear() lets it cover.
+				function findLabelSpotOnRoute(edgeId, { runs, pointAt, length }, width, placed, nearStart, avoidEdges) {
 					const target = pointAt(nearStart ? 0 : length / 2);
 					const distance = (spot) => Math.hypot(spot.x - target.x, spot.y - target.y);
+					const own = (spot) => ({ id: edgeId, horizontal: spot.horizontal });
 					return runs
 						.flatMap((run) => spotsOnRun(run, width, nearStart))
 						.sort((a, b) => distance(a) - distance(b))
-						.find((spot) => labelClears(spot.x, spot.y, width, placed));
+						.find(
+							(spot) =>
+								labelClears(spot.x, spot.y, width, placed) &&
+								(!avoidEdges || edgesClear(labelBox(spot.x, spot.y, width), placed.routeParts, own(spot))),
+						);
 				}
 
-				// Moves the label away from the route's middle in growing steps, and joins it to the route with a leader line.
-				// The spot counts only when its leader line clears every card and every earlier label. `anchor` is the route
-				// point the leader line starts at.
-				function findLabelSpotOffRoute({ pointAt, length }, width, placed) {
-					const curveTs = Array.from({ length: 41 }, (_, k) => 0.5 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.02);
-					for (let step = 1; step <= 20; step++) {
-						const distance = step * 10;
-						for (const t of curveTs) {
-							for (let k = 0; k < 12; k++) {
-								const anchor = pointAt(t * length);
-								const x = anchor.x + distance * Math.cos((k * Math.PI) / 6);
-								const y = anchor.y + distance * Math.sin((k * Math.PI) / 6);
-								if (labelClears(x, y, width, placed) && leaderClears(anchor, { x, y }, placed))
-									return { x, y, anchor, leader: true };
-							}
-						}
-					}
-					return null;
-				}
-
-				// A label on a straight run of its own route, or else off the route with a leader line. `placed` holds the
-				// boxes of the earlier labels and the segments of the earlier leader lines. When neither fits, it reports the
-				// edge and keeps the middle of the route. A label on the route sits nearest the middle of the route, but
-				// when the edge and its reverse edge are each drawn as one straight run, `nearStart` is true and the label
-				// sits nearest the start, so that the two labels sit side by side.
+				// The label's spot on a straight run of its own route: one that covers no other edge but those edgesClear()
+				// lets it cover, or else one that may cover other edges. `placed` holds the boxes of the earlier labels and
+				// the route parts of every edge from indexRouteParts(). When no run has room, it reports the edge and keeps
+				// the middle of the route, with `horizontal` null because the label sits on no run. A label sits nearest the
+				// middle of the route, but when the edge and its reverse edge are each drawn as one straight run,
+				// `nearStart` is true and the label sits nearest the start, so that the two labels sit side by side.
 				function placeEdgeLabel(edge, geom, width, placed, nearStart) {
-					const onRoute = findLabelSpotOnRoute(geom, width, placed, nearStart);
-					if (onRoute) return { ...onRoute, anchor: onRoute, leader: false };
-					const offRoute = findLabelSpotOffRoute(geom, width, placed);
-					if (offRoute) return offRoute;
+					const spot =
+						findLabelSpotOnRoute(edge.id, geom, width, placed, nearStart, true) ??
+						findLabelSpotOnRoute(edge.id, geom, width, placed, nearStart, false);
+					if (spot) return spot;
 					console.error(`edge "${edge.id}" has no room for its label`);
-					const anchor = geom.pointAt(geom.length / 2);
-					return { x: anchor.x, y: anchor.y, anchor, leader: false };
+					const middle = geom.pointAt(geom.length / 2);
+					return { x: middle.x, y: middle.y, horizontal: null };
+				}
+
+				// Places the label of each routed edge with placeEdgeLabel(), and returns each edge id's place. The labels of
+				// edges drawn as one straight run come first, because such a label has no other run, and labelGaps() made
+				// room for it on a horizontal one.
+				function placeEdgeLabels(routes) {
+					const placed = { labels: [], routeParts: indexRouteParts(routes) };
+					const routed = EDGES.filter((e) => routes.has(e.id));
+					const straight = (e) => routes.get(e.id).runs.length === 1;
+					const places = new Map();
+					for (const e of [...routed.filter(straight), ...routed.filter((e) => !straight(e))]) {
+						const geom = routes.get(e.id);
+						const width = labelWidth(e.label);
+						const reverse = EDGES.find((other) => other.from === e.to && other.to === e.from);
+						const nearStart = straight(e) && routes.get(reverse?.id)?.runs.length === 1;
+						const place = placeEdgeLabel(e, geom, width, placed, nearStart);
+						placed.labels.push(labelBox(place.x, place.y, width));
+						places.set(e.id, place);
+					}
+					return places;
 				}
 
 				/* =======================================================================
@@ -5009,6 +5032,33 @@
 					}
 				}
 
+				const LABEL_TRIANGLE_BASE = 6;
+				const LABEL_TRIANGLE_HEIGHT = 3;
+
+				// The two label triangles of a label centered on (x, y), filled in the edge's color: on its left and right
+				// sides on a horizontal run, on its top and bottom sides on a vertical one. Each has its base on the label's
+				// border, centered on the run, and its tip LABEL_TRIANGLE_HEIGHT outside the label on the run, pointing away.
+				function labelTriangles({ x, y, horizontal }, width, color) {
+					const half = LABEL_TRIANGLE_BASE / 2;
+					return [-1, 1].map((side) => {
+						const border = horizontal ? x + (side * width) / 2 : y + (side * LABEL_HEIGHT) / 2;
+						const tip = border + side * LABEL_TRIANGLE_HEIGHT;
+						const corners = horizontal
+							? [
+									[border, y - half],
+									[border, y + half],
+									[tip, y],
+								]
+							: [
+									[x - half, border],
+									[x + half, border],
+									[x, tip],
+								];
+						const points = corners.map((corner) => corner.map((v) => v.toFixed(1)).join(",")).join(" ");
+						return svgEl("polygon", { class: "edge-label-triangle", points, fill: color });
+					});
+				}
+
 				function buildGraph(routes) {
 					defs.innerHTML = "";
 					for (const [cat, info] of Object.entries(EDGE_CATEGORIES)) {
@@ -5051,7 +5101,7 @@
 					edgesLayer.innerHTML = "";
 					edgeLabelsLayer.innerHTML = "";
 					edgeLabelEls.clear();
-					const placed = { labels: [], leaders: [] };
+					const places = placeEdgeLabels(routes);
 					for (const e of EDGES) {
 						const geom = routes.get(e.id);
 						if (!geom) continue;
@@ -5077,24 +5127,8 @@
 
 						const labelTextStr = e.label;
 						const approxW = labelWidth(labelTextStr);
-						const reverse = EDGES.find((other) => other.from === e.to && other.to === e.from);
-						const nearStart = geom.runs.length === 1 && routes.get(reverse?.id)?.runs.length === 1;
-						const place = placeEdgeLabel(e, geom, approxW, placed, nearStart);
-						placed.labels.push(labelBox(place.x, place.y, approxW));
-						if (place.leader) placed.leaders.push([place.anchor, { x: place.x, y: place.y }]);
+						const place = places.get(e.id);
 						const lg = svgEl("g", { class: "edge-label-group", "data-id": e.id });
-						if (place.leader) {
-							lg.appendChild(
-								svgEl("line", {
-									class: "edge-label-leader",
-									x1: place.anchor.x.toFixed(1),
-									y1: place.anchor.y.toFixed(1),
-									x2: place.x.toFixed(1),
-									y2: place.y.toFixed(1),
-									stroke: color,
-								}),
-							);
-						}
 						lg.appendChild(
 							svgEl("rect", {
 								class: "edge-label-bg",
@@ -5112,6 +5146,7 @@
 						});
 						lt.textContent = labelTextStr;
 						lg.appendChild(lt);
+						if (place.horizontal !== null) lg.append(...labelTriangles(place, approxW, color));
 
 						g.appendChild(hit);
 						g.appendChild(path);

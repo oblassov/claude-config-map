@@ -29,7 +29,7 @@ routing: an unknown id in a journey step, an edge from a node to itself, an edge
 edges sharing an id, a node whose zone names no zone, two nodes sharing a slot, a zone with no nodes, two zones sharing a slot and a card inside another zone's outline. After
 routing, `init()` writes one for each edge with no route and for each route that breaks a rule, and the page does not
 draw an edge with no route. `placeEdgeLabel()`
-writes one for each edge whose label fits neither on its edge nor off it with a leader line. The "page loads without
+writes one for each edge whose label finds no spot on a straight run of its edge. The "page loads without
 errors" test fails on each of them. To test a check, call `loadPageWithData(edit)` in the smoke tests. It loads a copy
 of the page that runs the statements `edit` on the data before `init()`, and returns the errors.
 

@@ -35,10 +35,12 @@ the edge's `cat` field holds it. The filter pills show and hide edges by categor
 
 - **Avoid:** "layer" for this meaning (the screen labels categories "Layers", "Relation Layers" and "Layer").
 
-## Leader line
+## Label triangle
 
-The dashed line from an **Edge**'s label to the point of its route that the label belongs to. A label sits off its route
-only together with a leader line, and the line crosses no card and no label.
+A small flat triangle on a label's side, in its edge's color, with its tip on the label's own edge where the edge passes
+through the label. A label has two, pointing apart.
+
+- **Not to be confused with:** the arrowhead, the marker at an edge's end that shows its direction.
 
 ## Key
 

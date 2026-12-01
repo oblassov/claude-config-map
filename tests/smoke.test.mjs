@@ -1156,45 +1156,6 @@ test("each edge leaves and enters its cards along a straight line of at least 30
 	assert.deepEqual(short, []);
 });
 
-test("no leader line crosses a card", async () => {
-	await click(`.nav-tab[data-view="graph"]`);
-	const cards = await cardBoxes();
-	const leaders = await evaluate(`[...document.querySelectorAll("#edgeLabelsLayer .edge-label-leader")].map((line) => ({
-		id: line.closest(".edge-label-group").dataset.id,
-		from: { x: line.x1.baseVal.value, y: line.y1.baseVal.value },
-		to: { x: line.x2.baseVal.value, y: line.y2.baseVal.value },
-	}))`);
-	const crossings = new Set();
-	for (const { id, from, to } of leaders) {
-		const length = Math.hypot(to.x - from.x, to.y - from.y);
-		const steps = Math.ceil(length / 2);
-		for (let k = 0; k <= steps; k++) {
-			const point = { x: from.x + ((to.x - from.x) * k) / steps, y: from.y + ((to.y - from.y) * k) / steps };
-			for (const card of cards) if (strictlyInside(point, card)) crossings.add(`${id} over ${card.id}`);
-		}
-	}
-	assert.deepEqual([...crossings], []);
-});
-
-// Samples every 0.5 px rather than every 2 px, so the sampling gap stays well inside the 1 px tolerance.
-test("each leader line starts on its edge's drawn path, within 1 px", async () => {
-	await click(`.nav-tab[data-view="graph"]`);
-	const offPath =
-		await evaluate(`[...document.querySelectorAll("#edgeLabelsLayer .edge-label-leader")].flatMap((line) => {
-		const id = line.closest(".edge-label-group").dataset.id;
-		const path = document.querySelector('#edgesLayer .edge-group[data-id="' + id + '"] .edge-path');
-		const start = { x: line.x1.baseVal.value, y: line.y1.baseVal.value };
-		const length = path.getTotalLength();
-		let nearest = Infinity;
-		for (let at = 0; at <= length; at += 0.5) {
-			const point = path.getPointAtLength(at);
-			nearest = Math.min(nearest, Math.hypot(point.x - start.x, point.y - start.y));
-		}
-		return nearest <= 1 ? [] : [id + " starts " + nearest.toFixed(2) + " px from its path"];
-	})`);
-	assert.deepEqual(offPath, []);
-});
-
 test("no two edge labels overlap", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
 	const overlaps = await evaluate(`(() => {
@@ -1218,12 +1179,11 @@ test("no two edge labels overlap", async () => {
 	assert.deepEqual(overlaps, []);
 });
 
-// An expression that gives each edge label's id, center, size and whether it has a leader line, and the `d` of its
-// edge's drawn path.
+// An expression that gives each edge label's id, center and size, and the `d` of its edge's drawn path.
 const EDGE_LABELS = `[...document.querySelectorAll("#edgeLabelsLayer .edge-label-group")].map((label) => {
 	const { x, y, width, height } = label.querySelector(".edge-label-bg").getBBox();
 	const path = document.querySelector('#edgesLayer .edge-group[data-id="' + label.dataset.id + '"] .edge-path');
-	return { id: label.dataset.id, center: { x: x + width / 2, y: y + height / 2 }, width, height, d: path.getAttribute("d"), leader: label.querySelector(".edge-label-leader") !== null };
+	return { id: label.dataset.id, center: { x: x + width / 2, y: y + height / 2 }, width, height, d: path.getAttribute("d") };
 })`;
 
 // True when a label of EDGE_LABELS lies on a straight stretch of its own edge: its center is on one straight piece of
@@ -1249,24 +1209,11 @@ function onStraightStretch({ center, width, height, d }) {
 	});
 }
 
-test("each edge label lies on a straight stretch of its own edge, or has a leader line", async () => {
+test("each edge label lies on a straight stretch of its own edge", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
 	const labels = await evaluate(EDGE_LABELS);
-	const off = labels.filter((label) => !label.leader && !onStraightStretch(label)).map((label) => label.id);
+	const off = labels.filter((label) => !onStraightStretch(label)).map((label) => label.id);
 	assert.deepEqual(off, []);
-});
-
-// An edge drawn as one straight line, with no corner, leaves its label no other stretch, so the channel it crosses is as
-// wide as the label needs.
-test("the label of an edge drawn as one straight line sits on it, with no leader line", async () => {
-	await click(`.nav-tab[data-view="graph"]`);
-	const withLeader = await evaluate(`[...document.querySelectorAll("#edgeLabelsLayer .edge-label-group")]
-		.filter((label) => {
-			const d = document.querySelector('#edgesLayer .edge-group[data-id="' + label.dataset.id + '"] .edge-path').getAttribute("d");
-			return !d.includes("A") && label.querySelector(".edge-label-leader") !== null;
-		})
-		.map((label) => label.dataset.id)`);
-	assert.deepEqual(withLeader, []);
 });
 
 // Two cards of one zone with an edge each way that sit, or can sit, side by side in one map row: the ids of the two
@@ -1294,7 +1241,7 @@ function findOppositeEdgesBesideEachOther({ NODES, EDGES }) {
 
 // Both edges then cross the channel between the two cards as straight runs in neighbouring lanes, so their labels must
 // sit side by side along the channel.
-test("two edges in opposite directions between cards that sit, or can sit, side by side each keep their label on their edge, with no leader line", async () => {
+test("two edges in opposite directions between cards that sit, or can sit, side by side each keep their label on their edge", async () => {
 	const pair = findOppositeEdgesBesideEachOther(pageData);
 	assert.ok(pair, "no two cards of one zone with an edge each way sit, or can sit, side by side");
 	const { errors, value: labels } = await loadPageCopy(
@@ -1309,41 +1256,106 @@ test("two edges in opposite directions between cards that sit, or can sit, side 
 	);
 	const placed = labels
 		.filter((label) => pair.edges.includes(label.id))
-		.map((label) => ({ id: label.id, leader: label.leader, onStretch: onStraightStretch(label) }));
+		.map((label) => ({ id: label.id, onStretch: onStraightStretch(label) }));
 	assert.deepEqual(
 		placed.sort((a, b) => a.id.localeCompare(b.id)),
-		pair.edges.map((id) => ({ id, leader: false, onStretch: true })).sort((a, b) => a.id.localeCompare(b.id)),
+		pair.edges.map((id) => ({ id, onStretch: true })).sort((a, b) => a.id.localeCompare(b.id)),
 	);
 });
 
-test("no leader line crosses a label other than its own", async () => {
+// Each edge label of EDGE_LABELS with its background box, and for each drawn edge the samples of its path, every 2 px,
+// that lie strictly inside that box. Edges with no sample inside are left out.
+async function samplesUnderLabels() {
+	const [labels, edges] = await Promise.all([evaluate(EDGE_LABELS), sampleEdgePaths()]);
+	return labels.map((label) => {
+		const box = {
+			left: label.center.x - label.width / 2,
+			right: label.center.x + label.width / 2,
+			top: label.center.y - label.height / 2,
+			bottom: label.center.y + label.height / 2,
+		};
+		const under = edges
+			.map(({ id, points }) => ({ id, points: points.filter((point) => strictlyInside(point, box)) }))
+			.filter(({ points }) => points.length > 0);
+		return { ...label, under };
+	});
+}
+
+// True when all points share one value of `axis`, within 0.5 px: a horizontal straight run for "y", a vertical one
+// for "x". A corner arc changes both.
+function shareAxis(points, axis) {
+	return points.every((point) => Math.abs(point[axis] - points[0][axis]) < 0.5);
+}
+
+test("a label on a horizontal run covers another edge only where a vertical straight run crosses it", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
-	const crossings = await evaluate(`(() => {
-		const labels = [...document.querySelectorAll("#edgeLabelsLayer .edge-label-group")].map((group) => ({
-			id: group.dataset.id,
-			box: group.querySelector(".edge-label-bg").getBBox(),
-			leader: group.querySelector(".edge-label-leader"),
-		}));
-		const found = [];
-		for (const { id, leader } of labels) {
-			if (!leader) continue;
-			const from = { x: leader.x1.baseVal.value, y: leader.y1.baseVal.value };
-			const to = { x: leader.x2.baseVal.value, y: leader.y2.baseVal.value };
-			for (const other of labels.filter((label) => label.id !== id)) {
-				for (let k = 0; k <= 100; k++) {
-					const x = from.x + ((to.x - from.x) * k) / 100;
-					const y = from.y + ((to.y - from.y) * k) / 100;
-					const { box } = other;
-					if (x > box.x && x < box.x + box.width && y > box.y && y < box.y + box.height) {
-						found.push(id + " over " + other.id);
-						break;
-					}
-				}
-			}
+	const covers = [];
+	for (const { id, under } of await samplesUnderLabels()) {
+		const own = under.find((edge) => edge.id === id);
+		if (own === undefined || !shareAxis(own.points, "y")) continue;
+		for (const other of under.filter((edge) => edge.id !== id)) {
+			if (!shareAxis(other.points, "x")) covers.push(`${id} over ${other.id}`);
 		}
-		return found;
-	})()`);
-	assert.deepEqual(crossings, []);
+	}
+	assert.deepEqual(covers, []);
+});
+
+// Reads each label's box, its label triangles and the samples of its own edge's drawn path every 1 px within 5 px of the
+// box, so that each point of the path lies within 0.5 px of a sample. The sides the edge passes through are those beside
+// which a sample lies outside the box, level with it, while other samples lie inside. A triangle's tip is its corner
+// farthest outside the box, its side is the side the tip lies beyond, and its two other corners lie on that side.
+test("each label has a label triangle on each of the two sides its edge passes through, with its tip on its own edge's drawn path within 1 px", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const labels = await evaluate(`[...document.querySelectorAll("#edgeLabelsLayer .edge-label-group")].map((label) => {
+		const { x, y, width, height } = label.querySelector(".edge-label-bg").getBBox();
+		const box = { left: x, right: x + width, top: y, bottom: y + height };
+		const path = document.querySelector('#edgesLayer .edge-group[data-id="' + label.dataset.id + '"] .edge-path');
+		const samples = [];
+		for (let at = 0; at <= path.getTotalLength(); at += 1) {
+			const point = path.getPointAtLength(at);
+			const near = point.x > box.left - 5 && point.x < box.right + 5 && point.y > box.top - 5 && point.y < box.bottom + 5;
+			if (near) samples.push({ x: point.x, y: point.y });
+		}
+		const triangles = [...label.querySelectorAll(".edge-label-triangle")].map((polygon) =>
+			[...polygon.points].map((corner) => ({ x: corner.x, y: corner.y })),
+		);
+		return { id: label.dataset.id, box, samples, triangles };
+	})`);
+	const sideOf = (point, box) => {
+		const levelWithSides = point.y > box.top && point.y < box.bottom;
+		const levelWithTopAndBottom = point.x > box.left && point.x < box.right;
+		if (levelWithSides && levelWithTopAndBottom) return "inside";
+		if (levelWithSides) return point.x <= box.left ? "left" : "right";
+		if (levelWithTopAndBottom) return point.y <= box.top ? "top" : "bottom";
+		return "corner";
+	};
+	const outside = (point, box) =>
+		Math.max(box.left - point.x, point.x - box.right, box.top - point.y, point.y - box.bottom);
+	const lineOf = (box, side) =>
+		({ left: ["x", box.left], right: ["x", box.right], top: ["y", box.top], bottom: ["y", box.bottom] })[side];
+	const faults = [];
+	for (const { id, box, samples, triangles } of labels) {
+		const regions = new Set(samples.map((point) => sideOf(point, box)));
+		const through = regions.has("inside") ? ["left", "right", "top", "bottom"].filter((side) => regions.has(side)) : [];
+		const marked = [];
+		for (const corners of triangles) {
+			const tip = corners.reduce((far, corner) => (outside(corner, box) > outside(far, box) ? corner : far));
+			const side = outside(tip, box) > 0 ? sideOf(tip, box) : "inside";
+			marked.push(side);
+			if (!["left", "right", "top", "bottom"].includes(side)) continue;
+			const [axis, line] = lineOf(box, side);
+			if (!corners.filter((corner) => corner !== tip).every((corner) => Math.abs(corner[axis] - line) < 0.5))
+				faults.push(`${id}: the ${side} triangle's base is off the label's border`);
+			const gap = Math.min(...samples.map((point) => Math.hypot(point.x - tip.x, point.y - tip.y)));
+			if (gap > 1) faults.push(`${id}: the ${side} triangle's tip is ${gap.toFixed(2)} px from its edge`);
+		}
+		const sorted = (sides) => [...sides].sort().join(" and ");
+		if (sorted(marked) !== sorted(through))
+			faults.push(
+				`${id}: its edge passes through ${sorted(through) || "no side"}, its triangles sit on ${sorted(marked) || "no side"}`,
+			);
+	}
+	assert.deepEqual(faults, []);
 });
 
 function mouse(type, { x, y }) {
