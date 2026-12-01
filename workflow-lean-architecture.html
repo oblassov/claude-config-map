@@ -18,6 +18,20 @@
 				--text-primary: #e6edf3;
 				--text-secondary: #8b949e;
 				--text-muted: #6e7681;
+				--text-code: #d0d7de;
+
+				--bg-toolbar: #11161d;
+				--bg-controls: rgba(22, 27, 34, 0.92);
+				--bg-dock: rgba(22, 27, 34, 0.96);
+				--bg-tooltip: rgba(22, 27, 34, 0.98);
+				--bg-hint: rgba(13, 17, 23, 0.85);
+				--bg-chip-cat: rgba(255, 255, 255, 0.06);
+				--canvas-dot: rgba(139, 148, 158, 0.18);
+				--zone-fill: rgba(22, 27, 34, 0.52);
+				--zone-border: #262c36;
+				--card-hover: #1c222b;
+				--card-selected: #1d2531;
+				--card-journey: #1c2430;
 
 				/* Domain colors --c-workflow, --c-utility, --c-gate, --c-artifact, --c-safety and --c-config are written
 				   from NODE_COLORS by the script right after it defines them. */
@@ -29,6 +43,8 @@
 				--radius-md: 8px;
 				--radius-lg: 10px;
 				--shadow-float: 0 12px 32px rgba(0, 0, 0, 0.55);
+				--shadow-tab: 0 1px 2px rgba(0, 0, 0, 0.35);
+				--shadow-pill-inset: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
 			}
 
 			*,
@@ -158,7 +174,7 @@
 				background: var(--bg-elevated);
 				color: var(--text-primary);
 				border-color: var(--border-strong);
-				box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+				box-shadow: var(--shadow-tab);
 			}
 
 			/* =========================================================================
@@ -170,7 +186,7 @@
 				justify-content: space-between;
 				gap: 10px;
 				padding: 8px 16px;
-				background: #11161d;
+				background: var(--bg-toolbar);
 				border-bottom: 1px solid var(--border);
 				flex-shrink: 0;
 				flex-wrap: wrap;
@@ -226,7 +242,7 @@
 				color: var(--text-primary);
 				background: var(--bg-elevated);
 				border-color: var(--pill-color, var(--border-strong));
-				box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+				box-shadow: var(--shadow-pill-inset);
 			}
 
 			.pill:not(.active) {
@@ -356,7 +372,7 @@
 				min-width: 0;
 				height: 100%;
 				background-color: var(--bg-canvas);
-				background-image: radial-gradient(rgba(139, 148, 158, 0.18) 1px, transparent 1px);
+				background-image: radial-gradient(var(--canvas-dot) 1px, transparent 1px);
 				background-size: 24px 24px;
 				overflow: hidden;
 				cursor: grab;
@@ -380,8 +396,8 @@
 
 			/* SVG Elements Styling */
 			.zone-rect {
-				fill: rgba(22, 27, 34, 0.52);
-				stroke: #262c36;
+				fill: var(--zone-fill);
+				stroke: var(--zone-border);
 				stroke-width: 1.25;
 				rx: 12;
 				ry: 12;
@@ -516,17 +532,17 @@
 			}
 
 			.node-group:hover .node-card {
-				fill: #1c222b;
+				fill: var(--card-hover);
 				stroke-width: 2;
 			}
 
 			.node-group.selected .node-card {
-				fill: #1d2531;
+				fill: var(--card-selected);
 				stroke-width: 2.4;
 			}
 
 			.node-group.journey-active .node-card {
-				fill: #1c2430;
+				fill: var(--card-journey);
 				stroke-width: 2.8;
 			}
 
@@ -576,7 +592,7 @@
 				display: flex;
 				align-items: center;
 				gap: 4px;
-				background: rgba(22, 27, 34, 0.92);
+				background: var(--bg-controls);
 				border: 1px solid var(--border);
 				border-radius: var(--radius-md);
 				padding: 4px;
@@ -601,7 +617,7 @@
 				font-family: var(--font-mono);
 				font-size: 11px;
 				color: var(--text-muted);
-				background: rgba(13, 17, 23, 0.85);
+				background: var(--bg-hint);
 				border: 1px solid var(--border);
 				border-radius: var(--radius-sm);
 				padding: 5px 10px;
@@ -624,7 +640,7 @@
 				left: 14px;
 				width: 420px;
 				max-width: calc(100% - 28px);
-				background: rgba(22, 27, 34, 0.96);
+				background: var(--bg-dock);
 				border: 1px solid var(--border-strong);
 				border-radius: var(--radius-lg);
 				box-shadow: var(--shadow-float);
@@ -1007,7 +1023,7 @@
 				text-transform: uppercase;
 				padding: 1px 5px;
 				border-radius: 3px;
-				background: rgba(255, 255, 255, 0.06);
+				background: var(--bg-chip-cat);
 			}
 
 			.rel-chip-label {
@@ -1198,7 +1214,7 @@
 				font-family: var(--font-mono);
 				font-size: 12px;
 				line-height: 1.55;
-				color: #d0d7de;
+				color: var(--text-code);
 				background: var(--bg-canvas);
 				overflow-x: auto;
 				white-space: pre;
@@ -1212,7 +1228,7 @@
 				pointer-events: none;
 				z-index: 50;
 				max-width: 340px;
-				background: rgba(22, 27, 34, 0.98);
+				background: var(--bg-tooltip);
 				border: 1px solid var(--border-strong);
 				border-radius: var(--radius-md);
 				padding: 10px 12px;
@@ -1478,35 +1494,40 @@
 					document.documentElement.style.setProperty(`--c-${type}`, color);
 				}
 
+				// The color of a node type, as the CSS variable the loop above writes, so that the page paints no hex value.
+				function nodeColor(type) {
+					return `var(--c-${type})`;
+				}
+
 				const EDGE_CATEGORIES = {
 					flow: {
 						label: "Flow",
-						color: NODE_COLORS.workflow,
+						color: nodeColor("workflow"),
 						desc: "The user runs a command or skill, an alias defines a launch command, and a skill loads another skill or hands over to the next one",
 					},
 					io: {
 						label: "Reads / Writes",
-						color: NODE_COLORS.artifact,
+						color: nodeColor("artifact"),
 						desc: "A skill or request reads, writes or deletes a .scratch/ file, GLOSSARY.md, a docs/adr/ record or the git repository",
 					},
 					make: {
 						label: "Make Targets",
-						color: NODE_COLORS.utility,
+						color: nodeColor("utility"),
 						desc: "A skill or request runs make test or make lint from the project's Makefile",
 					},
 					gate: {
 						label: "User Gates",
-						color: NODE_COLORS.gate,
+						color: nodeColor("gate"),
 						desc: "Work waits for the user: a brief to approve, question rounds, or a permission prompt from the ask rules",
 					},
 					safety: {
 						label: "Safety & Hooks",
-						color: NODE_COLORS.safety,
+						color: nodeColor("safety"),
 						desc: "A guard against unsafe actions: a gitleaks scan before each commit, the OS sandbox, the deny and ask rules, and launch commands that skip project settings",
 					},
 					install: {
 						label: "Install & Precedence",
-						color: NODE_COLORS.config,
+						color: nodeColor("config"),
 						desc: "install.sh copies the global layer into ~/.claude/, merges its settings and adds .scratch/ to git's global ignore file. The installed global layer supplies the rules, the hook and the settings, and the project layer adds to it and never overrides it",
 					},
 				};
@@ -5043,7 +5064,7 @@
 									[x, tip],
 								];
 						const points = corners.map((corner) => corner.map((v) => v.toFixed(1)).join(",")).join(" ");
-						return svgEl("polygon", { class: "edge-label-triangle", points, fill: color });
+						return svgEl("polygon", { class: "edge-label-triangle", points, style: `fill: ${color}` });
 					});
 				}
 
@@ -5062,7 +5083,7 @@
 						marker.appendChild(
 							svgEl("path", {
 								d: "M 0 1.2 L 9 5 L 0 8.8 z",
-								fill: info.color,
+								style: `fill: ${info.color}`,
 							}),
 						);
 						defs.appendChild(marker);
@@ -5074,7 +5095,7 @@
 							dx: "0",
 							dy: "0",
 							stdDeviation: "5",
-							"flood-color": NODE_COLORS.utility,
+							style: `flood-color: ${nodeColor("utility")}`,
 							"flood-opacity": "0.35",
 						}),
 					);
@@ -5109,7 +5130,7 @@
 						const path = svgEl("path", {
 							class: "edge-path",
 							d: geom.d,
-							stroke: color,
+							style: `stroke: ${color}`,
 							"marker-end": `url(#arrow-${e.cat})`,
 						});
 
@@ -5124,7 +5145,7 @@
 								y: (place.y - LABEL_HEIGHT / 2).toFixed(1),
 								width: approxW.toFixed(1),
 								height: LABEL_HEIGHT,
-								stroke: color,
+								style: `stroke: ${color}`,
 							}),
 						);
 						const lt = svgEl("text", {
@@ -5149,7 +5170,7 @@
 
 					nodesLayer.innerHTML = "";
 					for (const n of NODES) {
-						const color = NODE_COLORS[n.type];
+						const color = nodeColor(n.type);
 						const g = svgEl("g", {
 							class: "node-group",
 							"data-id": n.id,
@@ -5174,7 +5195,7 @@
 								y: 6,
 								width: 4,
 								height: n.h - 12,
-								fill: color,
+								style: `fill: ${color}`,
 							}),
 						);
 
@@ -5186,14 +5207,14 @@
 								y: 11,
 								width: badgeW,
 								height: 17,
-								fill: color,
+								style: `fill: ${color}`,
 							}),
 						);
 						const badgeTxt = svgEl("text", {
 							class: "node-badge-text",
 							x: 20,
 							y: 22.5,
-							fill: color,
+							style: `fill: ${color}`,
 						});
 						badgeTxt.textContent = n.badge;
 						g.appendChild(badgeTxt);
@@ -5356,7 +5377,7 @@
 					for (const el of nodeEls) {
 						const id = el.dataset.id;
 						const n = nodeMap.get(id);
-						const color = NODE_COLORS[n.type];
+						const color = nodeColor(n.type);
 						const card = el.querySelector(".node-card");
 
 						el.classList.remove("dimmed", "selected", "journey-active");
@@ -5450,7 +5471,7 @@
 				function renderOverviewInspector() {
 					setInspectorHeader(
 						"LEAN ARCHITECTURE",
-						NODE_COLORS.workflow,
+						nodeColor("workflow"),
 						"claude-config: workflow and configuration, at commit 6248ba6",
 						`${NODES.length} components · ${EDGES.length} explicit relations · 6 zones`,
 					);
@@ -5463,7 +5484,7 @@
 							return `
             <div class="legend-row">
               <svg class="key-line" viewBox="0 0 36 10" aria-hidden="true">
-                <path class="key-edge cat-${k}" d="M 1 5 H 33" stroke="${v.color}" marker-end="url(#arrow-${k})"></path>
+                <path class="key-edge cat-${k}" d="M 1 5 H 33" style="stroke: ${v.color}" marker-end="url(#arrow-${k})"></path>
               </svg>
               <div>
                 <div class="legend-name">${escapeHtml(v.label)} <span class="legend-count">(${count})</span></div>
@@ -5504,7 +5525,7 @@
 					state.selectedEdgeId = null;
 					openInspector();
 
-					setInspectorHeader(n.badge, NODE_COLORS[n.type], n.title, n.path);
+					setInspectorHeader(n.badge, nodeColor(n.type), n.title, n.path);
 
 					const outgoing = EDGES.filter((e) => e.from === nodeId);
 					const incoming = EDGES.filter((e) => e.to === nodeId);
@@ -5569,7 +5590,7 @@
 						.map(([role, n]) =>
 							relChip({
 								jumpId: n.id,
-								color: NODE_COLORS[n.type],
+								color: nodeColor(n.type),
 								target: `${role}: ${n.title}`,
 								tag: n.badge,
 								labelHtml: escapeHtml(n.subtitle),

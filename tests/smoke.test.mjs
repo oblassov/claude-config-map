@@ -1478,6 +1478,89 @@ test("a primary button keeps its own hover background", async () => {
 	assert.notEqual(primary, plain, "Copy workflow.md hovers like a plain button");
 });
 
+// Page-side source of a function that returns the literal colors in a CSS value: hex values, color functions and
+// named colors. transparent, currentcolor and the global keywords are the same in every theme, so they do not count.
+// A word that names a CSS property does not count either: transition-property holds "background", which is also the
+// deprecated system color Background.
+const LITERAL_COLORS = `((value) => {
+	const notPalette = ["transparent", "currentcolor", "inherit", "initial", "unset", "revert", "revert-layer"];
+	const functions = value.match(/#[0-9a-f]{3,8}\\b|\\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\\([^)]*\\)/gi) ?? [];
+	const words = (value.match(/(?<![-\\w#])[a-z]+(?![-\\w(])/gi) ?? []).filter(
+		(word) =>
+			!notPalette.includes(word.toLowerCase()) &&
+			!(word in document.documentElement.style) &&
+			CSS.supports("color", word),
+	);
+	return [...functions, ...words];
+})`;
+
+test("a literal color appears in the stylesheet only in a custom property on :root", async () => {
+	const misplaced = await evaluate(`(() => {
+		const literalColors = ${LITERAL_COLORS};
+		const misplaced = [];
+		const visit = (rules) => {
+			for (const rule of rules) {
+				if (rule.cssRules) visit(rule.cssRules);
+				if (!rule.style) continue;
+				const where = rule.selectorText ?? rule.keyText ?? rule.cssText.slice(0, 40);
+				for (const property of rule.style) {
+					if (rule.selectorText === ":root" && property.startsWith("--")) continue;
+					const colors = literalColors(rule.style.getPropertyValue(property));
+					if (colors.length) misplaced.push(where + " { " + property + ": " + colors.join(", ") + " }");
+				}
+			}
+		};
+		for (const sheet of document.styleSheets) visit(sheet.cssRules);
+		return misplaced;
+	})()`);
+	assert.deepEqual(misplaced, []);
+});
+
+// Returns, for each element that holds a literal color in its inline style or in a fill, stroke, flood-color or
+// stop-color attribute, one line naming the element and the color. The script's --c-* custom properties on the root
+// element do not count.
+function elementsWithLiteralColors() {
+	return evaluate(`(() => {
+		const literalColors = ${LITERAL_COLORS};
+		const found = [];
+		for (const el of document.querySelectorAll("*")) {
+			const name = el.tagName.toLowerCase() + (el.id ? "#" + el.id : "") + "." + el.getAttribute("class");
+			for (const property of el.style) {
+				if (el === document.documentElement && property.startsWith("--")) continue;
+				const colors = literalColors(el.style.getPropertyValue(property));
+				if (colors.length) found.push(name + " style " + property + ": " + colors.join(", "));
+			}
+			for (const attribute of ["fill", "stroke", "flood-color", "stop-color"]) {
+				const colors = literalColors(el.getAttribute(attribute) ?? "");
+				if (colors.length) found.push(name + " " + attribute + ": " + colors.join(", "));
+			}
+		}
+		return found;
+	})()`);
+}
+
+test("no element holds a literal color in its inline style or color attributes, on any tab", async () => {
+	await showGraphWithNothingSelected();
+	// The hovered edge fills the tooltip, and the overview inspector shows the key until a node is selected.
+	const hoverEdge = (type) =>
+		evaluate(
+			`document.querySelector("#edgesLayer .edge-group").dispatchEvent(new MouseEvent("${type}", { bubbles: false }))`,
+		);
+	await hoverEdge("mouseenter");
+	const found = { overview: await elementsWithLiteralColors() };
+	await hoverEdge("mouseleave");
+	await dispatchClick(`#nodesLayer .node-group`);
+	found.graph = await elementsWithLiteralColors();
+	await click(`.nav-tab[data-view="journey"]`);
+	await click("#journeyTabs .journey-pill");
+	found.journey = await elementsWithLiteralColors();
+	for (const view of ["matrix", "markdown"]) {
+		await click(`.nav-tab[data-view="${view}"]`);
+		found[view] = await elementsWithLiteralColors();
+	}
+	assert.deepEqual(found, { overview: [], graph: [], journey: [], matrix: [], markdown: [] });
+});
+
 // Chromium resets ScriptDuration, in seconds, on each navigation, so after each load it holds that load's script time.
 test("the median page-script time over 7 reloads is at most 500 ms", async () => {
 	await devtools.send("Performance.enable");

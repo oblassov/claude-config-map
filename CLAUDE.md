@@ -52,7 +52,9 @@ searching for its banner. All views render from the data in sections 1 and 2:
   with these six hex values. The script writes them onto `:root` as the CSS variables `--c-*` right after defining
   `NODE_COLORS`, and the CSS reads them with `var()` and `color-mix()`. Do not write them again in the CSS.
 - `EDGE_CATEGORIES`: the six categories (flow, io, make, gate, safety, install). The filter pills are built
-  from this object. Each color is an entry of `NODE_COLORS`.
+  from this object. Each color is the variable of a `NODE_COLORS` entry, such as `var(--c-workflow)`.
+- A literal color appears only in a custom property on `:root`. Every other rule, inline style and SVG color reads
+  one with `var()`.
 - `ZONES`: six zones, each with an `id`, a `title` and a `sub`. A zone has no position of its own: `zoneTerritory()`
   finds the rectangle of its slots from its nodes.
 - `NODES`: each node has `id`, `zone`, `type`, `badge`, `title`, `subtitle`, `meta`, `path`, its slot `col` and `row`,
