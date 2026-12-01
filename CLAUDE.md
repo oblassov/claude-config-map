@@ -79,14 +79,15 @@ The four tabs share this data:
 ## Rules for changing the diagram data
 
 - Node layout is manual. Place a node by its slot, `col` and `row`: one card per slot. Edges run only through
-  channels and empty slots, so leave a slot empty where a street must pass. Make each zone wide enough for its title and
-  subtitle, which must lie inside its outline.
+  channels and empty slots, so leave a slot empty where a street must pass.
 - An edge leaves and enters a card at the center of a side and follows streets: a card's side lines and center lines,
   the middle line of each channel and a zone's title street, which runs along its title row. The Map has a channel on
   all four sides. `routeEdges()` finds each route by its cost in intersections. The comment above `routeEdges()` and
   the cost comment above `INTERSECTION_WEIGHT` give the steps and the costs. An edge between two cards of one zone
-  stays inside that zone, and any other edge enters no zone but its two cards' zones. A zone's title and subtitle text
-  block the streets they cover.
+  stays inside that zone, and any other edge enters no zone but its two cards' zones. A zone's title and subtitle block
+  two vertical streets across its title row: the left and center streets of its first card column. They wrap at word
+  breaks so that each line ends before that column's right street, and a title row is as tall as its zone with the
+  most lines needs.
 - `zoneTerritory()` finds each zone's rectangle from its nodes: the smallest rectangle around their slots, plus a
   title row above it. The zone outline is drawn around that rectangle, so two zones must not share a slot, and no card
   may sit inside another zone's outline. `setCanvasSize()` sets the `viewBox` of `#graphSvg` from the layout, so do

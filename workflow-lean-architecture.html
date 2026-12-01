@@ -1599,7 +1599,7 @@
 						subtitle: "Starts a session in auto mode with the OS sandbox and the global layer",
 						meta: "defaultMode: auto · allowUnsandboxedCommands: true",
 						path: "~/.claude/settings.json",
-						col: 2,
+						col: 1,
 						row: 0,
 						summary:
 							"The everyday command for a trusted repository. Bash commands run in the OS sandbox, and in auto mode a safety classifier approves benign tool calls while the ask rules still stop for a prompt (claude-config README, Safety).",
@@ -1618,7 +1618,7 @@
 						subtitle: "Reads and plans only: no commands, settings files or MCP servers",
 						meta: "--restricted --strict-mcp-config --permission-mode plan",
 						path: "shell/claude-aliases.sh",
-						col: 4,
+						col: 2,
 						row: 0,
 						summary:
 							"The read-only command for a repository the user does not trust. No tool runs commands, no settings file or MCP server is loaded, and the session starts in plan mode.",
@@ -1637,7 +1637,7 @@
 						subtitle: "Runs commands in the sandbox with user settings only and no retry",
 						meta: "--setting-sources user · allowUnsandboxedCommands: false",
 						path: "shell/claude-aliases.sh",
-						col: 5,
+						col: 4,
 						row: 0,
 						summary:
 							"The command for a repository the user does not trust when commands must run. They run in the OS sandbox with no unsandboxed retry.",
@@ -1658,7 +1658,7 @@
 						subtitle: "Steers every edit · approves specs, tickets, briefs & commits",
 						meta: "Picks model and effort per session · runs ./install.sh",
 						path: "CLAUDE.global.md § Steering",
-						col: 2,
+						col: 1,
 						row: 1,
 						summary:
 							"The person who steers every change. Answers the wargaming rounds, approves the spec, each ticket, each brief, the /inspect findings, diagnosis fixes, Makefile edits, commits and pushes, and runs the install with no session open.",
@@ -1677,7 +1677,7 @@
 						subtitle: "Reviews a session and its commits, then proposes checks, rules or deletions",
 						meta: "User-invoked · loads agent-writing and wargaming",
 						path: "skills/retro/SKILL.md",
-						col: 5,
+						col: 4,
 						row: 1,
 						summary:
 							"Reviews what was supposed to happen, what happened, why, and what to keep or change in the agent's environment.",
@@ -1718,7 +1718,7 @@
 						meta: "User-invoked · loads wargaming & domain-modeling",
 						path: "skills/advance/SKILL.md",
 						col: 1,
-						row: 1,
+						row: 2,
 						summary:
 							"Commits the reviewed change after make test and make lint, deletes the ticket, then settles the seam and the refactors and cuts the next ticket, with the riskiest decision first. Runs in the session that built the change, or at the end of /frame to cut the first ticket.",
 						rules: [
@@ -1781,7 +1781,7 @@
 						meta: "disable-model-invocation: true · loads wargaming",
 						path: "skills/inspect/SKILL.md",
 						col: 4,
-						row: 1,
+						row: 2,
 						summary:
 							"Reviews the change in a second session against the spec and the project's rules, wargames the findings, sends the accepted fixes to the building session, and sorts the rest into the spec or the deferred list. /code-review and /simplify review against the same 7 Code shape criteria (CLAUDE.global.md).",
 						rules: [
@@ -1823,7 +1823,7 @@
 						subtitle: "Finds a bug's root cause: feedback loop, minimise, up to 5 hypotheses, fix",
 						meta: "Its description lists triggers only",
 						path: "skills/diagnose/SKILL.md",
-						col: 1,
+						col: 0,
 						row: 4,
 						summary:
 							"A model-invoked skill. Its frontmatter lists trigger situations only (no method summary), so the model loads and follows the full root-cause procedure.",
@@ -1881,7 +1881,7 @@
 						subtitle: "Shapes a target into a goal in numbered rounds over a decision tree",
 						meta: "Its description lists triggers only",
 						path: "skills/wargaming/SKILL.md",
-						col: 0,
+						col: 1,
 						row: 3,
 						summary:
 							"Shapes a target into a goal with the user: tests each objective against the resources and the project state until both share one understanding of it. /frame, /advance, /inspect and /retro load it for their rounds of questions.",
@@ -1904,7 +1904,7 @@
 						meta: "Its description lists triggers only",
 						path: "skills/domain-modeling/SKILL.md",
 						col: 1,
-						row: 3,
+						row: 4,
 						summary:
 							"The skill that changes GLOSSARY.md and docs/adr/. /frame and /advance load it when they settle terms and decisions. Reading both files is a habit of every session.",
 						rules: [
@@ -1924,7 +1924,7 @@
 						meta: "Its description lists triggers only",
 						path: "skills/tdd/SKILL.md",
 						col: 0,
-						row: 4,
+						row: 3,
 						summary:
 							"Builds one behaviour at a time, each proven by a test at a seam the brief names. /implement loads it to build the ticket's test cases in order.",
 						rules: [
@@ -1945,7 +1945,7 @@
 						subtitle: "The agreed goal, decisions, scope items and what is out of scope",
 						meta: "Written by /frame · edited by /inspect & /advance",
 						path: ".scratch/spec.md",
-						col: 3,
+						col: 2,
 						row: 3,
 						summary:
 							"The spec written by /frame: the goal, the numbered decisions, the numbered scope items and what is out of scope (claude-config GLOSSARY.md, Spec).",
@@ -1964,7 +1964,7 @@
 						subtitle: "The one ticket being built, worded to stand without the spec",
 						meta: "Written by /advance · deleted by /advance once committed",
 						path: ".scratch/ticket.md",
-						col: 4,
+						col: 3,
 						row: 3,
 						summary:
 							"The one change being built, worded to stand without the spec, in the layout of step 6 of /advance. One ticket exists at a time (claude-config GLOSSARY.md, Ticket).",
@@ -1984,7 +1984,7 @@
 						meta: "- <date> <what>, <where>, <why it waits>",
 						path: ".scratch/deferred.md",
 						col: 4,
-						row: 4,
+						row: 3,
 						summary: "Work worth doing later, outside any spec (claude-config GLOSSARY.md, Deferred list).",
 						rules: [
 							"<code>/frame</code>, <code>/inspect</code> and <code>/retro</code> append entries, one line per item: <code>- &lt;date&gt; &lt;what&gt;, &lt;where&gt;, &lt;why it waits&gt;</code>.",
@@ -2002,8 +2002,8 @@
 						subtitle: "make test runs the test suite, make lint the static checks",
 						meta: "Defines what passing means · Edit(Makefile) asks",
 						path: "Makefile",
-						col: 4,
-						row: 5,
+						col: 3,
+						row: 4,
 						summary:
 							"Each repository has a Makefile with two targets: make test runs the test suite and make lint the static checks. They are the only project commands the global layer names.",
 						rules: [
@@ -2021,7 +2021,7 @@
 						subtitle: "The project's terms with their exact meanings and words to avoid",
 						meta: "Terms used exactly as defined · via domain-modeling",
 						path: "GLOSSARY.md",
-						col: 3,
+						col: 2,
 						row: 5,
 						summary:
 							"The project's terms with their exact meanings and the words that must not name them, such as Brief, Seam, Spec and Ticket in the claude-config GLOSSARY.md.",
@@ -2041,7 +2041,7 @@
 						subtitle: "Optional records of hard-to-reverse decisions and their reasons",
 						meta: "Read before changing a decision · via domain-modeling",
 						path: "docs/adr/",
-						col: 3,
+						col: 2,
 						row: 4,
 						summary: "Optional directory in repositories recording hard-to-reverse decisions and their reasons.",
 						rules: [
@@ -2058,7 +2058,7 @@
 						subtitle: "The repository's own rules and settings, added to the global layer",
 						meta: "Adds to the global CLAUDE.md · settings merge",
 						path: "CLAUDE.md · .claude/rules/ · .claude/settings.json",
-						col: 5,
+						col: 4,
 						row: 5,
 						summary:
 							"Repository-specific constraints, path-scoped rules, and local .claude/settings.json. Its CLAUDE.md and rules may complement Global CLAUDE.md, but must never override or contradict it.",
@@ -2076,7 +2076,7 @@
 						subtitle: "Staged by explicit path, committed by /advance, searched by git bisect",
 						meta: "Survives /clear with the three .scratch/ files",
 						path: ".git/",
-						col: 5,
+						col: 4,
 						row: 4,
 						summary:
 							"Repository working tree, staging index, and commit history. Together with the .scratch/ files, carries state across /clear.",
@@ -2097,7 +2097,7 @@
 						subtitle: "Blocks a commit when gitleaks finds a secret in the staged changes",
 						meta: 'if: "Bash(git commit *)" · onFailure: block',
 						path: "hooks/commit-scan",
-						col: 6,
+						col: 5,
 						row: 3,
 						summary:
 							"PreToolUse hook that runs gitleaks on the staged changes before each git commit the model runs, and blocks the commit on a finding, a scanner error or a missing gitleaks.",
@@ -2116,7 +2116,7 @@
 						subtitle: "Scans the staged changes from the repository root, values redacted",
 						meta: "--pre-commit --staged --redact · -l warn -v",
 						path: "tests/commit-scan.test.sh (12 assertions)",
-						col: 7,
+						col: 6,
 						row: 3,
 						summary:
 							"External secret scanner, run from the repository root so that a project's .gitleaks.toml allowlist applies.",
@@ -2128,13 +2128,13 @@
 					{
 						id: "perm-ask",
 						zone: "z5",
-						type: "gate",
+						type: "safety",
 						badge: "SETTINGS KEY · ASK RULES",
 						title: "permissions.ask",
 						subtitle: "Prompts the user before git commit, git push and a Makefile edit",
 						meta: "git commit · git push · Edit(Makefile)",
 						path: "settings.snippet.json · .claude/settings.json",
-						col: 6,
+						col: 5,
 						row: 2,
 						summary: "Permission prompts that Claude Code shows even in auto mode (claude-config README, Safety).",
 						rules: [
@@ -2152,7 +2152,7 @@
 						subtitle: "Denies the Read tool credential stores, env files and private keys",
 						meta: "21 Read(...) rules, 4 of them !.env carve-outs",
 						path: "settings.snippet.json § permissions.deny",
-						col: 7,
+						col: 6,
 						row: 2,
 						summary:
 							"Denies the built-in Read tool the machine-wide credential stores and the project's env and private-key files (claude-config README, Safety).",
@@ -2171,7 +2171,7 @@
 						subtitle: "Hides 10 credential paths from Bash and its subprocesses",
 						meta: "enabled: true · failIfUnavailable: true · 10 paths",
 						path: "settings.snippet.json § sandbox",
-						col: 6,
+						col: 5,
 						row: 1,
 						summary:
 							"The OS sandbox for Bash and its subprocesses. Its denyRead lists 10 concrete credential paths without globs, and a session does not start without the sandbox.",
@@ -2192,8 +2192,8 @@
 						subtitle: "Holds CLAUDE.global.md, 11 skills, commit-scan and the settings snippet",
 						meta: "55-line global doc · commit-scan & install tests",
 						path: "~/claude-projects/claude-config",
-						col: 6,
-						row: 4,
+						col: 5,
+						row: 5,
 						summary:
 							"The version-controlled source of the global layer, with its own Makefile and POSIX shell tests. The same global layer also governs it as a project (claude-config CLAUDE.md).",
 						rules: [
@@ -2211,7 +2211,7 @@
 						subtitle: "Copies the global layer and merges the settings snippet with jq",
 						meta: "Idempotent · CLAUDE.md.bak · warns if gitleaks missing",
 						path: "install.sh",
-						col: 7,
+						col: 5,
 						row: 4,
 						summary:
 							"Idempotent POSIX sh installer that the user runs from their own terminal with no Claude Code session open.",
@@ -2232,7 +2232,7 @@
 						meta: "Reloads mid-session · never edited from a session",
 						path: "${CLAUDE_CONFIG_DIR:-$HOME/.claude}",
 						col: 6,
-						row: 5,
+						row: 4,
 						summary:
 							"The live configuration directory that every Claude Code session reads, the same for every repository. The install keeps the user's own skills and extra settings keys.",
 						rules: [
@@ -2250,7 +2250,7 @@
 						subtitle: "Holds .scratch/ so no working file enters a commit",
 						meta: ".scratch/ added by install.sh, once",
 						path: "core.excludesFile · ${XDG_CONFIG_HOME:-$HOME/.config}/git/ignore",
-						col: 7,
+						col: 6,
 						row: 5,
 						summary:
 							"Git's global ignore file gains the line .scratch/, so the skills' working files never enter a commit in any repository (claude-config README).",
@@ -3625,6 +3625,10 @@
 				const MIN_CARD_WIDTH = 360;
 				const MIN_CARD_HEIGHT = 120;
 				const ZONE_TEXT_INSET = 12;
+				// The widest line of a zone's title or subtitle. The text starts ZONE_TEXT_INSET inside the zone's outline,
+				// 4 px left of the left line of the zone's first card column, so a line this wide ends before that column's
+				// right line.
+				const ZONE_TEXT_WIDTH = MIN_CARD_WIDTH - 2 * ZONE_TEXT_INSET;
 
 				// The index of the direction a card side faces. A side and its outward direction share an index.
 				const DIRS = [
@@ -3742,29 +3746,18 @@
 					return errors;
 				}
 
-				// The last line index that a zone's title and subtitle text can reach across a title row, whatever the
-				// channel widths: the text is as wide as its widest line plus its inset, and a layout with channels of
-				// no width and cards of the narrowest size puts the most lines under it.
-				function zoneTextEnd(lines, territory, textWidth) {
-					const offsets = layoutLines(
-						lines.cols.map(() => false),
-						MIN_CARD_WIDTH,
-						0,
-						0,
-					);
-					let end = territory.x0;
-					for (let x = territory.x0; x <= territory.x1; x++) {
-						if (offsets[x] - offsets[territory.x0] <= ZONE_TEXT_INSET + textWidth) end = x;
-					}
-					return end;
+				// The last line index that a zone's title and subtitle block across its title row: the center line of the
+				// zone's first card column. The text wraps to end before that column's right line, so it blocks the left and
+				// center lines in every layout.
+				function zoneTextEnd(territory) {
+					return territory.x0 + 1;
 				}
 
 				// The map as flat arrays over the line indices: the card that blocks a point and the zone that holds it,
 				// both indexed by y * width + x. A point that no zone holds is free. The title streets are the spans of
 				// each title line that a zone holds and its text does not cover. The text blocks are the stretches of
 				// street that a zone's text covers: its title line, and the vertical streets that cross its title row.
-				// textWidths holds, for each zone id, the width in pixels of its widest line of text.
-				function buildMap(nodes, zones, textWidths) {
+				function buildMap(nodes, zones) {
 					const lines = buildLines(nodes, zones);
 					const { width, height } = lines;
 					const cards = new Map(nodes.map((n) => [n.id, cardRect(lines, n)]));
@@ -3786,7 +3779,7 @@
 						for (let y = t.y0; y <= t.y1; y++) {
 							for (let x = t.x0; x <= t.x1; x++) zoneAt[y * width + x] ||= t.id;
 						}
-						const textEnd = zoneTextEnd(lines, t, textWidths.get(t.id));
+						const textEnd = zoneTextEnd(t);
 						textBlocks.push({ id: t.id, x0: t.x0, x1: textEnd, y0: t.y0 - 1, y1: t.y0 + 1 });
 						titleSpans.set(t.y0, [...(titleSpans.get(t.y0) || []), { x0: textEnd + 1, x1: t.x1 }]);
 					}
@@ -4482,22 +4475,6 @@
 					return turned;
 				}
 
-				// The pixel position of each line index along one axis, for cards of one size, channels of one width and
-				// title rows of one width. A slot with a title row has a title line. The position of a channel line is
-				// the middle of its channel, and the position of a title line is the middle of its title row.
-				function layoutLines(hasTitle, cardSize, channelWidth, titleWidth) {
-					const positions = [channelWidth / 2];
-					for (const titled of hasTitle) {
-						let edge = positions[positions.length - 1] + channelWidth / 2;
-						if (titled) {
-							positions.push(edge + titleWidth / 2);
-							edge += titleWidth;
-						}
-						positions.push(edge, edge + cardSize / 2, edge + cardSize, edge + cardSize + channelWidth / 2);
-					}
-					return positions;
-				}
-
 				// The kind of each line index along one axis. A card has a low side line (left or top), a center line and a
 				// high side line (right or bottom). The lines between map columns and between map rows are channels, and
 				// the line of a zone's title row is a title.
@@ -4527,15 +4504,16 @@
 				const PORT_MARGIN = 15;
 
 				// The offset of lane number lane of count lanes from its line, and the room that all the lanes of a line
-				// need on each side of it. A title line reserves the room up to its zone's outline, which lies above it.
+				// need on each side of it. A title line reserves the room up to its zone's outline, which lies above it, half of
+				// its title row's height titleHeight away.
 				function laneOffset(kind, lane, count) {
 					if (kind === "low") return -(EDGE_CLEAR + (count - 1 - lane) * LANE);
 					if (kind === "high") return EDGE_CLEAR + lane * LANE;
 					return (lane - (count - 1) / 2) * LANE;
 				}
 
-				function laneBand(kind, count) {
-					const reach = kind === "title" ? Math.max(TITLE_ROW / 2, ((count - 1) / 2 + 1) * LANE) : 0;
+				function laneBand(kind, count, titleHeight) {
+					const reach = kind === "title" ? Math.max(titleHeight / 2, ((count - 1) / 2 + 1) * LANE) : 0;
 					if (count === 0) return { lo: -reach, hi: 0 };
 					const lanes = [laneOffset(kind, 0, count), laneOffset(kind, count - 1, count)];
 					return { lo: Math.min(-reach, ...lanes), hi: Math.max(...lanes) };
@@ -4544,9 +4522,9 @@
 				// The pixel position of each line index along one axis, and the room around it that its lanes need.
 				// Neighbouring lines keep LANE between their lanes. Beside a side line they keep at least MIN_PORT_RUN, and at
 				// least LANE + ZONE_GAP, so the lane of a card's first or last corner lies that far from the card. A card's
-				// lines are cardSize apart, and a title row is at least TITLE_ROW tall. A channel line is the middle of its
-				// channel, which is as wide as extra says more than its lanes need.
-				function placeLines(kinds, bands, cardSize, extra) {
+				// lines are cardSize apart, and a title row is at least as tall as titleHeights gives for its title line. A
+				// channel line is the middle of its channel, which is as wide as extra says more than its lanes need.
+				function placeLines(kinds, bands, cardSize, extra, titleHeights) {
 					const positions = [OUTER_MARGIN - bands[0].lo];
 					for (let i = 1; i < kinds.length; i++) {
 						const previous = positions[i - 1];
@@ -4558,20 +4536,22 @@
 						const gap = sideLine ? Math.max(LANE + ZONE_GAP, MIN_PORT_RUN) : LANE;
 						const room = bands[i - 1].hi - bands[i].lo + gap;
 						const widened = ((extra.get(i) ?? 0) + (extra.get(i - 1) ?? 0)) / 2;
-						positions.push(previous + Math.max(room, kinds[i - 1] === "title" ? TITLE_ROW / 2 : 0) + widened);
+						const titleRoom = kinds[i - 1] === "title" ? titleHeights.get(i - 1) / 2 : 0;
+						positions.push(previous + Math.max(room, titleRoom) + widened);
 					}
 					return positions;
 				}
 
 				// The positions of the lines along one axis. gaps maps a channel line to the least distance that channel
-				// must keep between the side lines of its two neighbouring cards, and the channel widens to it.
-				function layoutAxis(kinds, counts, cardSize, gaps) {
-					const bands = kinds.map((kind, i) => laneBand(kind, counts[i]));
-					const natural = placeLines(kinds, bands, cardSize, new Map());
+				// must keep between the side lines of its two neighbouring cards, and the channel widens to it. titleHeights maps
+				// each title line to the height of its title row.
+				function layoutAxis(kinds, counts, cardSize, gaps, titleHeights) {
+					const bands = kinds.map((kind, i) => laneBand(kind, counts[i], titleHeights.get(i)));
+					const natural = placeLines(kinds, bands, cardSize, new Map(), titleHeights);
 					const extra = new Map(
 						[...gaps].map(([line, gap]) => [line, Math.max(0, gap - (natural[line + 1] - natural[line - 1]))]),
 					);
-					const positions = placeLines(kinds, bands, cardSize, extra);
+					const positions = placeLines(kinds, bands, cardSize, extra, titleHeights);
 					const last = kinds.length - 1;
 					return { positions, bands, total: positions[last] + bands[last].hi + OUTER_MARGIN };
 				}
@@ -4625,24 +4605,50 @@
 				// the arc. The factor 4 gives those 30 px only at CORNER_RADIUS 10, so change them together.
 				const MIN_PORT_RUN = 4 * CORNER_RADIUS;
 
-				// A zone's title row is at least this tall, and its outline keeps at least ZONE_PAD from its cards.
+				// A zone's title row is at least this tall, which fits one title line and one subtitle line, and its outline
+				// keeps at least ZONE_PAD from its cards. The first line of a zone's text has its baseline ZONE_TEXT_TOP below
+				// the outline's top, and each further line lies ZONE_TEXT_LINE lower.
 				const TITLE_ROW = 48;
+				const ZONE_TEXT_TOP = 22;
+				const ZONE_TEXT_LINE = 18;
 				const ZONE_PAD = 16;
 
-				// The width of each zone's widest line of text, measured on SVG text with the zone title and subtitle styles.
-				// The streets that the text covers depend on it.
-				function measureZoneTexts() {
-					const widths = new Map();
-					for (const z of ZONES) {
-						const lines = [
-							["zone-title", z.title],
-							["zone-sub", z.sub],
-						].map(([className, text]) => Object.assign(svgEl("text", { class: className }), { textContent: text }));
-						svg.append(...lines);
-						widths.set(z.id, Math.max(...lines.map((line) => line.getBBox().width)));
-						for (const line of lines) line.remove();
+				// The lines of each zone's title and subtitle, broken at spaces so that each line is at most ZONE_TEXT_WIDTH
+				// wide, measured on SVG text with the zone title and subtitle styles. A word wider than that has a line of its
+				// own.
+				function wrapZoneTexts() {
+					const wrap = (className, text) => {
+						const probe = svgEl("text", { class: className });
+						svg.append(probe);
+						const lines = [];
+						for (const word of text.split(" ")) {
+							if (lines.length > 0) {
+								probe.textContent = `${lines[lines.length - 1]} ${word}`;
+								if (probe.getBBox().width <= ZONE_TEXT_WIDTH) {
+									lines[lines.length - 1] = probe.textContent;
+									continue;
+								}
+							}
+							lines.push(word);
+						}
+						probe.remove();
+						return lines;
+					};
+					return new Map(
+						ZONES.map((z) => [z.id, { title: wrap("zone-title", z.title), sub: wrap("zone-sub", z.sub) }]),
+					);
+				}
+
+				// The height of each title row, keyed by its title line: TITLE_ROW, and ZONE_TEXT_LINE more for each line past two
+				// of the zone in that row with the most lines of title and subtitle.
+				function titleRowHeights(territories, zoneTexts) {
+					const heights = new Map();
+					for (const t of territories) {
+						const { title, sub } = zoneTexts.get(t.id);
+						const height = TITLE_ROW + Math.max(0, title.length + sub.length - 2) * ZONE_TEXT_LINE;
+						heights.set(t.y0, Math.max(heights.get(t.y0) ?? 0, height));
 					}
-					return widths;
+					return heights;
 				}
 
 				// The width a card needs for its longest title, with 14 px before and 12 px after, measured on SVG text with the
@@ -4658,16 +4664,16 @@
 					return widest + 26;
 				}
 
-				// The pixel layout of the page, set by layOutPage() and kept for the canvas and the zone outlines: the map, the
-				// pixel position of each line index along both axes, the room that the lanes beside each line need, and the size
-				// of the canvas.
+				// The pixel layout of the page, set by layOutPage() and kept for the canvas and the zones: the map, the pixel
+				// position of each line index along both axes, the room that the lanes beside each line need, the size of the
+				// canvas, and the lines of each zone's title and subtitle.
 				let layout = null;
 
 				// Routes every edge on the map, chooses the lanes, and sets the pixel position and size of every card. It returns
 				// the drawn route of each edge, with the rounded path, the corners of the route in line indices and the lane
 				// of each straight run of the route, and the errors that the routing found.
 				function layOutPage() {
-					const map = buildMap(NODES, ZONES, measureZoneTexts());
+					const map = buildMap(NODES, ZONES);
 					const routed = routeEdges(map, NODES, EDGES);
 					const found = EDGES.filter((edge) => routed.routes.has(edge.id));
 					const runs = found.flatMap((edge) => routeRuns(edge.id, EDGES.indexOf(edge), routed.routes.get(edge.id)));
@@ -4688,8 +4694,15 @@
 					const kinds = lineKinds(map.lines);
 					const counts = laneCounts(map.lines, runs);
 					const size = cardSize(runsByEdge, kinds, measureCardTitles());
-					const layoutX = layoutAxis(kinds.x, counts.x, size.width, labelGaps(found, runsByEdge, kinds));
-					const layoutY = layoutAxis(kinds.y, counts.y, size.height, new Map());
+					const zoneTexts = wrapZoneTexts();
+					const layoutX = layoutAxis(kinds.x, counts.x, size.width, labelGaps(found, runsByEdge, kinds), new Map());
+					const layoutY = layoutAxis(
+						kinds.y,
+						counts.y,
+						size.height,
+						new Map(),
+						titleRowHeights(map.territories, zoneTexts),
+					);
 					const [xs, ys] = [layoutX.positions, layoutY.positions];
 					for (const n of NODES) {
 						const card = map.cards.get(n.id);
@@ -4708,6 +4721,7 @@
 						bandsY: layoutY.bands,
 						width: layoutX.total,
 						height: layoutY.total,
+						zoneTexts,
 					};
 					const routes = new Map();
 					for (const edge of found) {
@@ -4976,12 +4990,21 @@
 						g.appendChild(
 							svgEl("rect", { class: "zone-rect", x: left, y: top, width: right - left, height: bottom - top }),
 						);
-						const t = svgEl("text", { class: "zone-title", x: left + 12, y: top + 22 });
-						t.textContent = z.title;
-						g.appendChild(t);
-						const s = svgEl("text", { class: "zone-sub", x: left + 12, y: top + 39 });
-						s.textContent = z.sub;
-						g.appendChild(s);
+						const { title, sub } = layout.zoneTexts.get(z.id);
+						let baseline = top + ZONE_TEXT_TOP;
+						for (const [className, lines] of [
+							["zone-title", title],
+							["zone-sub", sub],
+						]) {
+							const text = svgEl("text", { class: className });
+							for (const line of lines) {
+								const span = svgEl("tspan", { x: left + ZONE_TEXT_INSET, y: baseline });
+								span.textContent = line;
+								text.appendChild(span);
+								baseline += ZONE_TEXT_LINE;
+							}
+							g.appendChild(text);
+						}
 						zonesLayer.appendChild(g);
 					}
 				}

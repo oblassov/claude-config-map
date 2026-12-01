@@ -540,8 +540,8 @@ const DIRECTIONS = [
 
 // The streets of the map as grids of line indices: a map column has the lines channel, left, center and right, and a map
 // row has channel, title (only the top row of a zone), top, center and bottom, and one last channel closes each axis.
-// zoneOf maps a card id to its zone, and textWidths maps a zone id to the width of its widest line of text.
-function buildStreetMap(zoneOf, textWidths) {
+// zoneOf maps a card id to its zone.
+function buildStreetMap(zoneOf) {
 	const topRows = new Map();
 	for (const { id, row } of pageData.NODES) {
 		const zone = zoneOf.get(id);
@@ -588,13 +588,9 @@ function buildStreetMap(zoneOf, textWidths) {
 		for (let y = territory.y0; y <= territory.y1; y++) {
 			for (let x = territory.x0; x <= territory.x1; x++) zoneAt[y * width + x] ||= zone;
 		}
-		// The text blocks the streets it covers. The covered streets are chosen where the cards are 360 px wide and the
-		// channels have no width, because any real layout then covers the same streets or fewer.
-		const offset = (x) => Math.floor(x / 4) * 360 + [0, 0, 180, 360][x % 4];
-		let textEnd = territory.x0;
-		for (let x = territory.x0; x <= territory.x1; x++) {
-			if (offset(x) - offset(territory.x0) <= 12 + textWidths.get(zone)) textEnd = x;
-		}
+		// The text blocks the left and center streets of the zone's first card column, and wraps to end before its right
+		// street.
+		const textEnd = territory.x0 + 1;
 		textBlocks.push({ x0: territory.x0, x1: textEnd, y0: territory.y0 - 1, y1: territory.y0 + 1 });
 		titleSpans.set(territory.y0, [...(titleSpans.get(territory.y0) ?? []), { x0: textEnd + 1, x1: territory.x1 }]);
 	}
@@ -779,13 +775,7 @@ function cheapestRouteCost(edge, others, zoneOf) {
 test("every drawn route costs no more than any other route of its edge among the drawn routes of the other edges", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
 	const zoneOf = new Map((await cardBoxes()).map((card) => [card.id, card.zone]));
-	const textWidths = new Map(
-		await evaluate(`[...document.querySelectorAll("#zonesLayer .zone-group")].map((group) => [
-			group.dataset.id,
-			Math.max(...[".zone-title", ".zone-sub"].map((selector) => group.querySelector(selector).getBBox().width)),
-		])`),
-	);
-	const map = buildStreetMap(zoneOf, textWidths);
+	const map = buildStreetMap(zoneOf);
 	const edges = (
 		await evaluate(`[...document.querySelectorAll("#edgesLayer .edge-group")].map((group) => ({
 			id: group.dataset.id,
@@ -843,6 +833,42 @@ test("each zone's title and subtitle lie inside its outline", async () => {
 			.map((selector) => group.dataset.id + " " + selector);
 	})`);
 	assert.deepEqual(outside, []);
+});
+
+// A zone's title and subtitle block only the left and center streets of the zone's first card column. So they wrap to
+// end before that column's right street, and the title row grows so that they stay above the zone's cards. This
+// expression lists, on a page, each title or subtitle that does not.
+const ZONE_TEXTS_OUT_OF_PLACE = `[...document.querySelectorAll("#zonesLayer .zone-group")].flatMap((group) => {
+	const cards = [...document.querySelectorAll('#nodesLayer .node-group[data-zone="' + group.dataset.id + '"]')].map((node) => {
+		const [x, y] = node.getAttribute("transform").match(/-?[0-9.]+/g).map(Number);
+		const box = node.querySelector(".node-card").getBBox();
+		return { left: x + box.x, top: y + box.y, right: x + box.x + box.width };
+	});
+	const firstLeft = Math.min(...cards.map((card) => card.left));
+	const columnRight = cards.find((card) => card.left === firstLeft).right;
+	const cardsTop = Math.min(...cards.map((card) => card.top));
+	return [...group.querySelectorAll(".zone-title, .zone-sub")].flatMap((text) => {
+		const box = text.getBBox();
+		const name = group.dataset.id + " " + text.getAttribute("class");
+		return [
+			...(box.x + box.width >= columnRight ? [name + " ends at x " + Math.round(box.x + box.width) + ", past " + columnRight] : []),
+			...(box.y + box.height >= cardsTop ? [name + " ends at y " + Math.round(box.y + box.height) + ", below " + cardsTop] : []),
+		];
+	});
+})`;
+
+test("each zone's title and subtitle end before the right street of its first card column and above its cards", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	assert.deepEqual(await evaluate(ZONE_TEXTS_OUT_OF_PLACE), []);
+});
+
+test("a zone's title row grows so that a subtitle of several lines stays above its cards", async () => {
+	const { errors, value } = await loadPageCopy(
+		`ZONES[0].sub = [ZONES[0].sub, ZONES[0].sub, ZONES[0].sub].join(" ");`,
+		ZONE_TEXTS_OUT_OF_PLACE,
+	);
+	assert.deepEqual(errors, []);
+	assert.deepEqual(value, []);
 });
 
 // Returns each zone's id and its outline's rectangle as drawn.
