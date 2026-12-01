@@ -44,7 +44,7 @@ through the label. A label has two, pointing apart.
 
 ## Key
 
-The overview inspector's title and its two lists, which explain each **Node type** color and each **Category**'s line.
+The overview inspector's title and its "Relation Layers" list, which explains each **Category**'s line.
 
 - **Avoid:** "legend" (the overview inspector's category list uses it as a CSS class, `legend-row`).
 

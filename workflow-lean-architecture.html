@@ -972,15 +972,6 @@
 				margin-bottom: 7px;
 			}
 
-			.legend-dot {
-				width: 9px;
-				height: 9px;
-				border-radius: 50%;
-				background: var(--dot-color);
-				margin-top: 4px;
-				flex-shrink: 0;
-			}
-
 			/* Category lines of the overview inspector's "Relation Layers" list */
 			.key-line {
 				width: 36px;
@@ -1479,16 +1470,6 @@
 					artifact: "#bc8cff",
 					safety: "#f85149",
 					config: "#79c0ff",
-				};
-
-				// The meaning of each node type, which the key shows next to its color.
-				const NODE_TYPES = {
-					workflow: "a pipeline skill the user starts",
-					utility: "a skill or request outside the pipeline",
-					gate: "a point where the user approves",
-					artifact: "a file or record in the repository",
-					safety: "a guard against unsafe actions",
-					config: "a source or installed configuration",
 				};
 
 				// The CSS reads these as --c-<type>. Writing them here, not in init(), keeps the stylesheet working
@@ -5467,19 +5448,6 @@
 						`${NODES.length} components · ${EDGES.length} explicit relations · 6 zones`,
 					);
 
-					const typeHtml = Object.keys(NODE_COLORS)
-						.map(
-							(type) => `
-            <div class="legend-row">
-              <span class="legend-dot" style="--dot-color:var(--c-${type})"></span>
-              <div>
-                <div class="legend-name">${escapeHtml(type)}</div>
-                <div class="legend-desc">${escapeHtml(NODE_TYPES[type])}</div>
-              </div>
-            </div>`,
-						)
-						.join("");
-
 					// Each category line uses the arrowhead buildGraph() defines for it, and the dash pattern of its drawn
 					// edges through the shared .key-edge.cat-<key> rules.
 					const catHtml = Object.entries(EDGE_CATEGORIES)
@@ -5505,10 +5473,6 @@
               (precedence first, 7 Code shape criteria, 11 Communication rules), 11 single-file skills, one
               <code>gitleaks</code> staged commit hook, three <code>.scratch/</code> working files, and OS sandbox isolation.
             </p>
-          </div>
-          <div class="insp-section">
-            <h3 class="insp-section-title">Node types</h3>
-            ${typeHtml}
           </div>
           <div class="insp-section">
             <h3 class="insp-section-title">Relation Layers</h3>

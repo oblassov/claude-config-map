@@ -1514,12 +1514,6 @@ test("the overview inspector's title names claude-config and its commit", async 
 	assert.equal(await text("#inspTitle"), "claude-config: workflow and configuration, at commit 6248ba6");
 });
 
-// "#3fb950" becomes "rgb(63, 185, 80)", the form getComputedStyle() returns.
-function rgbOfHex(hex) {
-	const [r, g, b] = hex.match(/[0-9a-f]{2}/gi).map((pair) => parseInt(pair, 16));
-	return `rgb(${r}, ${g}, ${b})`;
-}
-
 // The .legend-row elements of the overview inspector section with this title.
 function inspectorRows(title) {
 	return `[...document.querySelectorAll("#inspBody .insp-section")]
@@ -1527,17 +1521,8 @@ function inspectorRows(title) {
 		.querySelectorAll(".legend-row")`;
 }
 
-test("the overview inspector lists each node type in its color and each category in the line style of its drawn edges", async () => {
+test("the overview inspector lists each category in the line style of its drawn edges", async () => {
 	await showGraphWithNothingSelected();
-	const swatches = await evaluate(`[...${inspectorRows("Node types")}].map((row) => ({
-		name: row.querySelector(".legend-name").textContent,
-		color: getComputedStyle(row.querySelector(".legend-dot")).backgroundColor,
-	}))`);
-	assert.deepEqual(
-		swatches,
-		Object.entries(pageData.NODE_COLORS).map(([name, hex]) => ({ name, color: rgbOfHex(hex) })),
-	);
-
 	const lineStyle = (path) => `(() => {
 		const style = getComputedStyle(${path});
 		return { stroke: style.stroke, dash: style.strokeDasharray };
