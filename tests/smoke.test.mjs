@@ -150,7 +150,7 @@ before(async () => {
 	await loadPage(PAGE_URL.href);
 	// The data lives inside the page script's function, so a copy of the page hands it out on window.
 	({ value: pageData } = await loadPageCopy(
-		"window.pageData = { NODE_COLORS, EDGE_CATEGORIES, NODES, EDGES, ZONES, JOURNEYS, MERMAID_IDS, REROUTE_ROUNDS };",
+		"window.pageData = { NODE_COLORS, EDGE_CATEGORIES, NODES, EDGES, ZONES, JOURNEYS, MERMAID_IDS, REROUTE_ROUNDS, LANE, MIN_PORT_RUN };",
 		"window.pageData",
 	));
 });
@@ -674,31 +674,14 @@ test("no edge passes under a card other than its own two", async () => {
 	assert.deepEqual([...crossings], []);
 });
 
-// Each corner is drawn as a quarter circle "A r r 0 0 sweep x y" from the point r before the corner to the point r
-// after it. Two corners less than 2r apart overlap, and the path draws a short line backwards between them. A corner
-// shares its y with the arc's start and its x with the arc's end when the path turns from a horizontal run, and the
-// other way round from a vertical run. It turns from a horizontal run exactly when the sweep flag is 1 (clockwise) and
-// the arc's x and y change with the same sign, or the flag is 0 and they change with opposite signs.
+// Two corners less than twice the corner radius apart overlap their arcs, and the path draws a short line backwards
+// between them.
 test("no two neighbouring corners of an edge lie closer than twice the corner radius", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
-	const paths = await evaluate(
-		`[...document.querySelectorAll("#edgesLayer .edge-group")].map((group) => ({ id: group.dataset.id, d: group.querySelector(".edge-path").getAttribute("d") }))`,
-	);
 	const close = [];
-	for (const { id, d } of paths) {
-		const commands = [...d.matchAll(/([MLA])([^MLA]*)/g)].map(([, command, args]) => {
-			const numbers = args.trim().split(/[ ,]+/).map(Number);
-			return { command, numbers, x: numbers[numbers.length - 2], y: numbers[numbers.length - 1] };
-		});
-		const corners = [];
-		let radius = 0;
-		commands.forEach(({ command, numbers, x, y }, i) => {
-			if (command !== "A") return;
-			const start = commands[i - 1];
-			radius = numbers[0];
-			const fromHorizontal = (numbers[4] === 1) === (x - start.x) * (y - start.y) > 0;
-			corners.push(fromHorizontal ? { x, y: start.y } : { x: start.x, y });
-		});
+	for (const { id, d, points } of await edgePolylines()) {
+		const radius = Number(d.match(/A ([\d.]+)/)?.[1]);
+		const corners = points.slice(1, -1);
 		for (let i = 1; i < corners.length; i++) {
 			const gap = Math.hypot(corners[i].x - corners[i - 1].x, corners[i].y - corners[i - 1].y);
 			if (gap < 2 * radius) close.push(`${id} corners ${gap} px apart`);
@@ -707,95 +690,84 @@ test("no two neighbouring corners of an edge lie closer than twice the corner ra
 	assert.deepEqual(close, []);
 });
 
-test("edges between the same two cards draw apart", async () => {
+// Each straight run between two points of portsAndCorners() lies on a lane. The lanes of one street lie LANE apart, the
+// ports on a card side are lanes of its center line, and neighbouring lines keep at least LANE between their lanes. So
+// two parallel runs of two edges that overlap along their axis lie at least LANE apart.
+test("two edges that run side by side lie at least LANE apart", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
-	const edges = await evaluate(`[...document.querySelectorAll("#edgesLayer .edge-group")].map((group) => {
-		const path = group.querySelector(".edge-path");
-		const { x, y } = path.getPointAtLength(path.getTotalLength() / 2);
-		return { id: group.dataset.id, cards: [group.dataset.from, group.dataset.to].sort().join(" "), middle: { x, y } };
-	})`);
-	const together = [];
-	for (const [i, a] of edges.entries()) {
-		for (const b of edges.slice(i + 1)) {
-			const gap = Math.hypot(a.middle.x - b.middle.x, a.middle.y - b.middle.y);
-			if (a.cards === b.cards && gap < 10) together.push(`${a.id} on ${b.id}`);
+	const runs = (await edgePolylines()).flatMap(({ id, points }) =>
+		points.slice(1).map((to, i) => ({ id, from: points[i], to })),
+	);
+	const vertical = (run) => run.from.x === run.to.x;
+	const span = (run, axis) => [run.from[axis], run.to[axis]].sort((p, q) => p - q);
+	const close = new Set();
+	for (const [i, a] of runs.entries()) {
+		for (const b of runs.slice(i + 1)) {
+			if (a.id === b.id || vertical(a) !== vertical(b)) continue;
+			const [along, across] = vertical(a) ? ["y", "x"] : ["x", "y"];
+			const [[aLo, aHi], [bLo, bHi]] = [span(a, along), span(b, along)];
+			const gap = Math.abs(a.from[across] - b.from[across]);
+			if (Math.min(aHi, bHi) > Math.max(aLo, bLo) && gap < pageData.LANE)
+				close.add(`${a.id} with ${b.id} ${gap} px apart`);
 		}
 	}
-	assert.deepEqual(together, []);
+	assert.deepEqual([...close], []);
 });
 
-// Samples each drawn path every 2 px. Two edges that cross stay within 2 px of each other for 2 or 3 samples, so 6
-// samples in a row within 2 px of one other edge mean the two run along the same stretch.
-test("no two edges run along the same stretch", async () => {
-	await click(`.nav-tab[data-view="graph"]`);
-	const edges = await sampleEdgePaths();
-	const bucket = (x, y) => `${Math.floor(x / 4)} ${Math.floor(y / 4)}`;
-	const samplesByBucket = new Map();
-	for (const { id, points } of edges) {
-		for (const { x, y } of points) {
-			const key = bucket(x, y);
-			if (!samplesByBucket.has(key)) samplesByBucket.set(key, []);
-			samplesByBucket.get(key).push({ id, x, y });
-		}
-	}
-	const edgesNear = ({ x, y }, ownId) => {
-		const near = new Set();
-		for (let dx = -1; dx <= 1; dx++) {
-			for (let dy = -1; dy <= 1; dy++) {
-				for (const s of samplesByBucket.get(bucket(x + dx * 4, y + dy * 4)) ?? []) {
-					if (s.id !== ownId && Math.hypot(s.x - x, s.y - y) <= 2) near.add(s.id);
-				}
-			}
-		}
-		return near;
-	};
-	const shared = new Set();
-	for (const { id, points } of edges) {
-		const runs = new Map();
-		for (const point of points) {
-			const near = edgesNear(point, id);
-			for (const other of runs.keys()) if (!near.has(other)) runs.delete(other);
-			for (const other of near) {
-				runs.set(other, (runs.get(other) ?? 0) + 1);
-				if (runs.get(other) >= 6) shared.add([id, other].sort().join(" with "));
-			}
-		}
-	}
-	assert.deepEqual([...shared], []);
-});
-
-// Returns each drawn edge's id, its two cards and the points its path's commands end at, from the first port to the last.
-function edgePolylines() {
-	return evaluate(`[...document.querySelectorAll("#edgesLayer .edge-group")].map((group) => {
-		const d = group.querySelector(".edge-path").getAttribute("d");
-		const points = d.split(/(?=[MLA])/).map((command) => {
-			const numbers = command.match(/-?[0-9.]+/g).map(Number);
-			return { x: numbers[numbers.length - 2], y: numbers[numbers.length - 1] };
-		});
-		return { id: group.dataset.id, from: group.dataset.from, to: group.dataset.to, points };
-	})`);
+// The line through a drawn path's ports and corners, given its `d`: its first port, each corner where the path's two
+// straight runs would meet, and its last port. Each corner is drawn as a quarter circle "A r r 0 0 sweep x y" from the
+// point r before the corner to the point r after it. A corner shares its y with the arc's start and its x with the
+// arc's end when the path turns from a horizontal run, and the other way round from a vertical run. It turns from a
+// horizontal run exactly when the sweep flag is 1 (clockwise) and the arc's x and y change with the same sign, or the
+// flag is 0 and they change with opposite signs.
+function portsAndCorners(d) {
+	const commands = [...d.matchAll(/([MLA])([^MLA]*)/g)].map(([, command, args]) => {
+		const numbers = args.trim().split(/[ ,]+/).map(Number);
+		return { command, numbers, x: numbers[numbers.length - 2], y: numbers[numbers.length - 1] };
+	});
+	const corners = [];
+	commands.forEach(({ command, numbers, x, y }, i) => {
+		if (command !== "A") return;
+		const start = commands[i - 1];
+		const fromHorizontal = (numbers[4] === 1) === (x - start.x) * (y - start.y) > 0;
+		corners.push(fromHorizontal ? { x, y: start.y } : { x: start.x, y });
+	});
+	const [first, last] = [commands[0], commands[commands.length - 1]];
+	return [{ x: first.x, y: first.y }, ...corners, { x: last.x, y: last.y }];
 }
 
-// The points where two polylines cross, with crossings less than 20 px apart counted once. A crossing at a vertex is
-// found on both segments that meet there.
+// Returns each drawn edge's id, its two cards, its path's `d` and the points of portsAndCorners(d).
+async function edgePolylines() {
+	const paths = await evaluate(`[...document.querySelectorAll("#edgesLayer .edge-group")].map((group) => ({
+		id: group.dataset.id,
+		from: group.dataset.from,
+		to: group.dataset.to,
+		d: group.querySelector(".edge-path").getAttribute("d"),
+	}))`);
+	return paths.map((path) => ({ ...path, points: portsAndCorners(path.d) }));
+}
+
+// The points where two polylines cross: where a segment of each passes from one side of a segment of the other to its
+// other side. Two polylines that only touch, at a corner or along a shared stretch, do not cross there.
 function crossingPoints(a, b) {
 	const side = (p, q, r) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
 	const found = [];
 	for (let i = 0; i + 1 < a.length; i++) {
 		for (let j = 0; j + 1 < b.length; j++) {
 			const [p, q, r, s] = [a[i], a[i + 1], b[j], b[j + 1]];
-			if (side(p, q, r) * side(p, q, s) > 0 || side(r, s, p) * side(r, s, q) > 0) continue;
+			if (side(p, q, r) * side(p, q, s) >= 0 || side(r, s, p) * side(r, s, q) >= 0) continue;
 			const t =
 				((r.x - p.x) * (s.y - r.y) - (r.y - p.y) * (s.x - r.x)) /
 				((q.x - p.x) * (s.y - r.y) - (q.y - p.y) * (s.x - r.x));
-			if (Number.isNaN(t)) continue;
-			const point = { x: p.x + t * (q.x - p.x), y: p.y + t * (q.y - p.y) };
-			if (found.every((other) => Math.hypot(other.x - point.x, other.y - point.y) >= 20)) found.push(point);
+			found.push({ x: p.x + t * (q.x - p.x), y: p.y + t * (q.y - p.y) });
 		}
 	}
 	return found;
 }
 
+// The crossings are counted on the lines through each edge's ports and corners. A corner's arc cuts at most
+// CORNER_RADIUS (10 px) into its turn, and no other edge comes within LANE (12 px) of the corner, so the drawn paths
+// cross as often as these lines.
 test("no two edges that share a card cross more than once", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
 	const edges = await edgePolylines();
@@ -891,23 +863,17 @@ test("no edge passes over a zone's title or subtitle", async () => {
 	assert.deepEqual([...over], []);
 });
 
-// The arrowhead sits on the last stretch of the path. A corner right next to the card puts it over the curve, so each
-// edge leaves and enters its cards along a straight line of at least one unit, 30 px.
-test("each edge leaves and enters its cards along a straight line of at least 30 px", async () => {
+// An edge runs straight for at least MIN_PORT_RUN from a card to its first corner and from its last corner to a card, so
+// that the arrowhead sits on a straight run. An edge drawn as one straight run has no corner.
+test("each edge's first and last corner lie at least MIN_PORT_RUN from its card", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
-	const paths = await evaluate(
-		`[...document.querySelectorAll("#edgesLayer .edge-group")].map((group) => ({ id: group.dataset.id, d: group.querySelector(".edge-path").getAttribute("d") }))`,
-	);
+	const distance = (p, q) => Math.hypot(q.x - p.x, q.y - p.y);
 	const short = [];
-	for (const { id, d } of paths) {
-		const commands = [...d.matchAll(/([MLA])([^MLA]*)/g)].map(([, command, args]) => {
-			const [x, y] = args.trim().split(/[ ,]+/).slice(-2).map(Number);
-			return { command, x, y };
-		});
-		const run = (from, to) => (to.command === "L" ? Math.hypot(to.x - from.x, to.y - from.y) : 0);
-		const last = commands.length - 1;
-		if (run(commands[0], commands[1]) < 30) short.push(`${id} leaves`);
-		if (run(commands[last - 1], commands[last]) < 30) short.push(`${id} enters`);
+	for (const { id, points } of await edgePolylines()) {
+		if (points.length < 3) continue;
+		const last = points.length - 1;
+		if (distance(points[0], points[1]) < pageData.MIN_PORT_RUN) short.push(`${id} leaves`);
+		if (distance(points[last - 1], points[last]) < pageData.MIN_PORT_RUN) short.push(`${id} enters`);
 	}
 	assert.deepEqual(short, []);
 });
