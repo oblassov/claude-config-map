@@ -5855,8 +5855,8 @@
 					applyTransform();
 				}
 
-				function centerOnNodes(nodeIds) {
-					if (!nodeIds.length) return;
+				// The smallest rectangle around the cards `nodeIds`, in map pixels.
+				function nodeBounds(nodeIds) {
 					let minX = Infinity,
 						minY = Infinity,
 						maxX = -Infinity,
@@ -5869,16 +5869,42 @@
 						maxX = Math.max(maxX, n.x + n.w);
 						maxY = Math.max(maxY, n.y + n.h);
 					}
+					return { minX, minY, maxX, maxY };
+				}
+
+				const FIT_MARGIN = 24; // screen px around the cards of a fit
+				const FIT_MAX_SCALE = 1.85;
+
+				function centerOnNodes(nodeIds) {
+					if (!nodeIds.length) return;
+					const { minX, minY, maxX, maxY } = nodeBounds(nodeIds);
 					const { width, height } = svg.viewBox.baseVal;
 					const bw = maxX - minX + 260;
 					const bh = maxY - minY + 260;
-					const targetScale = Math.min(1.85, Math.max(0.85, Math.min(width / bw, height / bh)));
+					const targetScale = Math.min(FIT_MAX_SCALE, Math.max(0.85, Math.min(width / bw, height / bh)));
 					const cx = (minX + maxX) / 2;
 					const cy = (minY + maxY) / 2;
 					state.scale = targetScale;
 					state.tx = width / 2 - cx * targetScale;
 					state.ty = height / 2 - cy * targetScale;
 					applyTransform();
+				}
+
+				// The scale and pan that center the cards `nodeIds` in `area`, a screen-px rectangle with the corners (x0, y0) and (x1, y1), with FIT_MARGIN
+				// around them, or null when `area` is not wider and taller than twice FIT_MARGIN. The map is letterboxed
+				// inside the canvas, so a map length of 1 shows as `ctm.a` screen px and the map origin lies at (ctm.e, ctm.f).
+				function fitNodesInArea(nodeIds, area) {
+					const innerWidth = area.x1 - area.x0 - 2 * FIT_MARGIN;
+					const innerHeight = area.y1 - area.y0 - 2 * FIT_MARGIN;
+					if (innerWidth <= 0 || innerHeight <= 0) return null;
+					const { a, e, f } = svg.getScreenCTM();
+					const { minX, minY, maxX, maxY } = nodeBounds(nodeIds);
+					const scale = Math.min(FIT_MAX_SCALE, innerWidth / (a * (maxX - minX)), innerHeight / (a * (maxY - minY)));
+					return {
+						scale,
+						tx: ((area.x0 + area.x1) / 2 - e) / a - ((minX + maxX) / 2) * scale,
+						ty: ((area.y0 + area.y1) / 2 - f) / a - ((minY + maxY) / 2) * scale,
+					};
 				}
 
 				function zoomAt(factor, clientX, clientY) {
@@ -6060,7 +6086,41 @@
 					});
 				}
 
-				function renderJourney(autoFocus = false) {
+				// Fits the current step's cards on the canvas. When a card then lies under the journey dock, the cards go in
+				// the canvas right of the dock or the canvas below it, whichever gives the larger scale. A tie goes to the
+				// right of the dock, and no room on either side keeps the fit of the whole canvas.
+				function fitJourneyStep() {
+					const nodeIds = JOURNEYS[state.journeyIdx].steps[state.stepIdx].nodes;
+					const screenRect = (element) => {
+						const { left, top, right, bottom } = element.getBoundingClientRect();
+						return { x0: left, y0: top, x1: right, y1: bottom };
+					};
+					const canvas = screenRect(svg);
+					const dock = screenRect(journeyDock);
+					const { a, e, f } = svg.getScreenCTM();
+					const bounds = (nodeId, fit) => {
+						const n = nodeMap.get(nodeId);
+						return {
+							x0: a * (fit.scale * n.x + fit.tx) + e,
+							x1: a * (fit.scale * (n.x + n.w) + fit.tx) + e,
+							y0: a * (fit.scale * n.y + fit.ty) + f,
+							y1: a * (fit.scale * (n.y + n.h) + fit.ty) + f,
+						};
+					};
+					let fit = fitNodesInArea(nodeIds, canvas);
+					if (!fit) return;
+					if (nodeIds.some((id) => rectsOverlap(bounds(id, fit), dock))) {
+						const besideDock = [
+							fitNodesInArea(nodeIds, { ...canvas, x0: dock.x1 }),
+							fitNodesInArea(nodeIds, { ...canvas, y0: dock.y1 }),
+						].filter(Boolean);
+						if (besideDock.length) fit = besideDock.reduce((best, next) => (next.scale > best.scale ? next : best));
+					}
+					Object.assign(state, fit);
+					applyTransform();
+				}
+
+				function renderJourney(fit = false) {
 					const j = JOURNEYS[state.journeyIdx];
 					const step = j.steps[state.stepIdx];
 
@@ -6085,32 +6145,29 @@
 						dot.title = `Step ${i + 1}`;
 						dot.addEventListener("click", () => {
 							state.stepIdx = i;
-							renderJourney(false);
+							renderJourney(true);
 						});
 						stepDots.appendChild(dot);
 					});
 
-					if (autoFocus) centerOnNodes(step.nodes);
+					if (fit) fitJourneyStep();
 					updateGraphStyles();
 				}
 
 				prevStepBtn.addEventListener("click", () => {
 					if (state.stepIdx > 0) {
 						state.stepIdx--;
-						renderJourney(false);
+						renderJourney(true);
 					}
 				});
 
 				nextStepBtn.addEventListener("click", () => {
 					const j = JOURNEYS[state.journeyIdx];
 					state.stepIdx = (state.stepIdx + 1) % j.steps.length;
-					renderJourney(false);
+					renderJourney(true);
 				});
 
-				focusStepBtn.addEventListener("click", () => {
-					const step = JOURNEYS[state.journeyIdx].steps[state.stepIdx];
-					centerOnNodes(step.nodes);
-				});
+				focusStepBtn.addEventListener("click", fitJourneyStep);
 
 				window.addEventListener("keydown", (ev) => {
 					if (ev.target.tagName === "INPUT") return;

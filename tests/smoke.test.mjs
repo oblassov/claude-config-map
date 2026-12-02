@@ -150,7 +150,7 @@ before(async () => {
 	await loadPage(PAGE_URL.href);
 	// The data lives inside the page script's function, so a copy of the page hands it out on window.
 	({ value: pageData } = await loadPageCopy(
-		"window.pageData = { NODE_COLORS, EDGE_CATEGORIES, NODES, EDGES, ZONES, JOURNEYS, MERMAID_IDS, REROUTE_ROUNDS, LANE, MIN_PORT_RUN, EDGE_HOVER_GRACE_MS };",
+		"window.pageData = { NODE_COLORS, EDGE_CATEGORIES, NODES, EDGES, ZONES, JOURNEYS, MERMAID_IDS, REROUTE_ROUNDS, LANE, MIN_PORT_RUN, EDGE_HOVER_GRACE_MS, FIT_MARGIN, FIT_MAX_SCALE };",
 		"window.pageData",
 	));
 });
@@ -1952,6 +1952,16 @@ test("with storage writes refused, the switch works and a reload starts in auto"
 	await reloadWithStorageCleared();
 });
 
+// Runs `action` with the window emulated at `width` by `height` px, and then ends the emulation.
+async function atWindowSize(width, height, action) {
+	await devtools.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+	try {
+		await action();
+	} finally {
+		await devtools.send("Emulation.clearDeviceMetricsOverride");
+	}
+}
+
 // The rectangles of the tabs and the theme switch, the top bar's right edge minus its padding-right, and the gap
 // between the tabs and the switch.
 function topbarLayout() {
@@ -1971,16 +1981,10 @@ function topbarLayout() {
 }
 
 test("the theme switch ends the top bar with the tabs just before it, and a click on it moves no tab", async () => {
-	try {
-		// At 600 px the switch wraps onto its own row, at 1024 px the tabs and the switch share the second row, and at
-		// 1600 px the top bar is one row.
-		for (const width of [600, 1024, 1600]) {
-			await devtools.send("Emulation.setDeviceMetricsOverride", {
-				width,
-				height: 900,
-				deviceScaleFactor: 1,
-				mobile: false,
-			});
+	// At 600 px the switch wraps onto its own row, at 1024 px the tabs and the switch share the second row, and at
+	// 1600 px the top bar is one row.
+	for (const width of [600, 1024, 1600]) {
+		await atWindowSize(width, 900, async () => {
 			const layout = await topbarLayout();
 			assert.ok(
 				Math.abs(layout.themeSwitch.right - layout.contentRight) < 0.5,
@@ -1998,11 +2002,256 @@ test("the theme switch ends the top bar with the tabs just before it, and a clic
 				layout.tabs,
 				`at ${width} px a click on the right button moved the tabs`,
 			);
-		}
-	} finally {
-		await devtools.send("Emulation.clearDeviceMetricsOverride");
+		});
 	}
 	await reloadWithStorageCleared();
+});
+
+// The window sizes the journey fit is tested at: the smoke tests' own size, a narrow laptop and a wide screen.
+const JOURNEY_WINDOW_SIZES = [
+	{ width: 780, height: 493 },
+	{ width: 1024, height: 900 },
+	{ width: 1600, height: 900 },
+];
+
+// The step changes the Journey Walkthrough offers, in an order that visits each kind from journey `journey`'s first
+// step: a click on its pill, Next to the last step and on past it (Restart), the arrow keys, Prev and a click on each
+// step dot. Each moment has a `name`, the `step` the change ends on and the `act` that makes it.
+function journeyMoments(journey, stepCount) {
+	const moments = [];
+	const add = (name, step, expression) => moments.push({ name, step, act: () => evaluate(expression) });
+	const pressKey = (key) => `window.dispatchEvent(new KeyboardEvent("keydown", { key: ${JSON.stringify(key)} }))`;
+	add("a click on the journey pill", 0, `document.querySelectorAll("#journeyTabs .journey-pill")[${journey}].click()`);
+	for (let step = 1; step < stepCount; step++) add("Next", step, `document.getElementById("nextStepBtn").click()`);
+	add("Restart", 0, `document.getElementById("nextStepBtn").click()`);
+	add("the ArrowRight key", 1, pressKey("ArrowRight"));
+	add("the ArrowLeft key", 0, pressKey("ArrowLeft"));
+	add("Next", 1, `document.getElementById("nextStepBtn").click()`);
+	add("Prev", 0, `document.getElementById("prevStepBtn").click()`);
+	for (let step = 0; step < stepCount; step++) {
+		add(`the dot of step ${step + 1}`, step, `document.querySelectorAll("#stepDots .step-dot")[${step}].click()`);
+	}
+	return moments;
+}
+
+// The screen rectangles of the canvas, the journey dock and the cards with the ids `nodeIds`, keyed by card id, the
+// width and height of the map's viewBox and the scale of the viewport's transform.
+function journeyGeometry(nodeIds) {
+	return evaluate(`(() => {
+		const rect = (element) => {
+			const { left, top, right, bottom } = element.getBoundingClientRect();
+			return { left, top, right, bottom };
+		};
+		const svg = document.getElementById("graphSvg");
+		const cards = {};
+		for (const id of ${JSON.stringify(nodeIds)}) {
+			cards[id] = rect(document.querySelector('#nodesLayer .node-group[data-id="' + id + '"]'));
+		}
+		return {
+			canvas: rect(svg),
+			dock: rect(document.getElementById("journeyDock")),
+			cards,
+			viewBox: { width: svg.viewBox.baseVal.width, height: svg.viewBox.baseVal.height },
+			scale: Number(document.getElementById("viewport").getAttribute("transform").match(/scale\\(([\\d.]+)\\)/)[1]),
+		};
+	})()`);
+}
+
+// Opens the Journey Walkthrough tab and waits until the canvas stops changing size. The inspector drawer changes its
+// width over 0.2 s after the window resizes, and the canvas follows it.
+async function openJourneyTabOnSettledCanvas() {
+	await click(`.nav-tab[data-view="journey"]`);
+	const canvasSize = () =>
+		evaluate(
+			`(() => { const { width, height } = document.getElementById("graphSvg").getBoundingClientRect(); return width + "x" + height; })()`,
+		);
+	let size = await canvasSize();
+	for (let settled = 0; settled < 100; settled += 5) {
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		const next = await canvasSize();
+		if (next === size) return;
+		size = next;
+	}
+	assert.fail(`the canvas kept changing size, now ${size}`);
+}
+
+// Runs every journey's moments at each of the window `sizes`, and calls `check` after each with the
+// journey and step indexes, a description of the moment and the geometry of the step's cards.
+async function checkJourneyMoments(sizes, check) {
+	for (const { width, height } of sizes) {
+		await atWindowSize(width, height, async () => {
+			await openJourneyTabOnSettledCanvas();
+			for (const [journey, { steps }] of pageData.JOURNEYS.entries()) {
+				for (const moment of journeyMoments(journey, steps.length)) {
+					await moment.act();
+					const description = `journey ${journey} at ${width} x ${height}, after ${moment.name} to step ${moment.step + 1}`;
+					await check({
+						journey,
+						step: moment.step,
+						description,
+						geometry: await journeyGeometry(steps[moment.step].nodes),
+					});
+				}
+			}
+		});
+	}
+}
+
+test("after each journey step change every highlighted card lies inside the canvas", async () => {
+	await checkJourneyMoments(JOURNEY_WINDOW_SIZES, ({ description, geometry: { canvas, cards } }) => {
+		for (const [id, card] of Object.entries(cards)) {
+			assert.ok(
+				card.left >= canvas.left - 0.5 &&
+					card.right <= canvas.right + 0.5 &&
+					card.top >= canvas.top - 0.5 &&
+					card.bottom <= canvas.bottom + 0.5,
+				`${description}: card ${id} at ${JSON.stringify(card)} is not inside the canvas ${JSON.stringify(canvas)}`,
+			);
+		}
+	});
+	await showGraphWithNothingSelected();
+});
+
+// The geometry of the step's cards `nodeIds` as the fit puts them on the whole canvas: it hides the dock, clicks the
+// dot of the current step `step` to fit again, and shows the dock.
+async function geometryWithDockHidden(step, nodeIds) {
+	await evaluate(`document.getElementById("journeyDock").classList.remove("visible")`);
+	await evaluate(`document.querySelectorAll("#stepDots .step-dot")[${step}].click()`);
+	const geometry = await journeyGeometry(nodeIds);
+	await evaluate(`document.getElementById("journeyDock").classList.add("visible")`);
+	return geometry;
+}
+
+function overlap(a, b) {
+	return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+}
+
+test("a journey step change leaves no card under the dock where the whole-canvas fit puts one", async () => {
+	await checkJourneyMoments(JOURNEY_WINDOW_SIZES, async ({ journey, step, description, geometry }) => {
+		const nodeIds = pageData.JOURNEYS[journey].steps[step].nodes;
+		const whole = await geometryWithDockHidden(step, nodeIds);
+		const dock = geometry.dock;
+		if (!Object.values(whole.cards).some((card) => overlap(card, dock))) return;
+		const covered = Object.entries(geometry.cards).filter(([, card]) => overlap(card, dock));
+		assert.deepEqual(
+			covered.map(([id]) => id),
+			[],
+			`${description}: these cards lie under the dock ${JSON.stringify(dock)}`,
+		);
+	});
+	await showGraphWithNothingSelected();
+});
+
+test("where the window leaves no room beside the dock, a journey step change fits the whole canvas and reports no error", async () => {
+	await assertNoErrorsDuring(() =>
+		checkJourneyMoments([{ width: 480, height: 493 }], async ({ journey, step, description, geometry }) => {
+			const whole = await geometryWithDockHidden(step, pageData.JOURNEYS[journey].steps[step].nodes);
+			for (const [id, card] of Object.entries(geometry.cards)) {
+				for (const side of ["left", "top", "right", "bottom"]) {
+					assert.ok(
+						Math.abs(card[side] - whole.cards[id][side]) < 0.5,
+						`${description}: the ${side} of card ${id} is ${card[side]}, not ${whole.cards[id][side]}`,
+					);
+				}
+			}
+		}),
+	);
+	await showGraphWithNothingSelected();
+});
+
+test("the Focus button returns the cards of a journey step to where the step change put them", async () => {
+	const nodeIds = pageData.JOURNEYS[0].steps[1].nodes;
+	for (const { width, height } of JOURNEY_WINDOW_SIZES) {
+		await atWindowSize(width, height, async () => {
+			await openJourneyTabOnSettledCanvas();
+			await click(`#stepDots .step-dot:nth-child(2)`);
+			const fitted = await journeyGeometry(nodeIds);
+			await click("#zoomInBtn");
+			assert.notDeepEqual((await journeyGeometry(nodeIds)).cards, fitted.cards, "the zoom button moved no card");
+			await click("#focusStepBtn");
+			assert.deepEqual((await journeyGeometry(nodeIds)).cards, fitted.cards, `at ${width} x ${height}`);
+		});
+	}
+	await showGraphWithNothingSelected();
+});
+
+test("opening the Journey Walkthrough tab leaves the view where it was", async () => {
+	await showGraphWithNothingSelected();
+	await click("#zoomInBtn");
+	const transform = await evaluate(`document.getElementById("viewport").getAttribute("transform")`);
+	await click(`.nav-tab[data-view="journey"]`);
+	assert.equal(await evaluate(`document.getElementById("viewport").getAttribute("transform")`), transform);
+	await showGraphWithNothingSelected();
+});
+
+// The fit the Journey Walkthrough must give the cards of one step, worked out from the spec alone. `geometry` is a
+// journeyGeometry() result and `nodes` the step's cards with their map position and size. The fit is `scale` and the
+// `area` it centers the cards in: the whole canvas, or the larger-scale one of the rectangles right of and below the
+// dock when a card of the whole-canvas fit meets the dock, and a tie goes to the right.
+function expectedJourneyFit({ canvas, dock, viewBox }, nodes) {
+	const { FIT_MARGIN, FIT_MAX_SCALE } = pageData;
+	// The map is letterboxed in the canvas, so one map pixel shows as `pixel` screen px.
+	const pixel = Math.min((canvas.right - canvas.left) / viewBox.width, (canvas.bottom - canvas.top) / viewBox.height);
+	const minX = Math.min(...nodes.map((n) => n.x));
+	const maxX = Math.max(...nodes.map((n) => n.x + n.w));
+	const minY = Math.min(...nodes.map((n) => n.y));
+	const maxY = Math.max(...nodes.map((n) => n.y + n.h));
+	const fitIn = (area) => {
+		const width = area.right - area.left - 2 * FIT_MARGIN;
+		const height = area.bottom - area.top - 2 * FIT_MARGIN;
+		if (width <= 0 || height <= 0) return null;
+		const scale = Math.min(FIT_MAX_SCALE, width / (pixel * (maxX - minX)), height / (pixel * (maxY - minY)));
+		return { scale, area, centerX: (area.left + area.right) / 2, centerY: (area.top + area.bottom) / 2 };
+	};
+	const whole = fitIn(canvas);
+	const underDock = nodes.some((n) => {
+		const left = whole.centerX + pixel * whole.scale * (n.x - (minX + maxX) / 2);
+		const top = whole.centerY + pixel * whole.scale * (n.y - (minY + maxY) / 2);
+		const right = left + pixel * whole.scale * n.w;
+		const bottom = top + pixel * whole.scale * n.h;
+		return left < dock.right && dock.left < right && top < dock.bottom && dock.top < bottom;
+	});
+	if (!underDock) return { ...whole, kind: "whole canvas" };
+	const right = fitIn({ ...canvas, left: dock.right });
+	const below = fitIn({ ...canvas, top: dock.bottom });
+	if (right && (!below || right.scale >= below.scale)) {
+		return { ...right, kind: below && right.scale === below.scale ? "tie, so right of the dock" : "right of the dock" };
+	}
+	return below ? { ...below, kind: "below the dock" } : { ...whole, kind: "whole canvas" };
+}
+
+test("a journey step change fits the cards in the larger of the rectangles right of and below the dock, a tie goes right, and no fit passes the scale cap", async () => {
+	const kinds = new Set();
+	const capped = new Set();
+	// 780 x 493 leaves room only right of the dock, 600 x 900 favors the rectangle below it and 780 x 800 leaves both
+	// rectangles room for a small step, which both cap.
+	const sizes = [...JOURNEY_WINDOW_SIZES, { width: 600, height: 900 }, { width: 780, height: 800 }];
+	await checkJourneyMoments(sizes, ({ journey, step, description, geometry }) => {
+		const nodes = pageData.JOURNEYS[journey].steps[step].nodes.map((id) => pageData.NODES.find((n) => n.id === id));
+		const expected = expectedJourneyFit(geometry, nodes);
+		kinds.add(expected.kind);
+		if (expected.scale === pageData.FIT_MAX_SCALE) capped.add(expected.kind);
+		assert.ok(
+			Math.abs(geometry.scale - expected.scale) <= 0.0005 * expected.scale + 0.00005,
+			`${description}: the scale is ${geometry.scale}, not ${expected.scale} (${expected.kind})`,
+		);
+		const cards = Object.values(geometry.cards);
+		const center = {
+			x: (Math.min(...cards.map((c) => c.left)) + Math.max(...cards.map((c) => c.right))) / 2,
+			y: (Math.min(...cards.map((c) => c.top)) + Math.max(...cards.map((c) => c.bottom))) / 2,
+		};
+		assert.ok(
+			Math.abs(center.x - expected.centerX) < 1 && Math.abs(center.y - expected.centerY) < 1,
+			`${description}: the cards are centered at ${center.x}, ${center.y}, not at ${expected.centerX}, ${expected.centerY} (${expected.kind})`,
+		);
+	});
+	assert.deepEqual(
+		[...kinds].sort(),
+		["below the dock", "right of the dock", "tie, so right of the dock", "whole canvas"],
+		"the window sizes left a kind of fit untested",
+	);
+	assert.ok(capped.size > 0, "no step reached the scale cap");
+	await showGraphWithNothingSelected();
 });
 
 // Chromium resets ScriptDuration, in seconds, on each navigation, so after each load it holds that load's script time.
