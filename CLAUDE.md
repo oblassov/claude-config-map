@@ -50,10 +50,11 @@ searching for its banner. All views render from the data in sections 1 and 2:
 
 - `NODE_COLORS`: one `{ dark, light }` pair of colors per node `type` (workflow, utility, gate, artifact, safety,
   config), one color for each theme. It is the only place with the node colors. Right after defining `NODE_COLORS`, the
-  script resolves the theme from the theme setting, where auto follows `prefers-color-scheme`, sets `data-theme` on the
-  root element and writes that theme's colors onto it as the CSS variables `--c-*`. It writes them again when the theme
-  switch changes the setting or the system setting changes. The setting starts at auto on every load. The CSS reads
-  them with `var()` and `color-mix()`. Do not write them again in the CSS.
+  script reads the theme setting from `localStorage` and starts in auto when nothing valid is stored. It resolves the
+  theme from the setting, where auto follows `prefers-color-scheme`, sets `data-theme` on the root element and writes
+  that theme's colors onto it as the CSS variables `--c-*`. It writes them again when the theme switch changes the
+  setting or the system setting changes. The CSS reads them with `var()` and `color-mix()`. Do not write them again in
+  the CSS.
 - `EDGE_CATEGORIES`: the six categories (flow, io, make, gate, safety, install). The filter pills are built
   from this object. Each color is the variable of a `NODE_COLORS` entry, such as `var(--c-workflow)`.
 - A literal color appears only in a custom property on `:root` or `:root[data-theme="light"]`. Every other rule,

@@ -1575,7 +1575,32 @@
 				const systemPrefersLight = matchMedia("(prefers-color-scheme: light)");
 				const themeAutoBtn = document.getElementById("themeAutoBtn");
 				const themeToggleBtn = document.getElementById("themeToggleBtn");
-				let themeSetting = "auto";
+				const THEME_SETTING_KEY = "claude-config-workflow-diagram:theme-setting";
+				let themeSetting = readThemeSetting();
+
+				// The stored theme setting, or auto when nothing valid is stored or the browser refuses storage. A refusal
+				// writes one warning, not an error, because a browser setting is not a data error.
+				function readThemeSetting() {
+					try {
+						const stored = localStorage.getItem(THEME_SETTING_KEY);
+						return stored === "light" || stored === "dark" ? stored : "auto";
+					} catch (error) {
+						console.warn(`The page could not read the theme setting from localStorage: ${error.message}`);
+						return "auto";
+					}
+				}
+
+				// Sets the theme setting, stores it for the next load and applies it. When the browser refuses the write,
+				// the setting stays in memory and the switch works until the page reloads.
+				function chooseThemeSetting(setting) {
+					themeSetting = setting;
+					try {
+						localStorage.setItem(THEME_SETTING_KEY, setting);
+					} catch (error) {
+						console.warn(`The page could not write the theme setting to localStorage: ${error.message}`);
+					}
+					applyTheme();
+				}
 
 				// The theme switch's right button while each theme is in effect: its icon, its aria-label and its title.
 				// The icons are SVG, because the text glyphs fall back to other fonts and make the top bar taller.
@@ -1627,13 +1652,11 @@
 				systemPrefersLight.addEventListener("change", applyTheme);
 
 				themeAutoBtn.addEventListener("click", () => {
-					themeSetting = "auto";
-					applyTheme();
+					chooseThemeSetting("auto");
 				});
 
 				themeToggleBtn.addEventListener("click", () => {
-					themeSetting = themeInEffect() === "light" ? "dark" : "light";
-					applyTheme();
+					chooseThemeSetting(themeInEffect() === "light" ? "dark" : "light");
 				});
 
 				// The color of a node type, as the CSS variable applyTheme() writes, so that the page paints no hex value.

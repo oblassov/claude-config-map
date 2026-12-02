@@ -1756,6 +1756,12 @@ function lightThemeColors() {
 	return expectedThemeColors("light", "#fafafb", "#2c3659");
 }
 
+// Storage persists across loads in the test profile, so a test that sets the theme setting ends by removing the key.
+async function reloadWithStorageCleared() {
+	await evaluate(`localStorage.removeItem("claude-config-workflow-diagram:theme-setting")`);
+	await loadPage(PAGE_URL.href);
+}
+
 test("the theme switch shows auto pressed and the system's theme on every tab", async () => {
 	await withColorScheme("dark", async () => {
 		await loadPage(PAGE_URL.href);
@@ -1769,7 +1775,7 @@ test("the theme switch shows auto pressed and the system's theme on every tab", 
 			assert.deepEqual(await themeSwitch(), expectedThemeSwitch(true, "dark"), `the theme switch on the ${view} tab`);
 		}
 	});
-	await loadPage(PAGE_URL.href);
+	await reloadWithStorageCleared();
 });
 
 test("the right button switches between light and dark, and Auto goes back to the system's theme", async () => {
@@ -1786,7 +1792,7 @@ test("the right button switches between light and dark, and Auto goes back to th
 			assert.deepEqual(await themeColors(), colors, `the colors after a click on ${button}`);
 		}
 	});
-	await loadPage(PAGE_URL.href);
+	await reloadWithStorageCleared();
 });
 
 test("the setting light or dark keeps its theme and its pressed right button when the system setting changes", async () => {
@@ -1803,7 +1809,7 @@ test("the setting light or dark keeps its theme and its pressed right button whe
 		assert.deepEqual(await themeSwitch(), expectedThemeSwitch(false, "dark"));
 		assert.deepEqual(await themeColors(), darkThemeColors());
 	});
-	await loadPage(PAGE_URL.href);
+	await reloadWithStorageCleared();
 });
 
 test("in auto, the right button's icon and aria-label follow a change of the system setting", async () => {
@@ -1814,7 +1820,126 @@ test("in auto, the right button's icon and aria-label follow a change of the sys
 		assert.deepEqual(await themeSwitch(), expectedThemeSwitch(true, "light"));
 		assert.deepEqual(await themeColors(), lightThemeColors());
 	});
-	await loadPage(PAGE_URL.href);
+	await reloadWithStorageCleared();
+});
+
+test("a setting chosen on the theme switch survives a reload", async () => {
+	await withColorScheme("dark", async () => {
+		await loadPage(PAGE_URL.href);
+		await click("#themeToggleBtn");
+		await loadPage(PAGE_URL.href);
+		assert.deepEqual(await themeSwitch(), expectedThemeSwitch(false, "light"), "light did not survive the reload");
+		assert.deepEqual(await themeColors(), lightThemeColors());
+		await click("#themeAutoBtn");
+		await loadPage(PAGE_URL.href);
+		assert.deepEqual(await themeSwitch(), expectedThemeSwitch(true, "dark"), "auto did not survive the reload");
+		assert.deepEqual(await themeColors(), darkThemeColors());
+	});
+	await reloadWithStorageCleared();
+});
+
+// Runs `action` with the JavaScript statements `source` run before the page's own script on each load, then removes
+// them and reloads the page, so that the page left behind has run none of them.
+async function withScriptBeforePage(source, action) {
+	const { identifier } = await devtools.send("Page.addScriptToEvaluateOnNewDocument", { source });
+	try {
+		await action();
+	} finally {
+		await devtools.send("Page.removeScriptToEvaluateOnNewDocument", { identifier });
+		await loadPage(PAGE_URL.href);
+	}
+}
+
+// The messages of the console.warn calls the page writes during `action`.
+async function warningsDuring(action) {
+	const warnings = [];
+	const stopListening = devtools.on((msg) => {
+		if (msg.method === "Runtime.consoleAPICalled" && msg.params.type === "warning") {
+			warnings.push(msg.params.args.map((arg) => arg.value ?? arg.description).join(" "));
+		}
+	});
+	try {
+		await action();
+	} finally {
+		stopListening();
+	}
+	return warnings;
+}
+
+test("a stored setting is in effect at the first frame", async () => {
+	await withColorScheme("light", async () => {
+		await loadPage(PAGE_URL.href);
+		await evaluate(`localStorage.setItem("claude-config-workflow-diagram:theme-setting", "dark")`);
+		await withScriptBeforePage(
+			`window.themeAtFirstFrame = new Promise((resolve) =>
+				requestAnimationFrame(() => resolve(document.documentElement.dataset.theme)),
+			);`,
+			async () => {
+				await loadPage(PAGE_URL.href);
+				assert.equal(await evaluate(`window.themeAtFirstFrame`), "dark");
+			},
+		);
+	});
+	await reloadWithStorageCleared();
+});
+
+test("a stored value that is not a setting starts the page in auto", async () => {
+	await withColorScheme("dark", async () => {
+		await loadPage(PAGE_URL.href);
+		await evaluate(`localStorage.setItem("claude-config-workflow-diagram:theme-setting", "sepia")`);
+		await assertNoErrorsDuring(() => loadPage(PAGE_URL.href));
+		assert.deepEqual(await themeSwitch(), expectedThemeSwitch(true, "dark"));
+		assert.deepEqual(await themeColors(), darkThemeColors());
+	});
+	await reloadWithStorageCleared();
+});
+
+test("with storage refused, the page starts in auto, the switch works until reload, and the page reports no error", async () => {
+	await withColorScheme("dark", async () => {
+		await withScriptBeforePage(
+			`Object.defineProperty(window, "localStorage", {
+				get() {
+					throw new DOMException("The operation is insecure.", "SecurityError");
+				},
+			});`,
+			async () => {
+				const warnings = await warningsDuring(() =>
+					assertNoErrorsDuring(async () => {
+						await loadPage(PAGE_URL.href);
+						assert.deepEqual(await themeSwitch(), expectedThemeSwitch(true, "dark"), "the page did not start in auto");
+						await click("#themeToggleBtn");
+					}),
+				);
+				assert.deepEqual(await themeSwitch(), expectedThemeSwitch(false, "light"));
+				assert.deepEqual(await themeColors(), lightThemeColors());
+				assert.equal(warnings.length, 2, `expected a warning for the read and one for the write, got: ${warnings}`);
+				assert.match(warnings[0], /read.*The operation is insecure\./);
+				assert.match(warnings[1], /write.*The operation is insecure\./);
+			},
+		);
+	});
+	await reloadWithStorageCleared();
+});
+
+test("with storage writes refused, the switch works and a reload starts in auto", async () => {
+	await withColorScheme("dark", async () => {
+		await withScriptBeforePage(
+			`Storage.prototype.setItem = function () {
+				throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
+			};`,
+			async () => {
+				await loadPage(PAGE_URL.href);
+				const warnings = await warningsDuring(() => assertNoErrorsDuring(() => click("#themeToggleBtn")));
+				assert.deepEqual(await themeSwitch(), expectedThemeSwitch(false, "light"));
+				assert.deepEqual(await themeColors(), lightThemeColors());
+				assert.equal(warnings.length, 1, `expected one warning for the write, got: ${warnings}`);
+				assert.match(warnings[0], /write.*The quota has been exceeded\./);
+				await loadPage(PAGE_URL.href);
+				assert.deepEqual(await themeSwitch(), expectedThemeSwitch(true, "dark"), "the reload did not start in auto");
+			},
+		);
+	});
+	await reloadWithStorageCleared();
 });
 
 // The rectangles of the tabs and the theme switch, the top bar's right edge minus its padding-right, and the gap
@@ -1867,7 +1992,7 @@ test("the theme switch ends the top bar with the tabs just before it, and a clic
 	} finally {
 		await devtools.send("Emulation.clearDeviceMetricsOverride");
 	}
-	await loadPage(PAGE_URL.href);
+	await reloadWithStorageCleared();
 });
 
 // Chromium resets ScriptDuration, in seconds, on each navigation, so after each load it holds that load's script time.
