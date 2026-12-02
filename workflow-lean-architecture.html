@@ -5395,7 +5395,6 @@
 					const focusEdges = focus?.edges;
 
 					const edgeEls = edgesLayer.querySelectorAll(".edge-group");
-					const raiseEdges = [];
 					for (const el of edgeEls) {
 						const id = el.dataset.id;
 						const cat = el.dataset.cat;
@@ -5412,7 +5411,6 @@
 						if (focusEdges) {
 							if (focusEdges.has(id)) {
 								el.classList.add(isJourney ? "journey-active" : "highlighted");
-								raiseEdges.push(el);
 							} else {
 								el.classList.add("dimmed");
 							}
@@ -5421,7 +5419,6 @@
 							labelEl.classList.toggle(cls, el.classList.contains(cls));
 						}
 					}
-					for (const el of raiseEdges) edgesLayer.appendChild(el);
 
 					const nodeEls = nodesLayer.querySelectorAll(".node-group");
 					for (const el of nodeEls) {
