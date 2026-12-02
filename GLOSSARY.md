@@ -131,3 +131,10 @@ ordered list of **Step**s.
 ## Step
 
 One stage of a **Journey**: a `tag`, `title`, `desc`, `guardrail`, and the node ids and edge ids it highlights.
+
+## Journey dock
+
+The panel at the top left of the canvas in the "Journey Walkthrough" tab, with the **Step**'s title and text and the Prev,
+Next and Focus buttons. It covers part of the canvas.
+
+- **Avoid:** "panel", and "card", which names a **Node**'s box (the CSS class is `journey-dock`).
