@@ -56,7 +56,7 @@ The set of page colors in effect: light or dark. The **Theme setting** decides w
 
 ## Theme setting
 
-The reader's choice on the theme button: auto, light or dark. Auto follows the system's light or dark setting, which
+The reader's choice on the theme switch: auto, light or dark. Auto follows the system's light or dark setting, which
 CSS reads as `prefers-color-scheme`.
 
 - **Not to be confused with:** **Theme**, the colors in effect. The setting auto shows a light or a dark theme.

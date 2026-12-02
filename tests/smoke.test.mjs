@@ -1707,6 +1707,169 @@ test("the page switches from the dark to the light theme without a reload when t
 	});
 });
 
+// Emulates the system's color scheme `scheme` and waits until the page's own change listener has run. A media query
+// list fires change in the order the lists were created, so the page's list, made at load, fires before the one made
+// here.
+async function changeColorSchemeAfterLoad(scheme) {
+	await evaluate(`window.schemeChanged = new Promise((resolve) =>
+		matchMedia("(prefers-color-scheme: light)").addEventListener("change", resolve, { once: true }),
+	); undefined`);
+	await emulateColorScheme(scheme);
+	await evaluate(`window.schemeChanged.then(() => undefined)`);
+}
+
+// The theme switch as the reader sees it: whether each of its two buttons is highlighted and pressed, its title, and
+// the right button's aria-label and icon: "sun", "moon" or "none".
+function themeSwitch() {
+	return evaluate(`(() => {
+		const option = (id) => {
+			const button = document.getElementById(id);
+			return { active: button.classList.contains("active"), pressed: button.getAttribute("aria-pressed"), title: button.title };
+		};
+		const right = document.getElementById("themeToggleBtn");
+		return {
+			auto: option("themeAutoBtn"),
+			right: { ...option("themeToggleBtn"), label: right.getAttribute("aria-label"), icon: right.querySelector("svg.theme-icon circle") ? "sun" : right.querySelector("svg.theme-icon path") ? "moon" : "none" },
+		};
+	})()`);
+}
+
+// The right button's aria-label, title and icon while each theme is in effect.
+const THEME_SWITCH_RIGHT = {
+	light: { label: "Light theme", title: "Switch to the dark theme", icon: "sun" },
+	dark: { label: "Dark theme", title: "Switch to the light theme", icon: "moon" },
+};
+
+// The theme switch with Auto pressed or the right button pressed, while the theme `theme` is in effect.
+function expectedThemeSwitch(autoPressed, theme) {
+	return {
+		auto: { active: autoPressed, pressed: String(autoPressed), title: "Follow the system's light or dark setting" },
+		right: { active: !autoPressed, pressed: String(!autoPressed), ...THEME_SWITCH_RIGHT[theme] },
+	};
+}
+
+function darkThemeColors() {
+	return expectedThemeColors("dark", "#0d1117", "#e6edf3");
+}
+
+function lightThemeColors() {
+	return expectedThemeColors("light", "#fafafb", "#2c3659");
+}
+
+test("the theme switch shows auto pressed and the system's theme on every tab", async () => {
+	await withColorScheme("dark", async () => {
+		await loadPage(PAGE_URL.href);
+		const views = await evaluate(`[...document.querySelectorAll(".nav-tab")].map((tab) => tab.dataset.view)`);
+		for (const view of views) {
+			await click(`.nav-tab[data-view="${view}"]`);
+			assert.ok(
+				await evaluate(`document.querySelector(".theme-switch")?.getClientRects().length > 0`),
+				`the theme switch is not rendered on the ${view} tab`,
+			);
+			assert.deepEqual(await themeSwitch(), expectedThemeSwitch(true, "dark"), `the theme switch on the ${view} tab`);
+		}
+	});
+	await loadPage(PAGE_URL.href);
+});
+
+test("the right button switches between light and dark, and Auto goes back to the system's theme", async () => {
+	await withColorScheme("dark", async () => {
+		await loadPage(PAGE_URL.href);
+		for (const [button, autoPressed, theme, colors] of [
+			["#themeToggleBtn", false, "light", lightThemeColors()],
+			["#themeToggleBtn", false, "dark", darkThemeColors()],
+			["#themeAutoBtn", true, "dark", darkThemeColors()],
+			["#themeAutoBtn", true, "dark", darkThemeColors()],
+		]) {
+			await click(button);
+			assert.deepEqual(await themeSwitch(), expectedThemeSwitch(autoPressed, theme), `after a click on ${button}`);
+			assert.deepEqual(await themeColors(), colors, `the colors after a click on ${button}`);
+		}
+	});
+	await loadPage(PAGE_URL.href);
+});
+
+test("the setting light or dark keeps its theme and its pressed right button when the system setting changes", async () => {
+	await withColorScheme("light", async () => {
+		await loadPage(PAGE_URL.href);
+		await click("#themeToggleBtn");
+		await click("#themeToggleBtn");
+		assert.deepEqual(await themeSwitch(), expectedThemeSwitch(false, "light"), "two clicks did not set light");
+		await changeColorSchemeAfterLoad("dark");
+		assert.deepEqual(await themeSwitch(), expectedThemeSwitch(false, "light"));
+		assert.deepEqual(await themeColors(), lightThemeColors());
+		await click("#themeToggleBtn");
+		await changeColorSchemeAfterLoad("light");
+		assert.deepEqual(await themeSwitch(), expectedThemeSwitch(false, "dark"));
+		assert.deepEqual(await themeColors(), darkThemeColors());
+	});
+	await loadPage(PAGE_URL.href);
+});
+
+test("in auto, the right button's icon and aria-label follow a change of the system setting", async () => {
+	await withColorScheme("dark", async () => {
+		await loadPage(PAGE_URL.href);
+		assert.deepEqual(await themeSwitch(), expectedThemeSwitch(true, "dark"), "the page did not start in auto and dark");
+		await changeColorSchemeAfterLoad("light");
+		assert.deepEqual(await themeSwitch(), expectedThemeSwitch(true, "light"));
+		assert.deepEqual(await themeColors(), lightThemeColors());
+	});
+	await loadPage(PAGE_URL.href);
+});
+
+// The rectangles of the tabs and the theme switch, the top bar's right edge minus its padding-right, and the gap
+// between the tabs and the switch.
+function topbarLayout() {
+	return evaluate(`(() => {
+		const rect = (selector) => {
+			const { left, top, right, bottom } = document.querySelector(selector).getBoundingClientRect();
+			return { left, top, right, bottom };
+		};
+		const topbar = document.querySelector(".topbar");
+		return {
+			contentRight: topbar.getBoundingClientRect().right - parseFloat(getComputedStyle(topbar).paddingRight),
+			gap: parseFloat(getComputedStyle(document.querySelector(".topbar-end")).columnGap),
+			tabs: rect(".nav-tabs"),
+			themeSwitch: rect(".theme-switch"),
+		};
+	})()`);
+}
+
+test("the theme switch ends the top bar with the tabs just before it, and a click on it moves no tab", async () => {
+	try {
+		// At 600 px the switch wraps onto its own row, at 1024 px the tabs and the switch share the second row, and at
+		// 1600 px the top bar is one row.
+		for (const width of [600, 1024, 1600]) {
+			await devtools.send("Emulation.setDeviceMetricsOverride", {
+				width,
+				height: 900,
+				deviceScaleFactor: 1,
+				mobile: false,
+			});
+			const layout = await topbarLayout();
+			assert.ok(
+				Math.abs(layout.themeSwitch.right - layout.contentRight) < 0.5,
+				`at ${width} px the switch ends at ${layout.themeSwitch.right}, not at the top bar's edge ${layout.contentRight}`,
+			);
+			assert.ok(
+				[layout.contentRight, layout.themeSwitch.left - layout.gap].some(
+					(edge) => Math.abs(layout.tabs.right - edge) < 0.5,
+				),
+				`at ${width} px the tabs end at ${layout.tabs.right}, neither at the top bar's edge ${layout.contentRight} nor one gap before the switch at ${layout.themeSwitch.left}`,
+			);
+			await click("#themeToggleBtn");
+			assert.deepEqual(
+				(await topbarLayout()).tabs,
+				layout.tabs,
+				`at ${width} px a click on the right button moved the tabs`,
+			);
+		}
+	} finally {
+		await devtools.send("Emulation.clearDeviceMetricsOverride");
+	}
+	await loadPage(PAGE_URL.href);
+});
+
 // Chromium resets ScriptDuration, in seconds, on each navigation, so after each load it holds that load's script time.
 test("the median page-script time over 7 reloads is at most 500 ms", async () => {
 	await devtools.send("Performance.enable");
