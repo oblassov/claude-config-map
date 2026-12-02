@@ -1181,7 +1181,8 @@ test("hovering an edge shows only its label, and leaving hides it", async () => 
 // Synthetic mouseenter events cannot show a stuck highlight, so the test moves the real pointer. For each edge it makes
 // two moves from a point of the edge's hit path off its label: one straight to empty canvas, which checks the edge's
 // leave, and one onto its label and then to empty canvas, which checks the label's leave. Each move alone would pass
-// with the other leave broken.
+// with the other leave broken. The zoom buttons may cover a whole label. The test then skips that label's move, and it
+// fails when no label gets the move, so that it cannot pass without checking a label's leave.
 test("an edge highlight clears when the pointer leaves the edge or its label, on every edge", async () => {
 	await showGraphWithNothingSelected();
 	// In the narrow test window a selection opens the inspector over the canvas, and Escape leaves it open.
@@ -1217,6 +1218,7 @@ test("an edge highlight clears when the pointer leaves the edge or its label, on
 	assert.ok(empty, "the canvas has a point with no edge, label or card");
 
 	const faults = [];
+	let labelMoves = 0;
 	const highlightedOrDimmed = `document.querySelectorAll("#graphSvg .edge-group.highlighted, #graphSvg .node-group.dimmed").length`;
 	// Moves the pointer onto the edge, then through its label when `throughLabel` is set, to empty canvas, and returns
 	// false when the highlight or the dimmed cards stay after the grace time.
@@ -1225,19 +1227,26 @@ test("an edge highlight clears when the pointer leaves the edge or its label, on
 		const highlighted = `document.querySelector('#edgesLayer .edge-group[data-id="${id}"]').classList.contains("highlighted")`;
 		if (!(await valueAfterSettling(highlighted, true))) faults.push(`${id}: hovering it does not highlight it`);
 		if (throughLabel) {
-			// The highlighted label takes the pointer, but a canvas control may cover part of it.
+			// The highlighted label takes the pointer, but a canvas control may cover part or all of it.
 			const onLabel = await evaluate(`(() => {
 				const group = document.querySelector('#edgeLabelsLayer .edge-label-group[data-id="${id}"]');
 				const box = group.querySelector(".edge-label-bg").getBoundingClientRect();
+				let allUnderControls = true;
 				for (let y = Math.ceil(box.top); y <= box.bottom; y++) {
 					for (let x = Math.ceil(box.left); x <= box.right; x++) {
-						if (document.elementFromPoint(x, y)?.closest(".edge-label-group") === group) return { x, y };
+						const found = document.elementFromPoint(x, y);
+						if (found?.closest(".edge-label-group") === group) return { x, y };
+						if (!found?.closest(".canvas-controls")) allUnderControls = false;
 					}
 				}
-				return null;
+				return allUnderControls ? "covered" : null;
 			})()`);
-			if (onLabel) await mouse("mouseMoved", onLabel);
-			else faults.push(`${id}: its label is not under the pointer`);
+			if (onLabel === "covered") {
+				// The zoom buttons hide the whole label, so only the move to empty canvas remains.
+			} else if (onLabel) {
+				await mouse("mouseMoved", onLabel);
+				labelMoves++;
+			} else faults.push(`${id}: its label is not under the pointer`);
 		}
 		await mouse("mouseMoved", empty);
 		await new Promise((resolve) => setTimeout(resolve, pageData.EDGE_HOVER_GRACE_MS));
@@ -1260,6 +1269,7 @@ test("an edge highlight clears when the pointer leaves the edge or its label, on
 	} finally {
 		await mouse("mouseMoved", { x: 1, y: 1 });
 	}
+	if (labelMoves === 0) faults.push("the pointer reached no label");
 	assert.deepEqual(faults, []);
 });
 
