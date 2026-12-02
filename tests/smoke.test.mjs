@@ -371,7 +371,7 @@ test("Escape restores the overview inspector", async () => {
 	await assertNoErrorsDuring(() =>
 		evaluate(`document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`),
 	);
-	assert.equal(await text("#inspTitle"), "claude-config: workflow and configuration, at commit 6248ba6");
+	assert.equal(await text("#inspTitle"), "claude-config: workflow and configuration, at commit 29afff1");
 });
 
 test("a matrix node button opens the full graph with that node selected", async () => {
@@ -1295,7 +1295,7 @@ test("the Labels button shows a label for each visible edge and none for a hidde
 
 test("the overview inspector's title names claude-config and its commit", async () => {
 	await showGraphWithNothingSelected();
-	assert.equal(await text("#inspTitle"), "claude-config: workflow and configuration, at commit 6248ba6");
+	assert.equal(await text("#inspTitle"), "claude-config: workflow and configuration, at commit 29afff1");
 });
 
 // The .legend-row elements of the overview inspector section with this title.
