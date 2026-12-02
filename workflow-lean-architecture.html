@@ -1965,7 +1965,7 @@
 						col: 0,
 						row: 1,
 						summary:
-							"A question or an edit the user asks for without a slash command. The 55-line global CLAUDE.md governs it.",
+							"A question or an edit the user asks for without a slash command. The 55-line global CLAUDE.md governs it. A change can take this path instead of the pipeline: one session, a wargame if the user wants one, then a commit request.",
 						rules: [
 							"Shows a pre-edit brief (goal, files, simplest approach, test cases or why none) and waits unless the request names the exact edit or was agreed earlier.",
 							"Runs <code>make test</code> and <code>make lint</code>, the project commands the global <code>CLAUDE.md</code> names.",
@@ -2538,9 +2538,9 @@
 						from: "adhoc",
 						to: "wargaming",
 						cat: "flow",
-						label: "wargames prose changes",
+						label: "can wargame the change first",
 						detail:
-							"A change to prose alone, such as a skill or a CLAUDE.md, skips the pipeline and is wargamed first. (claude-config README.md, The pipeline)",
+							"The session can wargame the change with the user before the first edit, then write it in one go. (claude-config README.md, The pipeline)",
 					},
 					{
 						id: "frame-to-wargaming",
@@ -2740,9 +2740,9 @@
 						from: "adhoc",
 						to: "git",
 						cat: "io",
-						label: "stages by path",
+						label: "stages by path, commits when asked",
 						detail:
-							"Git: stages with git add -- <path>, never with git add -A, git add ., git commit -a or a glob; commits on the branch made for the work; stages and commits in separate Bash calls. (claude-config CLAUDE.global.md, Git)",
+							"Git: stages with git add -- <path>, never with git add -A, git add ., git commit -a or a glob; commits on the branch made for the work; stages and commits in separate Bash calls; commits only if make test and make lint pass, or the user says to commit despite a failure. (claude-config CLAUDE.global.md, Git)",
 					},
 					{
 						id: "saywhat-to-glossary",
@@ -3144,6 +3144,15 @@
 							"Its Bash(git commit *) call fires hooks/commit-scan with onFailure: block before the commit runs. (claude-config settings.snippet.json, hooks.PreToolUse)",
 					},
 					{
+						id: "adhoc-to-commitscan",
+						from: "adhoc",
+						to: "commitscan",
+						cat: "safety",
+						label: "triggers the PreToolUse scan",
+						detail:
+							"Its Bash(git commit *) call fires hooks/commit-scan with onFailure: block before the commit runs. (claude-config settings.snippet.json, hooks.PreToolUse)",
+					},
+					{
 						id: "frame-to-commitscan",
 						from: "frame",
 						to: "commitscan",
@@ -3155,6 +3164,15 @@
 					{
 						id: "implement-to-perm-ask",
 						from: "implement",
+						to: "perm-ask",
+						cat: "safety",
+						label: "commit raises Bash(git commit *)",
+						detail:
+							"The commit command always raises the ask prompt. (claude-config settings.snippet.json, permissions.ask)",
+					},
+					{
+						id: "adhoc-to-perm-ask",
+						from: "adhoc",
 						to: "perm-ask",
 						cat: "safety",
 						label: "commit raises Bash(git commit *)",
@@ -3469,16 +3487,16 @@
 					},
 					{
 						id: "small",
-						name: "2. Small Change",
+						name: "2. Ad-hoc Change",
 						steps: [
 							{
 								tag: "PLAIN REQUEST",
 								title: "Ask in plain words & approve the brief",
-								desc: "A small change skips the pipeline. The user asks for it in plain words, with no slash command, and the global CLAUDE.md Steering section has Claude show a brief (goal, files, simplest approach, test cases or why there are none) and wait.",
+								desc: "A change can take this path instead of the pipeline: one session, a wargame if the user wants one, then a commit request. The user asks for it in plain words, with no slash command, and the global CLAUDE.md Steering section has Claude show a brief (goal, files, simplest approach, test cases or why there are none) and wait.",
 								guardrail:
 									"Guardrail: A request naming the exact edit, or a change agreed earlier in the session, counts as approval.",
-								nodes: ["user", "adhoc"],
-								edges: ["user-to-adhoc", "adhoc-to-user"],
+								nodes: ["user", "adhoc", "wargaming"],
+								edges: ["user-to-adhoc", "adhoc-to-user", "adhoc-to-wargaming"],
 							},
 							{
 								tag: "MAKE TARGETS",
@@ -3497,15 +3515,16 @@
 							{
 								tag: "COMMIT",
 								title: "The user reads the diff and asks for the commit",
-								desc: "A change to prose alone skips the pipeline: the user reads the diff in their own diff tool, then asks the model to commit it. The global CLAUDE.md has the model stage each path by name and commit in a separate Bash call; the secret scan and the Bash(git commit *) prompt fire.",
+								desc: 'The user reads the diff in their own diff tool, then asks the model to commit it. The global CLAUDE.md Git section has the model run make test and make lint before the commit "unless the request says they passed since the last edit", and commit only if both pass or the user says to commit despite a failure. It stages each path by name and commits in a separate Bash call, and the secret scan and the Bash(git commit *) prompt fire.',
 								guardrail:
-									"Guardrail: The model commits only if both make targets pass, or if the user says to commit despite a failure.",
+									"Guardrail: A commit the user makes in their own terminal passes neither the secret scan nor the ask prompt.",
 								nodes: ["adhoc", "user", "git", "commitscan", "gitleaks", "perm-ask"],
 								edges: [
 									"adhoc-to-git",
-									"adhoc-to-user",
+									"adhoc-to-commitscan",
 									"commitscan-to-gitleaks",
 									"gitleaks-to-git",
+									"adhoc-to-perm-ask",
 									"perm-ask-to-user",
 								],
 							},
