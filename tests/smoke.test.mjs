@@ -1504,7 +1504,7 @@ test("a literal color appears in the stylesheet only in a custom property on :ro
 				if (!rule.style) continue;
 				const where = rule.selectorText ?? rule.keyText ?? rule.cssText.slice(0, 40);
 				for (const property of rule.style) {
-					if (rule.selectorText === ":root" && property.startsWith("--")) continue;
+					if (rule.selectorText?.startsWith(":root") && property.startsWith("--")) continue;
 					const colors = literalColors(rule.style.getPropertyValue(property));
 					if (colors.length) misplaced.push(where + " { " + property + ": " + colors.join(", ") + " }");
 				}
@@ -1559,6 +1559,67 @@ test("no element holds a literal color in its inline style or color attributes, 
 		found[view] = await elementsWithLiteralColors();
 	}
 	assert.deepEqual(found, { overview: [], graph: [], journey: [], matrix: [], markdown: [] });
+});
+
+// Emulates the system's color scheme `scheme`, "light" or "dark".
+function emulateColorScheme(scheme) {
+	return devtools.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }] });
+}
+
+// Runs `action` with the system's color scheme emulated as `scheme`, and then ends the emulation.
+async function withColorScheme(scheme, action) {
+	await emulateColorScheme(scheme);
+	try {
+		await action();
+	} finally {
+		await devtools.send("Emulation.setEmulatedMedia", { features: [] });
+	}
+}
+
+// The body's computed background and text colors and each --c-<type> on the root element, all as lower-case hex.
+function themeColors() {
+	return evaluate(`(() => {
+		const hex = (rgb) => "#" + rgb.match(/\\d+/g).slice(0, 3).map((n) => Number(n).toString(16).padStart(2, "0")).join("");
+		const body = getComputedStyle(document.body);
+		const root = getComputedStyle(document.documentElement);
+		const nodeColors = {};
+		for (const type of ${JSON.stringify(Object.keys(pageData.NODE_COLORS))}) {
+			nodeColors[type] = root.getPropertyValue("--c-" + type).trim().toLowerCase();
+		}
+		return { background: hex(body.backgroundColor), text: hex(body.color), nodeColors };
+	})()`);
+}
+
+// The theme colors the page should show: the body's background and text, and each node type's color for the theme.
+function expectedThemeColors(theme, background, text) {
+	const nodeColors = {};
+	for (const [type, colors] of Object.entries(pageData.NODE_COLORS)) nodeColors[type] = colors[theme];
+	return { background, text, nodeColors };
+}
+
+test("the page shows the dark theme while the system prefers dark", async () => {
+	await withColorScheme("dark", async () => {
+		await loadPage(PAGE_URL.href);
+		assert.deepEqual(await themeColors(), expectedThemeColors("dark", "#0d1117", "#e6edf3"));
+	});
+});
+
+test("the page shows the light theme while the system prefers light", async () => {
+	await withColorScheme("light", async () => {
+		await loadPage(PAGE_URL.href);
+		assert.deepEqual(await themeColors(), expectedThemeColors("light", "#fafafb", "#2c3659"));
+	});
+});
+
+test("the page switches from the dark to the light theme without a reload when the system setting changes", async () => {
+	await withColorScheme("dark", async () => {
+		await loadPage(PAGE_URL.href);
+		assert.equal((await themeColors()).background, "#0d1117", "the page did not start in the dark theme");
+		await emulateColorScheme("light");
+		// Chromium fires the media query's change event a few frames after the emulation changes.
+		await valueAfterSettling("getComputedStyle(document.body).backgroundColor", "rgb(250, 250, 251)");
+		assert.deepEqual(await themeColors(), expectedThemeColors("light", "#fafafb", "#2c3659"));
+	});
 });
 
 // Chromium resets ScriptDuration, in seconds, on each navigation, so after each load it holds that load's script time.

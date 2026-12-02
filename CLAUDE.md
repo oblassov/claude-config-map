@@ -48,13 +48,15 @@ of the `typescript-lsp` plugin, which reports type errors after each edit of the
 The script is split into 15 numbered sections, each marked by a `/* ===== N. Title ===== */` banner. Find a section by
 searching for its banner. All views render from the data in sections 1 and 2:
 
-- `NODE_COLORS`: one color per node `type` (workflow, utility, gate, artifact, safety, config). It is the only place
-  with these six hex values. The script writes them onto `:root` as the CSS variables `--c-*` right after defining
-  `NODE_COLORS`, and the CSS reads them with `var()` and `color-mix()`. Do not write them again in the CSS.
+- `NODE_COLORS`: one `{ dark, light }` pair of colors per node `type` (workflow, utility, gate, artifact, safety,
+  config), one color for each theme. It is the only place with the node colors. Right after defining `NODE_COLORS`, the
+  script resolves the theme from `prefers-color-scheme`, sets `data-theme` on the root element and writes that theme's
+  colors onto it as the CSS variables `--c-*`. It writes them again when the system setting changes. The CSS reads
+  them with `var()` and `color-mix()`. Do not write them again in the CSS.
 - `EDGE_CATEGORIES`: the six categories (flow, io, make, gate, safety, install). The filter pills are built
   from this object. Each color is the variable of a `NODE_COLORS` entry, such as `var(--c-workflow)`.
-- A literal color appears only in a custom property on `:root`. Every other rule, inline style and SVG color reads
-  one with `var()`.
+- A literal color appears only in a custom property on `:root` or `:root[data-theme="light"]`. Every other rule,
+  inline style and SVG color reads one with `var()`.
 - `ZONES`: six zones, each with an `id`, a `title` and a `sub`. A zone has no position of its own: `zoneTerritory()`
   finds the rectangle of its slots from its nodes.
 - `NODES`: each node has `id`, `zone`, `type`, `badge`, `title`, `subtitle`, `meta`, `path`, its slot `col` and `row`,
