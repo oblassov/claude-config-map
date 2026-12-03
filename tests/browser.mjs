@@ -85,6 +85,12 @@ export const PAGE_URL = new URL("../workflow-lean-architecture.html", import.met
  * @property {() => void} close
  */
 
+/** @typedef {{ x: number, y: number }} Point */
+/** @typedef {{ left: number, top: number, right: number, bottom: number }} Box */
+/** @typedef {"left" | "right" | "top" | "bottom"} Side */
+/** @typedef {{ width: number, height: number }} WindowSize */
+/** @typedef {{ id: string, from: string, to: string, points: Point[] }} SampledEdge */
+
 /** @type {import("node:child_process").ChildProcess | undefined} */
 let chromium;
 /** @type {string | undefined} */
@@ -310,4 +316,41 @@ export async function valueAfterSettling(expression, expected) {
 		value = await evaluate(expression);
 	}
 	return value;
+}
+
+/** @param {() => Promise<unknown>} action */
+export async function assertNoErrorsDuring(action) {
+	const start = pageErrors.length;
+	await action();
+	assert.deepEqual(pageErrors.slice(start), [], "the page reported errors");
+}
+
+// Returns each drawn edge's id, its two cards and a point every 2 px along its path.
+/** @returns {Promise<SampledEdge[]>} */
+export function sampleEdgePaths() {
+	return evaluate(`[...document.querySelectorAll("#edgesLayer .edge-group")].map((group) => {
+		const path = group.querySelector(".edge-path");
+		const length = path.getTotalLength();
+		const points = [];
+		for (let at = 0; at <= length; at += 2) {
+			const { x, y } = path.getPointAtLength(at);
+			points.push({ x, y });
+		}
+		return { id: group.dataset.id, from: group.dataset.from, to: group.dataset.to, points };
+	})`);
+}
+
+// Runs `action` with the window emulated at `width` by `height` px, and then ends the emulation.
+/**
+ * @param {number} width
+ * @param {number} height
+ * @param {() => Promise<unknown>} action
+ */
+export async function atWindowSize(width, height, action) {
+	await devtools.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
+	try {
+		await action();
+	} finally {
+		await devtools.send("Emulation.clearDeviceMetricsOverride");
+	}
 }
