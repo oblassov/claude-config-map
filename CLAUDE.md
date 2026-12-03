@@ -17,12 +17,13 @@ There is no build step. A plain `make` runs `make all`, which runs `make lint` a
 lists the targets, and `make clean` deletes the inline script that `make lint` extracts. The `Makefile` has two check
 targets:
 
-- `make test`: the smoke tests in `tests/smoke.test.mjs`, `tests/edge-hover.test.mjs` and
-  `tests/journey-fit.test.mjs`, run with `node --test`. Each
+- `make test`: the smoke tests in `tests/smoke.test.mjs`, `tests/edge-hover-first-half.test.mjs`,
+  `tests/edge-hover-second-half.test.mjs` and `tests/journey-fit.test.mjs`, run with `node --test`. Each
   file runs in its own process, in parallel. They start headless Chromium and
   drive the page through its tabs and buttons over the Chrome DevTools Protocol, with no npm packages. The harness
-  that starts Chromium, connects to it and drives the page is in `tests/browser.mjs`, which a test file imports. Its
-  name has no `.test.`, so `node --test` does not run it as a test. Chromium needs sockets that the sandbox blocks,
+  that starts Chromium, connects to it and drives the page is in `tests/browser.mjs`, and the edge-hover check that
+  the two edge-hover files share is in `tests/edge-hover.mjs`. A test file imports each of them. Their
+  names have no `.test.`, so `node --test` does not run them as tests. Chromium needs sockets that the sandbox blocks,
   so run `make test` outside the sandbox. Write probe and screenshot files to `.scratch/probe/`, because a command
   run outside the sandbox sees a different `$TMPDIR`.
 - `make lint`: a Node syntax check of the inline script, then the system Prettier (`/usr/bin/prettier`) in check
@@ -45,7 +46,7 @@ The `html-lsp` Claude Code plugin, from the `html-lsp` marketplace in the separa
 JavaScript. It does not report undefined names, because it checks the script without type checking.
 
 `jsconfig.json` turns on type checking without strict mode, with `noImplicitAny` and `noUnusedLocals`, for every
-JavaScript file in the project outside folders that start with a dot: today the three files under `tests/`. The
+JavaScript file in the project outside folders that start with a dot: today the files under `tests/`. The
 TypeScript language server of the `typescript-lsp` plugin reports type errors, but it may report an older version of a
 file. Judge type errors by `tsc -p jsconfig.json`, run with the TypeScript that the language server ships.
 

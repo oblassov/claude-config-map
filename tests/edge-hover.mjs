@@ -1,27 +1,15 @@
-// Edge-hover test: moves the real pointer over every edge and its label, and checks that the highlight clears on
-// leaving. It has its own file so that it runs in its own Chromium, in parallel with the smoke tests. Chromium needs
-// sockets that the Claude Code sandbox blocks, so run it outside it.
-import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import {
-	evaluate,
-	mouse,
-	pageData,
-	showGraphWithNothingSelected,
-	startBrowser,
-	stopBrowser,
-	valueAfterSettling,
-} from "./browser.mjs";
-
-before(startBrowser);
-after(stopBrowser);
+import { evaluate, mouse, pageData, showGraphWithNothingSelected, valueAfterSettling } from "./browser.mjs";
 
 // Synthetic mouseenter events cannot show a stuck highlight, so the test moves the real pointer. For each edge it makes
 // two moves from a point of the edge's hit path off its label: one straight to empty canvas, which checks the edge's
 // leave, and one onto its label and then to empty canvas, which checks the label's leave. Each move alone would pass
 // with the other leave broken. The zoom buttons may cover a whole label. The test then skips that label's move, and it
 // fails when no label gets the move, so that it cannot pass without checking a label's leave.
-test("an edge highlight clears when the pointer leaves the edge or its label, on every edge", async () => {
+/**
+ * @param {typeof pageData.EDGES} edges The edges whose highlight the check moves the pointer over.
+ */
+export async function checkEdgeHover(edges) {
 	await showGraphWithNothingSelected();
 	await valueAfterSettling(`document.getAnimations().length`, 0);
 	const { targets, empty } = await evaluate(`(() => {
@@ -97,7 +85,7 @@ test("an edge highlight clears when the pointer leaves the edge or its label, on
 		return false;
 	}
 	try {
-		for (const { id } of pageData.EDGES) {
+		for (const { id } of edges) {
 			const target = targets[id];
 			if (!target) {
 				faults.push(`${id}: the pointer reaches no point of the edge off its label`);
@@ -111,4 +99,4 @@ test("an edge highlight clears when the pointer leaves the edge or its label, on
 	}
 	if (labelMoves === 0) faults.push("the pointer reached no label");
 	assert.deepEqual(faults, []);
-});
+}
