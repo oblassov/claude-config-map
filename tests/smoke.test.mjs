@@ -30,6 +30,7 @@ import {
 /** @typedef {{ left: number, top: number, right: number, bottom: number }} Box */
 /** @typedef {Box & { id: string, zone: string }} CardBox */
 /** @typedef {{ id: string, from: string, to: string, points: Point[] }} SampledEdge */
+/** @typedef {{ a: number, b: number, c: number, d: number, e: number, f: number }} Matrix */
 /** @typedef {SampledEdge & { d: string }} EdgePolyline */
 /** @typedef {{ id: string, center: Point, width: number, height: number, d: string }} LabelGeometry */
 /** @typedef {{ id: string, street: string, lo: number, hi: number, lane: number }} LaneRun */
@@ -1922,15 +1923,24 @@ function journeyMoments(journey, stepCount) {
 	return moments;
 }
 
+// The map from each drawn edge's id to its points in map px, one every 2 px along its path. An edge's points do not
+// change with the window or the step, so one sampling serves a whole test.
+async function sampleEdgeLines() {
+	return new Map((await sampleEdgePaths()).map(({ id, points }) => [id, points]));
+}
+
 // The screen rectangles of the canvas, the journey dock, the step's cards and the labels of its edges, keyed by id,
-// the screen points of each of the step's edge lines, one every 2 map px, the width and height of the map's viewBox and
-// the scale of the viewport's transform.
+// the screen points of each of the step's edge lines, the width and height of the map's viewBox and the scale of the
+// viewport's transform. The line points are the map points in `sampledLines`, mapped to the screen by the screen matrix
+// that the page reports for each edge path.
 /**
  * @param {Step} step
+ * @param {Map<string, Point[]>} sampledLines
  * @returns {Promise<JourneyGeometry>}
  */
-function journeyGeometry(step) {
-	return evaluate(`(() => {
+async function journeyGeometry(step, sampledLines) {
+	/** @type {Omit<JourneyGeometry, "lines"> & { matrices: Record<string, Matrix> }} */
+	const { matrices, ...geometry } = await evaluate(`(() => {
 		const rect = (element) => {
 			const { left, top, right, bottom } = element.getBoundingClientRect();
 			return { left, top, right, bottom };
@@ -1941,28 +1951,32 @@ function journeyGeometry(step) {
 			cards[id] = rect(document.querySelector('#nodesLayer .node-group[data-id="' + id + '"]'));
 		}
 		const labels = {};
-		const lines = {};
+		const matrices = {};
 		for (const id of ${JSON.stringify(step.edges)}) {
 			labels[id] = rect(document.querySelector('.edge-label-group[data-id="' + id + '"]'));
 			const path = document.querySelector('#edgesLayer .edge-group[data-id="' + id + '"] .edge-path');
-			const toScreen = path.getScreenCTM();
-			lines[id] = [];
-			const length = path.getTotalLength();
-			for (let at = 0; at <= length; at += 2) {
-				const { x, y } = path.getPointAtLength(at).matrixTransform(toScreen);
-				lines[id].push({ x, y });
-			}
+			const { a, b, c, d, e, f } = path.getScreenCTM();
+			matrices[id] = { a, b, c, d, e, f };
 		}
 		return {
 			canvas: rect(svg),
 			dock: rect(document.getElementById("journeyDock")),
 			cards,
 			labels,
-			lines,
+			matrices,
 			viewBox: { width: svg.viewBox.baseVal.width, height: svg.viewBox.baseVal.height },
 			scale: Number(document.getElementById("viewport").getAttribute("transform").match(/scale\\(([\\d.]+)\\)/)[1]),
 		};
 	})()`);
+	/** @type {Record<string, Point[]>} */
+	const lines = {};
+	for (const [id, { a, b, c, d, e, f }] of Object.entries(matrices)) {
+		lines[id] = /** @type {Point[]} */ (sampledLines.get(id)).map(({ x, y }) => ({
+			x: a * x + c * y + e,
+			y: b * x + d * y + f,
+		}));
+	}
+	return { ...geometry, lines };
 }
 
 // Opens the Journey Walkthrough tab and waits until the canvas stops changing size. The inspector drawer changes its
@@ -1984,12 +1998,14 @@ async function openJourneyTabOnSettledCanvas() {
 }
 
 // Runs every journey's moments at each of the window `sizes`, and calls `check` after each with the
-// journey and step indexes, a description of the moment and the geometry of the step's cards.
+// journey and step indexes, a description of the moment and the geometry of the step's cards. `sampledLines` is the
+// sampleEdgeLines() map that the geometry reads its edge lines from.
 /**
  * @param {WindowSize[]} sizes
+ * @param {Map<string, Point[]>} sampledLines
  * @param {(moment: MomentCheck) => unknown} check
  */
-async function checkJourneyMoments(sizes, check) {
+async function checkJourneyMoments(sizes, sampledLines, check) {
 	for (const { width, height } of sizes) {
 		await atWindowSize(width, height, async () => {
 			await openJourneyTabOnSettledCanvas();
@@ -2001,7 +2017,7 @@ async function checkJourneyMoments(sizes, check) {
 						journey,
 						step: moment.step,
 						description,
-						geometry: await journeyGeometry(steps[moment.step]),
+						geometry: await journeyGeometry(steps[moment.step], sampledLines),
 					});
 				}
 			}
@@ -2010,33 +2026,37 @@ async function checkJourneyMoments(sizes, check) {
 }
 
 test("after each journey step change every highlighted card, line and label lies inside the canvas", async () => {
-	await checkJourneyMoments(JOURNEY_WINDOW_SIZES, ({ description, geometry: { canvas, cards, labels, lines } }) => {
-		const inside = (/** @type {Box} */ box) =>
-			box.left >= canvas.left - 0.5 &&
-			box.right <= canvas.right + 0.5 &&
-			box.top >= canvas.top - 0.5 &&
-			box.bottom <= canvas.bottom + 0.5;
-		for (const [id, card] of Object.entries(cards)) {
-			assert.ok(
-				inside(card),
-				`${description}: card ${id} at ${JSON.stringify(card)} is not inside the canvas ${JSON.stringify(canvas)}`,
-			);
-		}
-		for (const [id, label] of Object.entries(labels)) {
-			assert.ok(
-				inside(label),
-				`${description}: the label of ${id} at ${JSON.stringify(label)} is not inside the canvas ${JSON.stringify(canvas)}`,
-			);
-		}
-		for (const [id, points] of Object.entries(lines)) {
-			const outside = points.filter(({ x, y }) => !inside({ left: x, right: x, top: y, bottom: y }));
-			assert.deepEqual(
-				outside,
-				[],
-				`${description}: these points of the line ${id} lie outside the canvas ${JSON.stringify(canvas)}`,
-			);
-		}
-	});
+	await checkJourneyMoments(
+		JOURNEY_WINDOW_SIZES,
+		await sampleEdgeLines(),
+		({ description, geometry: { canvas, cards, labels, lines } }) => {
+			const inside = (/** @type {Box} */ box) =>
+				box.left >= canvas.left - 0.5 &&
+				box.right <= canvas.right + 0.5 &&
+				box.top >= canvas.top - 0.5 &&
+				box.bottom <= canvas.bottom + 0.5;
+			for (const [id, card] of Object.entries(cards)) {
+				assert.ok(
+					inside(card),
+					`${description}: card ${id} at ${JSON.stringify(card)} is not inside the canvas ${JSON.stringify(canvas)}`,
+				);
+			}
+			for (const [id, label] of Object.entries(labels)) {
+				assert.ok(
+					inside(label),
+					`${description}: the label of ${id} at ${JSON.stringify(label)} is not inside the canvas ${JSON.stringify(canvas)}`,
+				);
+			}
+			for (const [id, points] of Object.entries(lines)) {
+				const outside = points.filter(({ x, y }) => !inside({ left: x, right: x, top: y, bottom: y }));
+				assert.deepEqual(
+					outside,
+					[],
+					`${description}: these points of the line ${id} lie outside the canvas ${JSON.stringify(canvas)}`,
+				);
+			}
+		},
+	);
 	await showGraphWithNothingSelected();
 });
 
@@ -2045,11 +2065,12 @@ test("after each journey step change every highlighted card, line and label lies
 /**
  * @param {number} stepIndex
  * @param {Step} step
+ * @param {Map<string, Point[]>} sampledLines
  */
-async function geometryWithDockHidden(stepIndex, step) {
+async function geometryWithDockHidden(stepIndex, step, sampledLines) {
 	await evaluate(`document.getElementById("journeyDock").classList.remove("visible")`);
 	await evaluate(`document.querySelectorAll("#stepDots .step-dot")[${stepIndex}].click()`);
-	const geometry = await journeyGeometry(step);
+	const geometry = await journeyGeometry(step, sampledLines);
 	await evaluate(`document.getElementById("journeyDock").classList.add("visible")`);
 	return geometry;
 }
@@ -2082,8 +2103,9 @@ function itemsUnderDock({ cards, labels, lines }, dock) {
 }
 
 test("a journey step change leaves no card, line or label under the dock where the whole-canvas fit puts one", async () => {
-	await checkJourneyMoments(JOURNEY_WINDOW_SIZES, async ({ journey, step, description, geometry }) => {
-		const whole = await geometryWithDockHidden(step, pageData.JOURNEYS[journey].steps[step]);
+	const sampledLines = await sampleEdgeLines();
+	await checkJourneyMoments(JOURNEY_WINDOW_SIZES, sampledLines, async ({ journey, step, description, geometry }) => {
+		const whole = await geometryWithDockHidden(step, pageData.JOURNEYS[journey].steps[step], sampledLines);
 		if (itemsUnderDock(whole, geometry.dock).length === 0) return;
 		assert.deepEqual(
 			itemsUnderDock(geometry, geometry.dock),
@@ -2095,39 +2117,50 @@ test("a journey step change leaves no card, line or label under the dock where t
 });
 
 test("where the window leaves no room beside the dock, a journey step change fits the whole canvas and reports no error", async () => {
+	const sampledLines = await sampleEdgeLines();
 	await assertNoErrorsDuring(() =>
-		checkJourneyMoments([{ width: 480, height: 493 }], async ({ journey, step, description, geometry }) => {
-			const whole = await geometryWithDockHidden(step, pageData.JOURNEYS[journey].steps[step]);
-			for (const [id, card] of Object.entries(geometry.cards)) {
-				for (const side of /** @type {Side[]} */ (["left", "top", "right", "bottom"])) {
-					assert.ok(
-						Math.abs(card[side] - whole.cards[id][side]) < 0.5,
-						`${description}: the ${side} of card ${id} is ${card[side]}, not ${whole.cards[id][side]}`,
-					);
+		checkJourneyMoments(
+			[{ width: 480, height: 493 }],
+			sampledLines,
+			async ({ journey, step, description, geometry }) => {
+				const whole = await geometryWithDockHidden(step, pageData.JOURNEYS[journey].steps[step], sampledLines);
+				for (const [id, card] of Object.entries(geometry.cards)) {
+					for (const side of /** @type {Side[]} */ (["left", "top", "right", "bottom"])) {
+						assert.ok(
+							Math.abs(card[side] - whole.cards[id][side]) < 0.5,
+							`${description}: the ${side} of card ${id} is ${card[side]}, not ${whole.cards[id][side]}`,
+						);
+					}
 				}
-			}
-		}),
+			},
+		),
 	);
 	await showGraphWithNothingSelected();
 });
 
 test("the Focus button returns the cards of a journey step to where the step change put them", async () => {
 	const step = pageData.JOURNEYS[0].steps[1];
+	const sampledLines = await sampleEdgeLines();
 	for (const { width, height } of JOURNEY_WINDOW_SIZES) {
 		await atWindowSize(width, height, async () => {
 			await openJourneyTabOnSettledCanvas();
 			await click(`#stepDots .step-dot:nth-child(2)`);
-			const fitted = await journeyGeometry(step);
+			const fitted = await journeyGeometry(step, sampledLines);
 			await click("#zoomInBtn");
-			assert.notDeepEqual((await journeyGeometry(step)).cards, fitted.cards, "the zoom button moved no card");
+			assert.notDeepEqual(
+				(await journeyGeometry(step, sampledLines)).cards,
+				fitted.cards,
+				"the zoom button moved no card",
+			);
 			await click("#focusStepBtn");
-			assert.deepEqual((await journeyGeometry(step)).cards, fitted.cards, `at ${width} x ${height}`);
+			assert.deepEqual((await journeyGeometry(step, sampledLines)).cards, fitted.cards, `at ${width} x ${height}`);
 		});
 	}
 	await showGraphWithNothingSelected();
 });
 
 test("opening the Journey Walkthrough tab fits the cards of the current step as a step change does", async () => {
+	const sampledLines = await sampleEdgeLines();
 	for (const { width, height } of JOURNEY_WINDOW_SIZES) {
 		await atWindowSize(width, height, async () => {
 			await openJourneyTabOnSettledCanvas();
@@ -2135,13 +2168,17 @@ test("opening the Journey Walkthrough tab fits the cards of the current step as 
 				for (const [stepIndex, step] of steps.entries()) {
 					await click(`#journeyTabs .journey-pill:nth-child(${journey + 1})`);
 					await click(`#stepDots .step-dot:nth-child(${stepIndex + 1})`);
-					const fitted = await journeyGeometry(step);
+					const fitted = await journeyGeometry(step, sampledLines);
 					await click(`.nav-tab[data-view="graph"]`);
 					await click("#zoomInBtn");
-					assert.notDeepEqual((await journeyGeometry(step)).cards, fitted.cards, "the zoom button moved no card");
+					assert.notDeepEqual(
+						(await journeyGeometry(step, sampledLines)).cards,
+						fitted.cards,
+						"the zoom button moved no card",
+					);
 					await click(`.nav-tab[data-view="journey"]`);
 					assert.deepEqual(
-						(await journeyGeometry(step)).cards,
+						(await journeyGeometry(step, sampledLines)).cards,
 						fitted.cards,
 						`journey ${journey}, step ${stepIndex + 1} at ${width} x ${height}`,
 					);
@@ -2236,12 +2273,11 @@ test("a journey step change fits the cards, lines and labels in the larger of th
 	const kinds = new Set();
 	const capped = new Set();
 	let boxOnlyFits = 0;
-	// An edge's points in map px do not change with the window or the step, so one sampling serves every moment.
-	const sampledLines = new Map((await sampleEdgePaths()).map(({ id, points }) => [id, points]));
+	const sampledLines = await sampleEdgeLines();
 	// 780 x 493 leaves room only right of the dock, 600 x 900 favors the rectangle below it and 780 x 800 leaves both
 	// rectangles room for a small step, which both cap.
 	const sizes = [...JOURNEY_WINDOW_SIZES, { width: 600, height: 900 }, { width: 780, height: 800 }];
-	await checkJourneyMoments(sizes, async ({ journey, step, description, geometry }) => {
+	await checkJourneyMoments(sizes, sampledLines, async ({ journey, step, description, geometry }) => {
 		const stepData = pageData.JOURNEYS[journey].steps[step];
 		const cards = stepData.nodes.map((id) => {
 			const n = /** @type {Node} */ (pageData.NODES.find((node) => node.id === id));
