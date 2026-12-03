@@ -6054,24 +6054,36 @@
 					applyTransform();
 				}
 
-				// The smallest rectangle around the cards `nodeIds`, in map pixels.
-				function nodeBounds(nodeIds) {
+				function nodeRect(n) {
+					return { x0: n.x, y0: n.y, x1: n.x + n.w, y1: n.y + n.h };
+				}
+
+				// The smallest rectangle around the rectangles `rects`, as { minX, minY, maxX, maxY }.
+				function rectsBounds(rects) {
 					let minX = Infinity,
 						minY = Infinity,
 						maxX = -Infinity,
 						maxY = -Infinity;
-					for (const id of nodeIds) {
-						const n = nodeMap.get(id);
-						if (!n) continue;
-						minX = Math.min(minX, n.x);
-						minY = Math.min(minY, n.y);
-						maxX = Math.max(maxX, n.x + n.w);
-						maxY = Math.max(maxY, n.y + n.h);
+					for (const r of rects) {
+						minX = Math.min(minX, r.x0);
+						minY = Math.min(minY, r.y0);
+						maxX = Math.max(maxX, r.x1);
+						maxY = Math.max(maxY, r.y1);
 					}
 					return { minX, minY, maxX, maxY };
 				}
 
-				const FIT_MARGIN = 24; // screen px around the cards of a fit
+				// The smallest rectangle around the cards `nodeIds`, in map pixels.
+				function nodeBounds(nodeIds) {
+					return rectsBounds(
+						nodeIds
+							.map((id) => nodeMap.get(id))
+							.filter(Boolean)
+							.map(nodeRect),
+					);
+				}
+
+				const FIT_MARGIN = 24; // screen px around the items of a fit
 				const FIT_MAX_SCALE = 1.85;
 
 				function centerOnNodes(nodeIds) {
@@ -6089,15 +6101,16 @@
 					applyTransform();
 				}
 
-				// The scale and pan that center the cards `nodeIds` in `area`, a screen-px rectangle with the corners (x0, y0) and (x1, y1), with FIT_MARGIN
-				// around them, or null when `area` is not wider and taller than twice FIT_MARGIN. The map is letterboxed
-				// inside the canvas, so a map length of 1 shows as `ctm.a` screen px and the map origin lies at (ctm.e, ctm.f).
-				function fitNodesInArea(nodeIds, area) {
+				// The scale and pan that center `box`, a map-px rectangle as { minX, minY, maxX, maxY }, in `area`, a screen-px
+				// rectangle with the corners (x0, y0) and (x1, y1), with FIT_MARGIN around it, or null when `area` is not wider
+				// and taller than twice FIT_MARGIN. The map is letterboxed inside the canvas, so a map length of 1 shows as
+				// `ctm.a` screen px and the map origin lies at (ctm.e, ctm.f).
+				function fitBoxInArea(box, area) {
 					const innerWidth = area.x1 - area.x0 - 2 * FIT_MARGIN;
 					const innerHeight = area.y1 - area.y0 - 2 * FIT_MARGIN;
 					if (innerWidth <= 0 || innerHeight <= 0) return null;
 					const { a, e, f } = svg.getScreenCTM();
-					const { minX, minY, maxX, maxY } = nodeBounds(nodeIds);
+					const { minX, minY, maxX, maxY } = box;
 					const scale = Math.min(FIT_MAX_SCALE, innerWidth / (a * (maxX - minX)), innerHeight / (a * (maxY - minY)));
 					return {
 						scale,
@@ -6285,11 +6298,35 @@
 					});
 				}
 
-				// Fits the current step's cards on the canvas. When a card then lies under the journey dock, the cards go in
-				// the canvas right of the dock or the canvas below it, whichever gives the larger scale. A tie goes to the
-				// right of the dock, and no room on either side keeps the fit of the whole canvas.
+				// The highlighted items of `step` in map px, each a rectangle with the corners (x0, y0) and (x1, y1): its cards,
+				// the labels of its edges and the points of its edge lines, one every 2 map px. An edge with no route has no
+				// line or label to fit, and init() reports it.
+				function journeyStepItems(step) {
+					const items = step.nodes
+						.map((id) => nodeMap.get(id))
+						.filter(Boolean)
+						.map(nodeRect);
+					for (const id of step.edges) {
+						const label = edgeLabelEls.get(id);
+						if (!label) continue;
+						const { x, y, width, height } = label.getBBox();
+						items.push({ x0: x, y0: y, x1: x + width, y1: y + height });
+						const path = edgesLayer.querySelector(`.edge-group[data-id="${id}"] .edge-path`);
+						const length = path.getTotalLength();
+						for (let at = 0; at <= length; at += 2) {
+							const point = path.getPointAtLength(at);
+							items.push({ x0: point.x, y0: point.y, x1: point.x, y1: point.y });
+						}
+					}
+					return items;
+				}
+
+				// Fits the current step's cards, edge lines and edge labels on the canvas. When any of them then lies under the
+				// journey dock, they go in the canvas right of the dock or the canvas below it, whichever gives the larger
+				// scale. A tie goes to the right of the dock, and no room on either side keeps the fit of the whole canvas.
 				function fitJourneyStep() {
-					const nodeIds = JOURNEYS[state.journeyIdx].steps[state.stepIdx].nodes;
+					const items = journeyStepItems(JOURNEYS[state.journeyIdx].steps[state.stepIdx]);
+					const box = rectsBounds(items);
 					const screenRect = (element) => {
 						const { left, top, right, bottom } = element.getBoundingClientRect();
 						return { x0: left, y0: top, x1: right, y1: bottom };
@@ -6297,21 +6334,18 @@
 					const canvas = screenRect(svg);
 					const dock = screenRect(journeyDock);
 					const { a, e, f } = svg.getScreenCTM();
-					const bounds = (nodeId, fit) => {
-						const n = nodeMap.get(nodeId);
-						return {
-							x0: a * (fit.scale * n.x + fit.tx) + e,
-							x1: a * (fit.scale * (n.x + n.w) + fit.tx) + e,
-							y0: a * (fit.scale * n.y + fit.ty) + f,
-							y1: a * (fit.scale * (n.y + n.h) + fit.ty) + f,
-						};
-					};
-					let fit = fitNodesInArea(nodeIds, canvas);
+					const onScreen = (item, fit) => ({
+						x0: a * (fit.scale * item.x0 + fit.tx) + e,
+						x1: a * (fit.scale * item.x1 + fit.tx) + e,
+						y0: a * (fit.scale * item.y0 + fit.ty) + f,
+						y1: a * (fit.scale * item.y1 + fit.ty) + f,
+					});
+					let fit = fitBoxInArea(box, canvas);
 					if (!fit) return;
-					if (nodeIds.some((id) => rectsOverlap(bounds(id, fit), dock))) {
+					if (items.some((item) => rectsOverlap(onScreen(item, fit), dock))) {
 						const besideDock = [
-							fitNodesInArea(nodeIds, { ...canvas, x0: dock.x1 }),
-							fitNodesInArea(nodeIds, { ...canvas, y0: dock.y1 }),
+							fitBoxInArea(box, { ...canvas, x0: dock.x1 }),
+							fitBoxInArea(box, { ...canvas, y0: dock.y1 }),
 						].filter(Boolean);
 						if (besideDock.length) fit = besideDock.reduce((best, next) => (next.scale > best.scale ? next : best));
 					}

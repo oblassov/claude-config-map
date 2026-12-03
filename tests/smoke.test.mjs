@@ -2,7 +2,7 @@
 // DevTools Protocol. Chromium needs sockets that the Claude Code sandbox blocks, so run these outside it.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-/** @import { Node, PageData } from "./browser.mjs" */
+/** @import { Node, PageData, Step } from "./browser.mjs" */
 import {
 	PAGE_URL,
 	click,
@@ -25,7 +25,7 @@ import {
 /** @typedef {{ background: string, text: string, nodeColors: Record<string, string> }} ThemeColors */
 /** @typedef {{ width: number, height: number }} WindowSize */
 /** @typedef {{ name: string, step: number, act: () => Promise<unknown> }} Moment */
-/** @typedef {{ canvas: Box, dock: Box, cards: Record<string, Box>, viewBox: WindowSize, scale: number }} JourneyGeometry */
+/** @typedef {{ canvas: Box, dock: Box, cards: Record<string, Box>, labels: Record<string, Box>, lines: Record<string, Point[]>, viewBox: WindowSize, scale: number }} JourneyGeometry */
 /** @typedef {{ journey: number, step: number, description: string, geometry: JourneyGeometry }} MomentCheck */
 /** @typedef {{ left: number, top: number, right: number, bottom: number }} Box */
 /** @typedef {Box & { id: string, zone: string }} CardBox */
@@ -141,6 +141,23 @@ test("the page reports a renamed node's old id in journey steps, even though its
 	`);
 	const named = errors.filter((message) => message.endsWith(`names no node "${id}"`));
 	assert.ok(named.length > 0, `no journey step names "${id}" among:\n${errors.join("\n")}`);
+});
+
+// A step that names an unknown card is a data error, which the page reports once. The step change must still fit and
+// highlight the step's other cards.
+test("a journey step that names an unknown card highlights its other cards and reports only the data error", async () => {
+	const journey = pageData.JOURNEYS[0];
+	const step = journey.steps[1];
+	const { errors, value } = await loadPageCopy(
+		`JOURNEYS[0].steps[1].nodes.push("nosuch");`,
+		`(() => {
+			document.querySelector('.nav-tab[data-view="journey"]').click();
+			document.querySelectorAll("#stepDots .step-dot")[1].click();
+			return [...document.querySelectorAll("#nodesLayer .node-group.journey-active")].map((g) => g.dataset.id).sort();
+		})()`,
+	);
+	assert.deepEqual(errors, [`journey "${journey.name}" step "${step.title}" names no node "nosuch"`]);
+	assert.deepEqual(value, [...step.nodes].sort());
 });
 
 // A findRoute that counts each route 1 cheaper than it is makes every round of rerouting change every route.
@@ -1905,13 +1922,14 @@ function journeyMoments(journey, stepCount) {
 	return moments;
 }
 
-// The screen rectangles of the canvas, the journey dock and the cards with the ids `nodeIds`, keyed by card id, the
-// width and height of the map's viewBox and the scale of the viewport's transform.
+// The screen rectangles of the canvas, the journey dock, the step's cards and the labels of its edges, keyed by id,
+// the screen points of each of the step's edge lines, one every 2 map px, the width and height of the map's viewBox and
+// the scale of the viewport's transform.
 /**
- * @param {string[]} nodeIds
+ * @param {Step} step
  * @returns {Promise<JourneyGeometry>}
  */
-function journeyGeometry(nodeIds) {
+function journeyGeometry(step) {
 	return evaluate(`(() => {
 		const rect = (element) => {
 			const { left, top, right, bottom } = element.getBoundingClientRect();
@@ -1919,13 +1937,28 @@ function journeyGeometry(nodeIds) {
 		};
 		const svg = document.getElementById("graphSvg");
 		const cards = {};
-		for (const id of ${JSON.stringify(nodeIds)}) {
+		for (const id of ${JSON.stringify(step.nodes)}) {
 			cards[id] = rect(document.querySelector('#nodesLayer .node-group[data-id="' + id + '"]'));
+		}
+		const labels = {};
+		const lines = {};
+		for (const id of ${JSON.stringify(step.edges)}) {
+			labels[id] = rect(document.querySelector('.edge-label-group[data-id="' + id + '"]'));
+			const path = document.querySelector('#edgesLayer .edge-group[data-id="' + id + '"] .edge-path');
+			const toScreen = path.getScreenCTM();
+			lines[id] = [];
+			const length = path.getTotalLength();
+			for (let at = 0; at <= length; at += 2) {
+				const { x, y } = path.getPointAtLength(at).matrixTransform(toScreen);
+				lines[id].push({ x, y });
+			}
 		}
 		return {
 			canvas: rect(svg),
 			dock: rect(document.getElementById("journeyDock")),
 			cards,
+			labels,
+			lines,
 			viewBox: { width: svg.viewBox.baseVal.width, height: svg.viewBox.baseVal.height },
 			scale: Number(document.getElementById("viewport").getAttribute("transform").match(/scale\\(([\\d.]+)\\)/)[1]),
 		};
@@ -1968,7 +2001,7 @@ async function checkJourneyMoments(sizes, check) {
 						journey,
 						step: moment.step,
 						description,
-						geometry: await journeyGeometry(steps[moment.step].nodes),
+						geometry: await journeyGeometry(steps[moment.step]),
 					});
 				}
 			}
@@ -1976,31 +2009,47 @@ async function checkJourneyMoments(sizes, check) {
 	}
 }
 
-test("after each journey step change every highlighted card lies inside the canvas", async () => {
-	await checkJourneyMoments(JOURNEY_WINDOW_SIZES, ({ description, geometry: { canvas, cards } }) => {
+test("after each journey step change every highlighted card, line and label lies inside the canvas", async () => {
+	await checkJourneyMoments(JOURNEY_WINDOW_SIZES, ({ description, geometry: { canvas, cards, labels, lines } }) => {
+		const inside = (/** @type {Box} */ box) =>
+			box.left >= canvas.left - 0.5 &&
+			box.right <= canvas.right + 0.5 &&
+			box.top >= canvas.top - 0.5 &&
+			box.bottom <= canvas.bottom + 0.5;
 		for (const [id, card] of Object.entries(cards)) {
 			assert.ok(
-				card.left >= canvas.left - 0.5 &&
-					card.right <= canvas.right + 0.5 &&
-					card.top >= canvas.top - 0.5 &&
-					card.bottom <= canvas.bottom + 0.5,
+				inside(card),
 				`${description}: card ${id} at ${JSON.stringify(card)} is not inside the canvas ${JSON.stringify(canvas)}`,
+			);
+		}
+		for (const [id, label] of Object.entries(labels)) {
+			assert.ok(
+				inside(label),
+				`${description}: the label of ${id} at ${JSON.stringify(label)} is not inside the canvas ${JSON.stringify(canvas)}`,
+			);
+		}
+		for (const [id, points] of Object.entries(lines)) {
+			const outside = points.filter(({ x, y }) => !inside({ left: x, right: x, top: y, bottom: y }));
+			assert.deepEqual(
+				outside,
+				[],
+				`${description}: these points of the line ${id} lie outside the canvas ${JSON.stringify(canvas)}`,
 			);
 		}
 	});
 	await showGraphWithNothingSelected();
 });
 
-// The geometry of the step's cards `nodeIds` as the fit puts them on the whole canvas: it hides the dock, clicks the
-// dot of the current step `step` to fit again, and shows the dock.
+// The geometry of the step `step` as the fit puts it on the whole canvas: it hides the dock, clicks the dot of the
+// current step `stepIndex` to fit again, and shows the dock.
 /**
- * @param {number} step
- * @param {string[]} nodeIds
+ * @param {number} stepIndex
+ * @param {Step} step
  */
-async function geometryWithDockHidden(step, nodeIds) {
+async function geometryWithDockHidden(stepIndex, step) {
 	await evaluate(`document.getElementById("journeyDock").classList.remove("visible")`);
-	await evaluate(`document.querySelectorAll("#stepDots .step-dot")[${step}].click()`);
-	const geometry = await journeyGeometry(nodeIds);
+	await evaluate(`document.querySelectorAll("#stepDots .step-dot")[${stepIndex}].click()`);
+	const geometry = await journeyGeometry(step);
 	await evaluate(`document.getElementById("journeyDock").classList.add("visible")`);
 	return geometry;
 }
@@ -2013,17 +2062,33 @@ function overlap(a, b) {
 	return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 }
 
-test("a journey step change leaves no card under the dock where the whole-canvas fit puts one", async () => {
+// The ids of the cards and labels that overlap `dock` in `geometry`, and the ids of the lines with a point inside it.
+/**
+ * @param {JourneyGeometry} geometry
+ * @param {Box} dock
+ */
+function itemsUnderDock({ cards, labels, lines }, dock) {
+	return [
+		...Object.entries(cards)
+			.filter(([, card]) => overlap(card, dock))
+			.map(([id]) => `card ${id}`),
+		...Object.entries(labels)
+			.filter(([, label]) => overlap(label, dock))
+			.map(([id]) => `label of ${id}`),
+		...Object.entries(lines)
+			.filter(([, points]) => points.some((p) => overlap({ left: p.x, right: p.x, top: p.y, bottom: p.y }, dock)))
+			.map(([id]) => `line ${id}`),
+	];
+}
+
+test("a journey step change leaves no card, line or label under the dock where the whole-canvas fit puts one", async () => {
 	await checkJourneyMoments(JOURNEY_WINDOW_SIZES, async ({ journey, step, description, geometry }) => {
-		const nodeIds = pageData.JOURNEYS[journey].steps[step].nodes;
-		const whole = await geometryWithDockHidden(step, nodeIds);
-		const dock = geometry.dock;
-		if (!Object.values(whole.cards).some((card) => overlap(card, dock))) return;
-		const covered = Object.entries(geometry.cards).filter(([, card]) => overlap(card, dock));
+		const whole = await geometryWithDockHidden(step, pageData.JOURNEYS[journey].steps[step]);
+		if (itemsUnderDock(whole, geometry.dock).length === 0) return;
 		assert.deepEqual(
-			covered.map(([id]) => id),
+			itemsUnderDock(geometry, geometry.dock),
 			[],
-			`${description}: these cards lie under the dock ${JSON.stringify(dock)}`,
+			`${description}: these items lie under the dock ${JSON.stringify(geometry.dock)}`,
 		);
 	});
 	await showGraphWithNothingSelected();
@@ -2032,7 +2097,7 @@ test("a journey step change leaves no card under the dock where the whole-canvas
 test("where the window leaves no room beside the dock, a journey step change fits the whole canvas and reports no error", async () => {
 	await assertNoErrorsDuring(() =>
 		checkJourneyMoments([{ width: 480, height: 493 }], async ({ journey, step, description, geometry }) => {
-			const whole = await geometryWithDockHidden(step, pageData.JOURNEYS[journey].steps[step].nodes);
+			const whole = await geometryWithDockHidden(step, pageData.JOURNEYS[journey].steps[step]);
 			for (const [id, card] of Object.entries(geometry.cards)) {
 				for (const side of /** @type {Side[]} */ (["left", "top", "right", "bottom"])) {
 					assert.ok(
@@ -2047,16 +2112,16 @@ test("where the window leaves no room beside the dock, a journey step change fit
 });
 
 test("the Focus button returns the cards of a journey step to where the step change put them", async () => {
-	const nodeIds = pageData.JOURNEYS[0].steps[1].nodes;
+	const step = pageData.JOURNEYS[0].steps[1];
 	for (const { width, height } of JOURNEY_WINDOW_SIZES) {
 		await atWindowSize(width, height, async () => {
 			await openJourneyTabOnSettledCanvas();
 			await click(`#stepDots .step-dot:nth-child(2)`);
-			const fitted = await journeyGeometry(nodeIds);
+			const fitted = await journeyGeometry(step);
 			await click("#zoomInBtn");
-			assert.notDeepEqual((await journeyGeometry(nodeIds)).cards, fitted.cards, "the zoom button moved no card");
+			assert.notDeepEqual((await journeyGeometry(step)).cards, fitted.cards, "the zoom button moved no card");
 			await click("#focusStepBtn");
-			assert.deepEqual((await journeyGeometry(nodeIds)).cards, fitted.cards, `at ${width} x ${height}`);
+			assert.deepEqual((await journeyGeometry(step)).cards, fitted.cards, `at ${width} x ${height}`);
 		});
 	}
 	await showGraphWithNothingSelected();
@@ -2067,18 +2132,18 @@ test("opening the Journey Walkthrough tab fits the cards of the current step as 
 		await atWindowSize(width, height, async () => {
 			await openJourneyTabOnSettledCanvas();
 			for (const [journey, { steps }] of pageData.JOURNEYS.entries()) {
-				for (const [step, { nodes }] of steps.entries()) {
+				for (const [stepIndex, step] of steps.entries()) {
 					await click(`#journeyTabs .journey-pill:nth-child(${journey + 1})`);
-					await click(`#stepDots .step-dot:nth-child(${step + 1})`);
-					const fitted = await journeyGeometry(nodes);
+					await click(`#stepDots .step-dot:nth-child(${stepIndex + 1})`);
+					const fitted = await journeyGeometry(step);
 					await click(`.nav-tab[data-view="graph"]`);
 					await click("#zoomInBtn");
-					assert.notDeepEqual((await journeyGeometry(nodes)).cards, fitted.cards, "the zoom button moved no card");
+					assert.notDeepEqual((await journeyGeometry(step)).cards, fitted.cards, "the zoom button moved no card");
 					await click(`.nav-tab[data-view="journey"]`);
 					assert.deepEqual(
-						(await journeyGeometry(nodes)).cards,
+						(await journeyGeometry(step)).cards,
 						fitted.cards,
-						`journey ${journey}, step ${step + 1} at ${width} x ${height}`,
+						`journey ${journey}, step ${stepIndex + 1} at ${width} x ${height}`,
 					);
 				}
 			}
@@ -2087,22 +2152,38 @@ test("opening the Journey Walkthrough tab fits the cards of the current step as 
 	await showGraphWithNothingSelected();
 });
 
-// The fit the Journey Walkthrough must give the cards of one step, worked out from the spec alone. `geometry` is a
-// journeyGeometry() result and `nodes` the step's cards with their map position and size. The fit is `scale` and the
-// `area` it centers the cards in: the whole canvas, or the larger-scale one of the rectangles right of and below the
-// dock when a card of the whole-canvas fit meets the dock, and a tie goes to the right.
+// The boxes of the labels of a step's edges in map px, as the page draws them.
+/**
+ * @param {Step} step
+ * @returns {Promise<Box[]>}
+ */
+function journeyLabelBoxes(step) {
+	return evaluate(`${JSON.stringify(step.edges)}.map((id) => {
+		const { x, y, width, height } = document.querySelector('.edge-label-group[data-id="' + id + '"]').getBBox();
+		return { left: x, top: y, right: x + width, bottom: y + height };
+	})`);
+}
+
+// The fit the Journey Walkthrough must give the highlighted items of one step, worked out from the spec alone.
+// `geometry` is a journeyGeometry() result and `items` the step's cards, labels and lines in map px. The fit is `scale`
+// and the `area` it centers the items' box in: the whole canvas, or the larger-scale one of the rectangles right of and
+// below the dock when an item of the whole-canvas fit lies under the dock, and a tie goes to the right. A line lies under
+// the dock where one of its points does. `boxOnlyLine` tells whether a line's box meets the dock under the whole-canvas
+// fit while none of its points does.
 /**
  * @param {JourneyGeometry} geometry
- * @param {Node[]} nodes
+ * @param {{ cards: Box[], labels: Box[], lines: Point[][] }} items
  */
-function expectedJourneyFit({ canvas, dock, viewBox }, nodes) {
+function expectedJourneyFit({ canvas, dock, viewBox }, { cards, labels, lines }) {
 	const { FIT_MARGIN, FIT_MAX_SCALE } = pageData;
 	// The map is letterboxed in the canvas, so one map pixel shows as `pixel` screen px.
 	const pixel = Math.min((canvas.right - canvas.left) / viewBox.width, (canvas.bottom - canvas.top) / viewBox.height);
-	const minX = Math.min(...nodes.map((n) => n.x));
-	const maxX = Math.max(...nodes.map((n) => n.x + n.w));
-	const minY = Math.min(...nodes.map((n) => n.y));
-	const maxY = Math.max(...nodes.map((n) => n.y + n.h));
+	const boxes = [...cards, ...labels];
+	const points = lines.flat();
+	const minX = Math.min(...boxes.map((b) => b.left), ...points.map((p) => p.x));
+	const maxX = Math.max(...boxes.map((b) => b.right), ...points.map((p) => p.x));
+	const minY = Math.min(...boxes.map((b) => b.top), ...points.map((p) => p.y));
+	const maxY = Math.max(...boxes.map((b) => b.bottom), ...points.map((p) => p.y));
 	const fitIn = (/** @type {Box} */ area) => {
 		const width = area.right - area.left - 2 * FIT_MARGIN;
 		const height = area.bottom - area.top - 2 * FIT_MARGIN;
@@ -2111,45 +2192,88 @@ function expectedJourneyFit({ canvas, dock, viewBox }, nodes) {
 		return { scale, area, centerX: (area.left + area.right) / 2, centerY: (area.top + area.bottom) / 2 };
 	};
 	const whole = fitIn(canvas);
-	const underDock = nodes.some((n) => {
-		const left = whole.centerX + pixel * whole.scale * (n.x - (minX + maxX) / 2);
-		const top = whole.centerY + pixel * whole.scale * (n.y - (minY + maxY) / 2);
-		const right = left + pixel * whole.scale * n.w;
-		const bottom = top + pixel * whole.scale * n.h;
-		return left < dock.right && dock.left < right && top < dock.bottom && dock.top < bottom;
+	const onScreenX = (/** @type {number} */ x) => whole.centerX + pixel * whole.scale * (x - (minX + maxX) / 2);
+	const onScreenY = (/** @type {number} */ y) => whole.centerY + pixel * whole.scale * (y - (minY + maxY) / 2);
+	const onScreen = (/** @type {Box} */ b) => ({
+		left: onScreenX(b.left),
+		top: onScreenY(b.top),
+		right: onScreenX(b.right),
+		bottom: onScreenY(b.bottom),
 	});
-	if (!underDock) return { ...whole, kind: "whole canvas" };
+	const pointsUnderDock = lines.map((line) =>
+		line.filter((p) =>
+			overlap({ left: onScreenX(p.x), right: onScreenX(p.x), top: onScreenY(p.y), bottom: onScreenY(p.y) }, dock),
+		),
+	);
+	const underDock = boxes.some((b) => overlap(onScreen(b), dock)) || pointsUnderDock.some((hit) => hit.length > 0);
+	const boxOnlyLine = lines.some(
+		(line, k) =>
+			pointsUnderDock[k].length === 0 &&
+			overlap(
+				onScreen({
+					left: Math.min(...line.map((p) => p.x)),
+					right: Math.max(...line.map((p) => p.x)),
+					top: Math.min(...line.map((p) => p.y)),
+					bottom: Math.max(...line.map((p) => p.y)),
+				}),
+				dock,
+			),
+	);
+	if (!underDock) return { ...whole, kind: "whole canvas", boxOnlyLine };
 	const right = fitIn({ ...canvas, left: dock.right });
 	const below = fitIn({ ...canvas, top: dock.bottom });
 	if (right && (!below || right.scale >= below.scale)) {
-		return { ...right, kind: below && right.scale === below.scale ? "tie, so right of the dock" : "right of the dock" };
+		return {
+			...right,
+			kind: below && right.scale === below.scale ? "tie, so right of the dock" : "right of the dock",
+			boxOnlyLine,
+		};
 	}
-	return below ? { ...below, kind: "below the dock" } : { ...whole, kind: "whole canvas" };
+	return below ? { ...below, kind: "below the dock", boxOnlyLine } : { ...whole, kind: "whole canvas", boxOnlyLine };
 }
 
-test("a journey step change fits the cards in the larger of the rectangles right of and below the dock, a tie goes right, and no fit passes the scale cap", async () => {
+test("a journey step change fits the cards, lines and labels in the larger of the rectangles right of and below the dock, a tie goes right, and no fit passes the scale cap", async () => {
 	const kinds = new Set();
 	const capped = new Set();
+	let boxOnlyFits = 0;
+	// An edge's points in map px do not change with the window or the step, so one sampling serves every moment.
+	const sampledLines = new Map((await sampleEdgePaths()).map(({ id, points }) => [id, points]));
 	// 780 x 493 leaves room only right of the dock, 600 x 900 favors the rectangle below it and 780 x 800 leaves both
 	// rectangles room for a small step, which both cap.
 	const sizes = [...JOURNEY_WINDOW_SIZES, { width: 600, height: 900 }, { width: 780, height: 800 }];
-	await checkJourneyMoments(sizes, ({ journey, step, description, geometry }) => {
-		const nodes = pageData.JOURNEYS[journey].steps[step].nodes.map((id) => pageData.NODES.find((n) => n.id === id));
-		const expected = expectedJourneyFit(geometry, nodes);
+	await checkJourneyMoments(sizes, async ({ journey, step, description, geometry }) => {
+		const stepData = pageData.JOURNEYS[journey].steps[step];
+		const cards = stepData.nodes.map((id) => {
+			const n = /** @type {Node} */ (pageData.NODES.find((node) => node.id === id));
+			return { left: n.x, top: n.y, right: n.x + n.w, bottom: n.y + n.h };
+		});
+		const expected = expectedJourneyFit(geometry, {
+			cards,
+			labels: await journeyLabelBoxes(stepData),
+			lines: stepData.edges.map((id) => /** @type {Point[]} */ (sampledLines.get(id))),
+		});
 		kinds.add(expected.kind);
 		if (expected.scale === pageData.FIT_MAX_SCALE) capped.add(expected.kind);
+		if (expected.boxOnlyLine && expected.kind === "whole canvas") boxOnlyFits++;
 		assert.ok(
 			Math.abs(geometry.scale - expected.scale) <= 0.0005 * expected.scale + 0.00005,
 			`${description}: the scale is ${geometry.scale}, not ${expected.scale} (${expected.kind})`,
 		);
-		const cards = Object.values(geometry.cards);
+		const screenBoxes = [...Object.values(geometry.cards), ...Object.values(geometry.labels)];
+		const screenPoints = Object.values(geometry.lines).flat();
 		const center = {
-			x: (Math.min(...cards.map((c) => c.left)) + Math.max(...cards.map((c) => c.right))) / 2,
-			y: (Math.min(...cards.map((c) => c.top)) + Math.max(...cards.map((c) => c.bottom))) / 2,
+			x:
+				(Math.min(...screenBoxes.map((b) => b.left), ...screenPoints.map((p) => p.x)) +
+					Math.max(...screenBoxes.map((b) => b.right), ...screenPoints.map((p) => p.x))) /
+				2,
+			y:
+				(Math.min(...screenBoxes.map((b) => b.top), ...screenPoints.map((p) => p.y)) +
+					Math.max(...screenBoxes.map((b) => b.bottom), ...screenPoints.map((p) => p.y))) /
+				2,
 		};
 		assert.ok(
 			Math.abs(center.x - expected.centerX) < 1 && Math.abs(center.y - expected.centerY) < 1,
-			`${description}: the cards are centered at ${center.x}, ${center.y}, not at ${expected.centerX}, ${expected.centerY} (${expected.kind})`,
+			`${description}: the items are centered at ${center.x}, ${center.y}, not at ${expected.centerX}, ${expected.centerY} (${expected.kind})`,
 		);
 	});
 	assert.deepEqual(
@@ -2158,6 +2282,10 @@ test("a journey step change fits the cards in the larger of the rectangles right
 		"the window sizes left a kind of fit untested",
 	);
 	assert.ok(capped.size > 0, "no step reached the scale cap");
+	assert.ok(
+		boxOnlyFits > 0,
+		"no step has a line whose box meets the dock while its points do not, with a whole-canvas fit",
+	);
 	await showGraphWithNothingSelected();
 });
 
