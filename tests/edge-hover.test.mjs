@@ -4,7 +4,6 @@
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import {
-	click,
 	evaluate,
 	mouse,
 	pageData,
@@ -24,9 +23,6 @@ after(stopBrowser);
 // fails when no label gets the move, so that it cannot pass without checking a label's leave.
 test("an edge highlight clears when the pointer leaves the edge or its label, on every edge", async () => {
 	await showGraphWithNothingSelected();
-	// In the narrow test window a selection opens the inspector over the canvas, and Escape leaves it open.
-	const inspectorIsOpen = `!document.getElementById("inspector").classList.contains("collapsed")`;
-	if (await evaluate(inspectorIsOpen)) await click("#closeInspectorBtn");
 	await valueAfterSettling(`document.getAnimations().length`, 0);
 	const { targets, empty } = await evaluate(`(() => {
 		const inWindow = ({ x, y }) => x > 0 && y > 0 && x < innerWidth && y < innerHeight;

@@ -5649,6 +5649,8 @@
 				/* =======================================================================
 				9. Inspector Drawer Rendering (Overview, Node, or Edge)
 				======================================================================= */
+				const narrowWindow = matchMedia("(max-width: 900px)");
+
 				function openInspector() {
 					state.inspectorOpen = true;
 					inspector.classList.remove("collapsed");
@@ -6175,7 +6177,10 @@
 						if (ev.key === "ArrowRight") nextStepBtn.click();
 						if (ev.key === "ArrowLeft") prevStepBtn.click();
 					}
-					if (ev.key === "Escape") clearSelection();
+					if (ev.key === "Escape") {
+						clearSelection();
+						if (narrowWindow.matches) closeInspector();
+					}
 				});
 
 				/* =======================================================================
@@ -6513,13 +6518,13 @@
 					renderOverviewInspector();
 					renderMatrix();
 					toggleInspectorBtn.classList.add("active");
-					if (window.innerWidth <= 900) closeInspector();
+					if (narrowWindow.matches) closeInspector();
 					fitView();
 					updateGraphStyles();
 				}
 
 				window.addEventListener("resize", () => {
-					if (window.innerWidth <= 900 && !state.selectedNodeId && !state.selectedEdgeId) {
+					if (narrowWindow.matches && !state.selectedNodeId && !state.selectedEdgeId) {
 						closeInspector();
 					}
 				});

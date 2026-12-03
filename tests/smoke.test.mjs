@@ -218,6 +218,38 @@ test("Escape restores the overview inspector", async () => {
 	assert.equal(await text("#inspTitle"), "claude-config: workflow and configuration, at commit 29afff1");
 });
 
+// The stylesheet's @media rule that positions `.inspector` over the canvas gives the breakpoint, so the test pins both
+// sides of it without a width of its own.
+test("Escape closes the inspector at the stylesheet's breakpoint width and not 1 px wider", async () => {
+	await click(`.nav-tab[data-view="graph"]`);
+	const breakpoint = await evaluate(`(() => {
+		for (const sheet of document.styleSheets) {
+			for (const rule of sheet.cssRules) {
+				if (rule instanceof CSSMediaRule && [...rule.cssRules].some((inner) => inner.selectorText === ".inspector"))
+					return Number(rule.conditionText.match(/max-width:\\s*(\\d+)px/)[1]);
+			}
+		}
+	})()`);
+	assert.ok(breakpoint > 0, "no media rule with .inspector gives a max-width");
+	const height = await evaluate(`innerHeight`);
+	const overviewTitle = "claude-config: workflow and configuration, at commit 29afff1";
+	for (const [width, inspectorCloses] of [
+		[breakpoint, true],
+		[breakpoint + 1, false],
+	]) {
+		await atWindowSize(width, height, async () => {
+			await dispatchClick(`#nodesLayer .node-group`);
+			await evaluate(`document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
+			assert.equal(await text("#inspTitle"), overviewTitle, `Escape at ${width} px did not show the overview`);
+			assert.equal(
+				await evaluate(`document.getElementById("inspector").classList.contains("collapsed")`),
+				inspectorCloses,
+				`Escape at ${width} px ${inspectorCloses ? "left the inspector open" : "closed the inspector"}`,
+			);
+		});
+	}
+});
+
 test("a matrix node button opens the full graph with that node selected", async () => {
 	await click(`.nav-tab[data-view="matrix"]`);
 	const nodeTitle = await text("#matrixBody .matrix-node-btn");
