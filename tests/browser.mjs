@@ -10,15 +10,93 @@ import { pathToFileURL } from "node:url";
 
 export const PAGE_URL = new URL("../workflow-lean-architecture.html", import.meta.url);
 
+/**
+ * One node of the page's NODES. `x`, `y`, `w` and `h` are the pixels that layOutPage() writes.
+ * @typedef {object} Node
+ * @property {string} id
+ * @property {string} zone
+ * @property {string} type
+ * @property {string} badge
+ * @property {string} title
+ * @property {string} subtitle
+ * @property {string} meta
+ * @property {string} path
+ * @property {number} col
+ * @property {number} row
+ * @property {string} summary
+ * @property {string[]} rules
+ * @property {number} x
+ * @property {number} y
+ * @property {number} w
+ * @property {number} h
+ */
+/**
+ * @typedef {object} Edge
+ * @property {string} id
+ * @property {string} from
+ * @property {string} to
+ * @property {string} cat
+ * @property {string} label
+ * @property {string} detail
+ */
+/**
+ * @typedef {object} Zone
+ * @property {string} id
+ * @property {string} title
+ * @property {string} sub
+ */
+/**
+ * @typedef {object} Step
+ * @property {string} tag
+ * @property {string} title
+ * @property {string} desc
+ * @property {string} guardrail
+ * @property {string[]} nodes
+ * @property {string[]} edges
+ */
+/**
+ * @typedef {object} Journey
+ * @property {string} id
+ * @property {string} name
+ * @property {Step[]} steps
+ */
+/**
+ * What startBrowser() reads from the page script: its data and the constants the tests compare against.
+ * @typedef {object} PageData
+ * @property {Record<string, { dark: string, light: string }>} NODE_COLORS
+ * @property {Record<string, { label: string, color: string, desc: string }>} EDGE_CATEGORIES
+ * @property {Node[]} NODES
+ * @property {Edge[]} EDGES
+ * @property {Zone[]} ZONES
+ * @property {Journey[]} JOURNEYS
+ * @property {Record<string, string>} MERMAID_IDS
+ * @property {number} REROUTE_ROUNDS
+ * @property {number} LANE
+ * @property {number} MIN_PORT_RUN
+ * @property {number} EDGE_HOVER_GRACE_MS
+ * @property {number} FIT_MARGIN
+ * @property {number} FIT_MAX_SCALE
+ */
+/**
+ * What connectToPage() returns. A DevTools Protocol result and message are JSON that the browser sends.
+ * @typedef {object} DevTools
+ * @property {(method: string, params?: object) => Promise<any>} send
+ * @property {(listener: (msg: any) => void) => () => void} on Returns a function that removes the listener again.
+ * @property {() => void} close
+ */
+
+/** @type {import("node:child_process").ChildProcess | undefined} */
 let chromium;
+/** @type {string | undefined} */
 let profileDir;
 // An importing file cannot assign to an exported binding, so startBrowser() fills these objects in place.
-export const devtools = {};
+export const devtools = /** @type {DevTools} */ ({});
+/** @type {string[]} */
 export const pageErrors = [];
-// The page's NODES, EDGES, ZONES and JOURNEYS, read once by startBrowser().
-/** @type {any} */
-export const pageData = {};
+// The page's data, read once by startBrowser().
+export const pageData = /** @type {PageData} */ ({});
 
+/** @param {string} userDataDir */
 function launchChromium(userDataDir) {
 	const proc = spawn(
 		"chromium",
@@ -46,10 +124,14 @@ function launchChromium(userDataDir) {
 	});
 }
 
+/**
+ * @param {string} browserUrl
+ * @returns {Promise<DevTools>}
+ */
 async function connectToPage(browserUrl) {
 	const { host } = new URL(browserUrl);
 	const targets = await (await fetch(`http://${host}/json/list`)).json();
-	const page = targets.find((t) => t.type === "page");
+	const page = targets.find((/** @type {{ type: string }} */ t) => t.type === "page");
 	if (!page) throw new Error(`chromium at ${host} has no page target`);
 
 	const ws = new WebSocket(page.webSocketDebuggerUrl);
@@ -60,6 +142,7 @@ async function connectToPage(browserUrl) {
 
 	let nextId = 1;
 	const pending = new Map();
+	/** @type {((msg: any) => void)[]} */
 	const listeners = [];
 	ws.addEventListener("message", (event) => {
 		const msg = JSON.parse(event.data);
@@ -90,12 +173,17 @@ async function connectToPage(browserUrl) {
 	};
 }
 
+/** @param {any} msg */
 function recordPageErrors(msg) {
 	if (msg.method === "Runtime.exceptionThrown") {
 		const details = msg.params.exceptionDetails;
 		pageErrors.push(details.exception?.description ?? details.text);
 	} else if (msg.method === "Runtime.consoleAPICalled" && msg.params.type === "error") {
-		pageErrors.push(msg.params.args.map((arg) => arg.value ?? arg.description).join(" "));
+		pageErrors.push(
+			msg.params.args
+				.map((/** @type {{ value?: unknown, description?: string }} */ arg) => arg.value ?? arg.description)
+				.join(" "),
+		);
 	} else if (msg.method === "Log.entryAdded" && msg.params.entry.level === "error") {
 		pageErrors.push(msg.params.entry.text);
 	}
@@ -131,6 +219,7 @@ export async function stopBrowser() {
 	if (profileDir) await rm(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }
 
+/** @param {string} url */
 export async function loadPage(url) {
 	/** @type {() => void} */
 	let stopListening;
@@ -145,6 +234,10 @@ export async function loadPage(url) {
 // Loads a copy of the page that runs the JavaScript statements `edit` on the data just before init(), and returns the
 // errors the copy reported and the value of the expression `read` on the copy. It then loads the real page again, and
 // the copy's errors leave pageErrors.
+/**
+ * @param {string} edit
+ * @param {string} read
+ */
 export async function loadPageCopy(edit, read) {
 	const page = await readFile(PAGE_URL, "utf8");
 	const marker = "\n\t\t\t\tinit();\n";
@@ -164,6 +257,7 @@ export async function loadPageCopy(edit, read) {
 	}
 }
 
+/** @param {string} expression */
 export async function evaluate(expression) {
 	const { result, exceptionDetails } = await devtools.send("Runtime.evaluate", {
 		expression,
@@ -176,10 +270,15 @@ export async function evaluate(expression) {
 	return result.value;
 }
 
+/** @param {string} selector */
 export function click(selector) {
 	return evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
 }
 
+/**
+ * @param {"mouseMoved" | "mousePressed" | "mouseReleased"} type
+ * @param {{ x: number, y: number }} point
+ */
 export function mouse(type, { x, y }) {
 	const pressing = type !== "mouseMoved";
 	return devtools.send("Input.dispatchMouseEvent", {
@@ -200,6 +299,10 @@ export async function showGraphWithNothingSelected() {
 
 // Polls until the page's value of `expression` equals `expected`, or 2 s pass, and returns the last value read. The
 // page fades labels over 0.16 s and ends an edge hover after a short delay, so the new state is not instant.
+/**
+ * @param {string} expression
+ * @param {unknown} expected
+ */
 export async function valueAfterSettling(expression, expected) {
 	let value = await evaluate(expression);
 	for (let waited = 0; value !== expected && waited < 2000; waited += 25) {

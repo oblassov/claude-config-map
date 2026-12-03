@@ -1,1 +1,1 @@
-{ "compilerOptions": { "checkJs": true, "strict": false } }
+{ "compilerOptions": { "checkJs": true, "strict": false, "noImplicitAny": true } }

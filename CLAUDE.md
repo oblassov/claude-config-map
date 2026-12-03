@@ -41,8 +41,9 @@ of the page that runs the statements `edit` on the data before `init()`, and ret
 `vscode-html-language-server` on `.html` files. After each edit it reports syntax errors in the inline CSS and
 JavaScript. It does not report undefined names, because it checks the script without type checking.
 
-`jsconfig.json` turns on type checking without strict mode for `tests/smoke.test.mjs` in the TypeScript language server
-of the `typescript-lsp` plugin, which reports type errors after each edit of the tests.
+`jsconfig.json` turns on type checking without strict mode, with `noImplicitAny`, for every JavaScript file in the
+project outside folders that start with a dot: today the three files under `tests/`. The TypeScript language server of
+the `typescript-lsp` plugin reports type errors after each edit of the tests, and an untyped parameter is one.
 
 - View: open the file in a browser, for example `xdg-open workflow-lean-architecture.html`.
 

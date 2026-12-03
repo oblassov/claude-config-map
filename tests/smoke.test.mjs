@@ -2,6 +2,7 @@
 // DevTools Protocol. Chromium needs sockets that the Claude Code sandbox blocks, so run these outside it.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
+/** @import { Node, PageData } from "./browser.mjs" */
 import {
 	PAGE_URL,
 	click,
@@ -18,16 +19,36 @@ import {
 	valueAfterSettling,
 } from "./browser.mjs";
 
+/** @typedef {{ x: number, y: number }} Point */
+/** @typedef {"left" | "right" | "top" | "bottom"} Side */
+/** @typedef {"light" | "dark"} Theme */
+/** @typedef {{ background: string, text: string, nodeColors: Record<string, string> }} ThemeColors */
+/** @typedef {{ width: number, height: number }} WindowSize */
+/** @typedef {{ name: string, step: number, act: () => Promise<unknown> }} Moment */
+/** @typedef {{ canvas: Box, dock: Box, cards: Record<string, Box>, viewBox: WindowSize, scale: number }} JourneyGeometry */
+/** @typedef {{ journey: number, step: number, description: string, geometry: JourneyGeometry }} MomentCheck */
+/** @typedef {{ left: number, top: number, right: number, bottom: number }} Box */
+/** @typedef {Box & { id: string, zone: string }} CardBox */
+/** @typedef {{ id: string, from: string, to: string, points: Point[] }} SampledEdge */
+/** @typedef {SampledEdge & { d: string }} EdgePolyline */
+/** @typedef {{ id: string, center: Point, width: number, height: number, d: string }} LabelGeometry */
+/** @typedef {{ id: string, street: string, lo: number, hi: number, lane: number }} LaneRun */
+
 before(startBrowser);
 after(stopBrowser);
 
 // SVG elements have no click() method, so the canvas nodes get a dispatched click instead.
+/** @param {string} selector */
 function dispatchClick(selector) {
 	return evaluate(
 		`document.querySelector(${JSON.stringify(selector)}).dispatchEvent(new MouseEvent("click", { bubbles: true }))`,
 	);
 }
 
+/**
+ * @param {string} selector
+ * @returns {Promise<string>}
+ */
 function text(selector) {
 	return evaluate(`document.querySelector(${JSON.stringify(selector)}).textContent`);
 }
@@ -38,6 +59,7 @@ async function badgeCounts() {
 	return { nodes, edges };
 }
 
+/** @param {() => Promise<unknown>} action */
 async function assertNoErrorsDuring(action) {
 	const start = pageErrors.length;
 	await action();
@@ -46,6 +68,7 @@ async function assertNoErrorsDuring(action) {
 
 // Loads a copy of the page that runs the JavaScript statements `edit` on the data just before init(), and returns the
 // errors the copy reported.
+/** @param {string} edit */
 async function loadPageWithData(edit) {
 	return (await loadPageCopy(edit, "undefined")).errors;
 }
@@ -259,6 +282,7 @@ test("a matrix node button opens the full graph with that node selected", async 
 });
 
 // Counts the edge labels the user can see: rendered (no display:none on the label or an ancestor) and fully opaque.
+/** @param {unknown} expected */
 function visibleEdgeLabelCount(expected) {
 	return valueAfterSettling(
 		`[...document.querySelectorAll("#graphSvg .edge-label-group")].filter(
@@ -281,6 +305,7 @@ test("edge labels paint above every node card", async () => {
 });
 
 // Returns each node card's id, zone and rectangle as drawn, in SVG coordinates.
+/** @returns {Promise<CardBox[]>} */
 function cardBoxes() {
 	return evaluate(`[...document.querySelectorAll("#nodesLayer .node-group")].map((group) => {
 		const [x, y] = group.getAttribute("transform").match(/-?[0-9.]+/g).map(Number);
@@ -289,6 +314,10 @@ function cardBoxes() {
 	})`);
 }
 
+/**
+ * @param {Point} point
+ * @param {Box} card
+ */
 function strictlyInside(point, card) {
 	return point.x > card.left && point.x < card.right && point.y > card.top && point.y < card.bottom;
 }
@@ -363,7 +392,7 @@ test("every card shares one size of at least 360 by 120 px", async () => {
 test("cards in one map column share their left, center and right lines, and cards in one map row their top, center and bottom lines", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
 	const cards = new Map((await cardBoxes()).map((card) => [card.id, card]));
-	const lines = (card) => ({
+	const lines = (/** @type {CardBox} */ card) => ({
 		left: card.left,
 		right: card.right,
 		top: card.top,
@@ -372,7 +401,8 @@ test("cards in one map column share their left, center and right lines, and card
 		centerY: (card.top + card.bottom) / 2,
 	});
 	const lineSets = new Map();
-	const addLine = (key, value) => lineSets.set(key, (lineSets.get(key) ?? new Set()).add(value));
+	const addLine = (/** @type {string} */ key, /** @type {number} */ value) =>
+		lineSets.set(key, (lineSets.get(key) ?? new Set()).add(value));
 	for (const { id, col, row } of pageData.NODES) {
 		const box = lines(cards.get(id));
 		addLine(`column ${col} left`, box.left);
@@ -385,7 +415,7 @@ test("cards in one map column share their left, center and right lines, and card
 	const apart = [...lineSets].filter(([, values]) => values.size > 1).map(([key]) => key);
 	assert.deepEqual(apart, []);
 	// The columns and the rows follow each other, with a channel between them.
-	const edge = (key) => [...lineSets.get(key)][0];
+	const edge = (/** @type {string} */ key) => [...lineSets.get(key)][0];
 	const { columns, rows } = mapSize();
 	for (let col = 0; col < columns - 1; col++) {
 		if (lineSets.has(`column ${col + 1} left`) && lineSets.has(`column ${col} right`)) {
@@ -453,6 +483,7 @@ test("a zone's title row grows so that a subtitle of several lines stays above i
 });
 
 // Returns each zone's id and its outline's rectangle as drawn.
+/** @returns {Promise<(Box & { id: string })[]>} */
 function zoneBoxes() {
 	return evaluate(`[...document.querySelectorAll("#zonesLayer .zone-group")].map((group) => {
 		const { x, y, width, height } = group.querySelector(".zone-rect").getBBox();
@@ -505,6 +536,7 @@ test("no edge label overlaps a node card", async () => {
 });
 
 // Returns each drawn edge's id, its two cards and a point every 2 px along its path.
+/** @returns {Promise<SampledEdge[]>} */
 function sampleEdgePaths() {
 	return evaluate(`[...document.querySelectorAll("#edgesLayer .edge-group")].map((group) => {
 		const path = group.querySelector(".edge-path");
@@ -556,13 +588,15 @@ test("two edges that run side by side lie at least LANE apart", async () => {
 	const runs = (await edgePolylines()).flatMap(({ id, points }) =>
 		points.slice(1).map((to, i) => ({ id, from: points[i], to })),
 	);
-	const vertical = (run) => run.from.x === run.to.x;
-	const span = (run, axis) => [run.from[axis], run.to[axis]].sort((p, q) => p - q);
+	/** @typedef {(typeof runs)[number]} Run */
+	const vertical = (/** @type {Run} */ run) => run.from.x === run.to.x;
+	const span = (/** @type {Run} */ run, /** @type {"x" | "y"} */ axis) =>
+		[run.from[axis], run.to[axis]].sort((p, q) => p - q);
 	const close = new Set();
 	for (const [i, a] of runs.entries()) {
 		for (const b of runs.slice(i + 1)) {
 			if (a.id === b.id || vertical(a) !== vertical(b)) continue;
-			const [along, across] = vertical(a) ? ["y", "x"] : ["x", "y"];
+			const [along, across] = vertical(a) ? /** @type {const} */ (["y", "x"]) : /** @type {const} */ (["x", "y"]);
 			const [[aLo, aHi], [bLo, bHi]] = [span(a, along), span(b, along)];
 			const gap = Math.abs(a.from[across] - b.from[across]);
 			if (Math.min(aHi, bHi) > Math.max(aLo, bLo) && gap < pageData.LANE)
@@ -578,11 +612,16 @@ test("two edges that run side by side lie at least LANE apart", async () => {
 // arc's end when the path turns from a horizontal run, and the other way round from a vertical run. It turns from a
 // horizontal run exactly when the sweep flag is 1 (clockwise) and the arc's x and y change with the same sign, or the
 // flag is 0 and they change with opposite signs.
+/**
+ * @param {string} d
+ * @returns {Point[]}
+ */
 function portsAndCorners(d) {
 	const commands = [...d.matchAll(/([MLA])([^MLA]*)/g)].map(([, command, args]) => {
 		const numbers = args.trim().split(/[ ,]+/).map(Number);
 		return { command, numbers, x: numbers[numbers.length - 2], y: numbers[numbers.length - 1] };
 	});
+	/** @type {Point[]} */
 	const corners = [];
 	commands.forEach(({ command, numbers, x, y }, i) => {
 		if (command !== "A") return;
@@ -595,7 +634,9 @@ function portsAndCorners(d) {
 }
 
 // Returns each drawn edge's id, its two cards, its path's `d` and the points of portsAndCorners(d).
+/** @returns {Promise<EdgePolyline[]>} */
 async function edgePolylines() {
+	/** @type {{ id: string, from: string, to: string, d: string }[]} */
 	const paths = await evaluate(`[...document.querySelectorAll("#edgesLayer .edge-group")].map((group) => ({
 		id: group.dataset.id,
 		from: group.dataset.from,
@@ -607,8 +648,14 @@ async function edgePolylines() {
 
 // The points where two polylines cross: where a segment of each passes from one side of a segment of the other to its
 // other side. Two polylines that only touch, at a corner or along a shared stretch, do not cross there.
+/**
+ * @param {Point[]} a
+ * @param {Point[]} b
+ * @returns {Point[]}
+ */
 function crossingPoints(a, b) {
-	const side = (p, q, r) => Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
+	const side = (/** @type {Point} */ p, /** @type {Point} */ q, /** @type {Point} */ r) =>
+		Math.sign((q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x));
 	const found = [];
 	for (let i = 0; i + 1 < a.length; i++) {
 		for (let j = 0; j + 1 < b.length; j++) {
@@ -646,6 +693,7 @@ test("no two edges that share a card cross more than once", async () => {
 // each edge lists its runs as street, stretch along the street and lane, for example "v12:9-22:2".
 test("no run lies above an empty lane", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
+	/** @type {{ id: string, lanes: string }[]} */
 	const lists = await evaluate(
 		`[...document.querySelectorAll("#edgesLayer .edge-group")].map((group) => ({ id: group.dataset.id, lanes: group.dataset.lanes }))`,
 	);
@@ -654,10 +702,11 @@ test("no run lies above an empty lane", async () => {
 			const [, street, lo, hi, lane] = run
 				.match(/^(\w+):(\d+)-(\d+):(\d+)$/)
 				.map((part, i) => (i < 2 ? part : Number(part)));
-			return { id, street, lo, hi, lane };
+			// The map turns every capture after the first two into a number.
+			return /** @type {LaneRun} */ ({ id, street, lo, hi, lane });
 		}),
 	);
-	const meet = (a, b) => a.lo <= b.hi && b.lo <= a.hi;
+	const meet = (/** @type {LaneRun} */ a, /** @type {LaneRun} */ b) => a.lo <= b.hi && b.lo <= a.hi;
 	const floating = [];
 	for (const run of runs) {
 		if (run.lane === 0) continue;
@@ -673,7 +722,7 @@ test("no run lies above an empty lane", async () => {
 test("every edge starts and ends on the border of its card, within 1 px", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
 	const cards = new Map((await cardBoxes()).map((card) => [card.id, card]));
-	const distanceToBorder = (card, { x, y }) => {
+	const distanceToBorder = (/** @type {Box} */ card, /** @type {Point} */ { x, y }) => {
 		const inside = Math.min(x - card.left, card.right - x, y - card.top, card.bottom - y);
 		if (inside >= 0) return inside;
 		return Math.hypot(Math.max(card.left - x, 0, x - card.right), Math.max(card.top - y, 0, y - card.bottom));
@@ -725,7 +774,7 @@ test("no edge passes over a zone's title or subtitle", async () => {
 // that the arrowhead sits on a straight run. An edge drawn as one straight run has no corner.
 test("each edge's first and last corner lie at least MIN_PORT_RUN from its card", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
-	const distance = (p, q) => Math.hypot(q.x - p.x, q.y - p.y);
+	const distance = (/** @type {Point} */ p, /** @type {Point} */ q) => Math.hypot(q.x - p.x, q.y - p.y);
 	const short = [];
 	for (const { id, points } of await edgePolylines()) {
 		if (points.length < 3) continue;
@@ -769,6 +818,7 @@ const EDGE_LABELS = `[...document.querySelectorAll("#edgeLabelsLayer .edge-label
 // True when a label of EDGE_LABELS lies on a straight stretch of its own edge: its center is on one straight piece of
 // the path and the label's length along that piece, its width on a horizontal piece and its height on a vertical one,
 // lies inside it.
+/** @param {LabelGeometry} label */
 function onStraightStretch({ center, width, height, d }) {
 	const points = [...d.matchAll(/([MLA])([^MLA]*)/g)].map(([, command, args]) => {
 		const [x, y] = args.trim().split(/[ ,]+/).slice(-2).map(Number);
@@ -791,6 +841,7 @@ function onStraightStretch({ center, width, height, d }) {
 
 test("each edge label lies on a straight stretch of its own edge", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
+	/** @type {LabelGeometry[]} */
 	const labels = await evaluate(EDGE_LABELS);
 	const off = labels.filter((label) => !onStraightStretch(label)).map((label) => label.id);
 	assert.deepEqual(off, []);
@@ -799,6 +850,7 @@ test("each edge label lies on a straight stretch of its own edge", async () => {
 // Two cards of one zone with an edge each way that sit, or can sit, side by side in one map row: the ids of the two
 // edges, the id of the card to move and the slot it moves to. A pair that already sits side by side comes first, with
 // no card to move and no slot. Otherwise the second card moves into an empty slot of its zone beside the first card.
+/** @param {Pick<PageData, "NODES" | "EDGES">} data */
 function findOppositeEdgesBesideEachOther({ NODES, EDGES }) {
 	const nodeById = new Map(NODES.map((node) => [node.id, node]));
 	const pairs = EDGES.flatMap((edge) => {
@@ -824,6 +876,7 @@ function findOppositeEdgesBesideEachOther({ NODES, EDGES }) {
 test("two edges in opposite directions between cards that sit, or can sit, side by side each keep their label on their edge", async () => {
 	const pair = findOppositeEdgesBesideEachOther(pageData);
 	assert.ok(pair, "no two cards of one zone with an edge each way sit, or can sit, side by side");
+	/** @type {{ errors: string[], value: LabelGeometry[] }} */
 	const { errors, value: labels } = await loadPageCopy(
 		pair.move
 			? `Object.assign(NODES.find((n) => n.id === ${JSON.stringify(pair.move)}), ${JSON.stringify(pair.slot)});`
@@ -845,9 +898,10 @@ test("two edges in opposite directions between cards that sit, or can sit, side 
 
 // Each edge label of EDGE_LABELS with its background box, and for each drawn edge the samples of its path, every 2 px,
 // that lie strictly inside that box. Edges with no sample inside are left out.
+/** @returns {Promise<(LabelGeometry & { under: { id: string, points: Point[] }[] })[]>} */
 async function samplesUnderLabels() {
 	const [labels, edges] = await Promise.all([evaluate(EDGE_LABELS), sampleEdgePaths()]);
-	return labels.map((label) => {
+	return labels.map((/** @type {LabelGeometry} */ label) => {
 		const box = {
 			left: label.center.x - label.width / 2,
 			right: label.center.x + label.width / 2,
@@ -863,6 +917,10 @@ async function samplesUnderLabels() {
 
 // True when all points share one value of `axis`, within 0.5 px: a horizontal straight run for "y", a vertical one
 // for "x". A corner arc changes both.
+/**
+ * @param {Point[]} points
+ * @param {"x" | "y"} axis
+ */
 function shareAxis(points, axis) {
 	return points.every((point) => Math.abs(point[axis] - points[0][axis]) < 0.5);
 }
@@ -886,6 +944,7 @@ test("a label on a horizontal run covers another edge only where a vertical stra
 // farthest outside the box, its side is the side the tip lies beyond, and its two other corners lie on that side.
 test("each label has a label triangle on each of the two sides its edge passes through, with its tip on its own edge's drawn path within 1 px", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
+	/** @type {{ id: string, box: Box, samples: Point[], triangles: Point[][] }[]} */
 	const labels = await evaluate(`[...document.querySelectorAll("#edgeLabelsLayer .edge-label-group")].map((label) => {
 		const { x, y, width, height } = label.querySelector(".edge-label-bg").getBBox();
 		const box = { left: x, right: x + width, top: y, bottom: y + height };
@@ -901,6 +960,7 @@ test("each label has a label triangle on each of the two sides its edge passes t
 		);
 		return { id: label.dataset.id, box, samples, triangles };
 	})`);
+	/** @type {(point: Point, box: Box) => string} */
 	const sideOf = (point, box) => {
 		const levelWithSides = point.y > box.top && point.y < box.bottom;
 		const levelWithTopAndBottom = point.x > box.left && point.x < box.right;
@@ -909,10 +969,16 @@ test("each label has a label triangle on each of the two sides its edge passes t
 		if (levelWithTopAndBottom) return point.y <= box.top ? "top" : "bottom";
 		return "corner";
 	};
-	const outside = (point, box) =>
+	const outside = (/** @type {Point} */ point, /** @type {Box} */ box) =>
 		Math.max(box.left - point.x, point.x - box.right, box.top - point.y, point.y - box.bottom);
+	/** @type {(box: Box, side: Side) => ["x" | "y", number]} */
 	const lineOf = (box, side) =>
-		({ left: ["x", box.left], right: ["x", box.right], top: ["y", box.top], bottom: ["y", box.bottom] })[side];
+		/** @type {Record<Side, ["x" | "y", number]>} */ ({
+			left: ["x", box.left],
+			right: ["x", box.right],
+			top: ["y", box.top],
+			bottom: ["y", box.bottom],
+		})[side];
 	const faults = [];
 	for (const { id, box, samples, triangles } of labels) {
 		const regions = new Set(samples.map((point) => sideOf(point, box)));
@@ -923,13 +989,13 @@ test("each label has a label triangle on each of the two sides its edge passes t
 			const side = outside(tip, box) > 0 ? sideOf(tip, box) : "inside";
 			marked.push(side);
 			if (!["left", "right", "top", "bottom"].includes(side)) continue;
-			const [axis, line] = lineOf(box, side);
+			const [axis, line] = lineOf(box, /** @type {Side} */ (side));
 			if (!corners.filter((corner) => corner !== tip).every((corner) => Math.abs(corner[axis] - line) < 0.5))
 				faults.push(`${id}: the ${side} triangle's base is off the label's border`);
 			const gap = Math.min(...samples.map((point) => Math.hypot(point.x - tip.x, point.y - tip.y)));
 			if (gap > 1) faults.push(`${id}: the ${side} triangle's tip is ${gap.toFixed(2)} px from its edge`);
 		}
-		const sorted = (sides) => [...sides].sort().join(" and ");
+		const sorted = (/** @type {string[]} */ sides) => [...sides].sort().join(" and ");
 		if (sorted(marked) !== sorted(through))
 			faults.push(
 				`${id}: its edge passes through ${sorted(through) || "no side"}, its triangles sit on ${sorted(marked) || "no side"}`,
@@ -982,7 +1048,7 @@ test("hovering a shown edge label shows the edge's tooltip, and clicking it sele
 
 test("an edge's label stays reachable briefly after the pointer leaves the edge", async () => {
 	await showGraphWithNothingSelected();
-	const edgeEvent = (type) =>
+	const edgeEvent = (/** @type {string} */ type) =>
 		evaluate(
 			`document.querySelector("#edgesLayer .edge-group").dispatchEvent(new MouseEvent("${type}", { bubbles: false }))`,
 		);
@@ -1014,7 +1080,7 @@ test("a hidden edge label does not catch the mouse", async () => {
 
 test("hovering an edge shows only its label, and leaving hides it", async () => {
 	await showGraphWithNothingSelected();
-	const hover = (type) =>
+	const hover = (/** @type {string} */ type) =>
 		evaluate(
 			`document.querySelector("#edgesLayer .edge-group").dispatchEvent(new MouseEvent("${type}", { bubbles: false }))`,
 		);
@@ -1051,6 +1117,7 @@ test("the overview inspector's title names claude-config and its commit", async 
 });
 
 // The .legend-row elements of the overview inspector section with this title.
+/** @param {string} title */
 function inspectorRows(title) {
 	return `[...document.querySelectorAll("#inspBody .insp-section")]
 		.find((section) => section.querySelector(".insp-section-title")?.textContent === ${JSON.stringify(title)})
@@ -1059,7 +1126,7 @@ function inspectorRows(title) {
 
 test("the overview inspector lists each category in the line style of its drawn edges", async () => {
 	await showGraphWithNothingSelected();
-	const lineStyle = (path) => `(() => {
+	const lineStyle = (/** @type {string} */ path) => `(() => {
 		const style = getComputedStyle(${path});
 		return { stroke: style.stroke, dash: style.strokeDasharray };
 	})()`;
@@ -1101,6 +1168,7 @@ test("each node's canvas subtitle is the full subtitle, or a prefix of it ending
 
 const MERMAID_EDGE_LINE = /^ {2}\S+ (?:-->|-\.->|==>)\|"(.*)"\| \S+$/;
 
+/** @param {RegExp} pattern */
 async function mermaidLineMatches(pattern) {
 	const markdown = await text("#mdContent");
 	return markdown
@@ -1136,6 +1204,11 @@ test("workflow.md export has no replacement characters", async () => {
 });
 
 // Each string inside `value`, with the path that leads to it, such as "NODES.3.rules.1".
+/**
+ * @param {unknown} value
+ * @param {string} path
+ * @returns {{ path: string, value: string }[]}
+ */
 function stringsWithPaths(value, path) {
 	if (typeof value === "string") return [{ path, value }];
 	if (value === null || typeof value !== "object") return [];
@@ -1247,6 +1320,7 @@ async function waitForToast() {
 
 // The Clipboard API is missing outside secure contexts, so the stub removes it the way such a page sees it.
 // execCommandBody holds the statements the stubbed document.execCommand("copy") runs.
+/** @param {string} execCommandBody */
 async function copyWithoutClipboardApi(execCommandBody) {
 	await click(`.nav-tab[data-view="markdown"]`);
 	await evaluate(`(() => {
@@ -1288,6 +1362,10 @@ test("the copy button asks for a manual copy when the fallback throws", async ()
 });
 
 // Moves the mouse over the element, reads its computed style, and moves the mouse away again.
+/**
+ * @param {string} selector
+ * @param {string[]} properties
+ */
 async function hoveredStyle(selector, properties) {
 	const [x, y] = await evaluate(
 		`(() => { const r = document.querySelector(${JSON.stringify(selector)}).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`,
@@ -1389,11 +1467,12 @@ function elementsWithLiteralColors() {
 test("no element holds a literal color in its inline style or color attributes, on any tab", async () => {
 	await showGraphWithNothingSelected();
 	// The hovered edge fills the tooltip, and the overview inspector shows the key until a node is selected.
-	const hoverEdge = (type) =>
+	const hoverEdge = (/** @type {string} */ type) =>
 		evaluate(
 			`document.querySelector("#edgesLayer .edge-group").dispatchEvent(new MouseEvent("${type}", { bubbles: false }))`,
 		);
 	await hoverEdge("mouseenter");
+	/** @type {Record<string, string[]>} */
 	const found = { overview: await elementsWithLiteralColors() };
 	await hoverEdge("mouseleave");
 	await dispatchClick(`#nodesLayer .node-group`);
@@ -1409,11 +1488,16 @@ test("no element holds a literal color in its inline style or color attributes, 
 });
 
 // Emulates the system's color scheme `scheme`, "light" or "dark".
+/** @param {Theme} scheme */
 function emulateColorScheme(scheme) {
 	return devtools.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: scheme }] });
 }
 
 // Runs `action` with the system's color scheme emulated as `scheme`, and then ends the emulation.
+/**
+ * @param {Theme} scheme
+ * @param {() => Promise<unknown>} action
+ */
 async function withColorScheme(scheme, action) {
 	await emulateColorScheme(scheme);
 	try {
@@ -1424,6 +1508,7 @@ async function withColorScheme(scheme, action) {
 }
 
 // The body's computed background and text colors and each --c-<type> on the root element, all as lower-case hex.
+/** @returns {Promise<ThemeColors>} */
 function themeColors() {
 	return evaluate(`(() => {
 		const hex = (rgb) => "#" + rgb.match(/\\d+/g).slice(0, 3).map((n) => Number(n).toString(16).padStart(2, "0")).join("");
@@ -1438,7 +1523,14 @@ function themeColors() {
 }
 
 // The theme colors the page should show: the body's background and text, and each node type's color for the theme.
+/**
+ * @param {Theme} theme
+ * @param {string} background
+ * @param {string} text
+ * @returns {ThemeColors}
+ */
 function expectedThemeColors(theme, background, text) {
+	/** @type {Record<string, string>} */
 	const nodeColors = {};
 	for (const [type, colors] of Object.entries(pageData.NODE_COLORS)) nodeColors[type] = colors[theme];
 	return { background, text, nodeColors };
@@ -1472,6 +1564,7 @@ test("the page switches from the dark to the light theme without a reload when t
 // Emulates the system's color scheme `scheme` and waits until the page's own change listener has run. A media query
 // list fires change in the order the lists were created, so the page's list, made at load, fires before the one made
 // here.
+/** @param {Theme} scheme */
 async function changeColorSchemeAfterLoad(scheme) {
 	await evaluate(`window.schemeChanged = new Promise((resolve) =>
 		matchMedia("(prefers-color-scheme: light)").addEventListener("change", resolve, { once: true }),
@@ -1503,6 +1596,10 @@ const THEME_SWITCH_RIGHT = {
 };
 
 // The theme switch with Auto pressed or the right button pressed, while the theme `theme` is in effect.
+/**
+ * @param {boolean} autoPressed
+ * @param {Theme} theme
+ */
 function expectedThemeSwitch(autoPressed, theme) {
 	return {
 		auto: { active: autoPressed, pressed: String(autoPressed), title: "Follow the system's light or dark setting" },
@@ -1543,12 +1640,12 @@ test("the theme switch shows auto pressed and the system's theme on every tab", 
 test("the right button switches between light and dark, and Auto goes back to the system's theme", async () => {
 	await withColorScheme("dark", async () => {
 		await loadPage(PAGE_URL.href);
-		for (const [button, autoPressed, theme, colors] of [
+		for (const [button, autoPressed, theme, colors] of /** @type {[string, boolean, Theme, ThemeColors][]} */ ([
 			["#themeToggleBtn", false, "light", lightThemeColors()],
 			["#themeToggleBtn", false, "dark", darkThemeColors()],
 			["#themeAutoBtn", true, "dark", darkThemeColors()],
 			["#themeAutoBtn", true, "dark", darkThemeColors()],
-		]) {
+		])) {
 			await click(button);
 			assert.deepEqual(await themeSwitch(), expectedThemeSwitch(autoPressed, theme), `after a click on ${button}`);
 			assert.deepEqual(await themeColors(), colors, `the colors after a click on ${button}`);
@@ -1602,6 +1699,10 @@ test("a setting chosen on the theme switch survives a reload", async () => {
 
 // Runs `action` with the JavaScript statements `source` run before the page's own script on each load, then removes
 // them and reloads the page, so that the page left behind has run none of them.
+/**
+ * @param {string} source
+ * @param {() => Promise<unknown>} action
+ */
 async function withScriptBeforePage(source, action) {
 	const { identifier } = await devtools.send("Page.addScriptToEvaluateOnNewDocument", { source });
 	try {
@@ -1613,11 +1714,17 @@ async function withScriptBeforePage(source, action) {
 }
 
 // The messages of the console.warn calls the page writes during `action`.
+/** @param {() => Promise<unknown>} action */
 async function warningsDuring(action) {
+	/** @type {string[]} */
 	const warnings = [];
 	const stopListening = devtools.on((msg) => {
 		if (msg.method === "Runtime.consoleAPICalled" && msg.params.type === "warning") {
-			warnings.push(msg.params.args.map((arg) => arg.value ?? arg.description).join(" "));
+			warnings.push(
+				msg.params.args
+					.map((/** @type {{ value?: unknown, description?: string }} */ arg) => arg.value ?? arg.description)
+					.join(" "),
+			);
 		}
 	});
 	try {
@@ -1705,6 +1812,11 @@ test("with storage writes refused, the switch works and a reload starts in auto"
 });
 
 // Runs `action` with the window emulated at `width` by `height` px, and then ends the emulation.
+/**
+ * @param {number} width
+ * @param {number} height
+ * @param {() => Promise<unknown>} action
+ */
 async function atWindowSize(width, height, action) {
 	await devtools.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
 	try {
@@ -1769,10 +1881,17 @@ const JOURNEY_WINDOW_SIZES = [
 // The step changes the Journey Walkthrough offers, in an order that visits each kind from journey `journey`'s first
 // step: a click on its pill, Next to the last step and on past it (Restart), the arrow keys, Prev and a click on each
 // step dot. Each moment has a `name`, the `step` the change ends on and the `act` that makes it.
+/**
+ * @param {number} journey
+ * @param {number} stepCount
+ */
 function journeyMoments(journey, stepCount) {
+	/** @type {Moment[]} */
 	const moments = [];
-	const add = (name, step, expression) => moments.push({ name, step, act: () => evaluate(expression) });
-	const pressKey = (key) => `window.dispatchEvent(new KeyboardEvent("keydown", { key: ${JSON.stringify(key)} }))`;
+	const add = (/** @type {string} */ name, /** @type {number} */ step, /** @type {string} */ expression) =>
+		moments.push({ name, step, act: () => evaluate(expression) });
+	const pressKey = (/** @type {string} */ key) =>
+		`window.dispatchEvent(new KeyboardEvent("keydown", { key: ${JSON.stringify(key)} }))`;
 	add("a click on the journey pill", 0, `document.querySelectorAll("#journeyTabs .journey-pill")[${journey}].click()`);
 	for (let step = 1; step < stepCount; step++) add("Next", step, `document.getElementById("nextStepBtn").click()`);
 	add("Restart", 0, `document.getElementById("nextStepBtn").click()`);
@@ -1788,6 +1907,10 @@ function journeyMoments(journey, stepCount) {
 
 // The screen rectangles of the canvas, the journey dock and the cards with the ids `nodeIds`, keyed by card id, the
 // width and height of the map's viewBox and the scale of the viewport's transform.
+/**
+ * @param {string[]} nodeIds
+ * @returns {Promise<JourneyGeometry>}
+ */
 function journeyGeometry(nodeIds) {
 	return evaluate(`(() => {
 		const rect = (element) => {
@@ -1829,6 +1952,10 @@ async function openJourneyTabOnSettledCanvas() {
 
 // Runs every journey's moments at each of the window `sizes`, and calls `check` after each with the
 // journey and step indexes, a description of the moment and the geometry of the step's cards.
+/**
+ * @param {WindowSize[]} sizes
+ * @param {(moment: MomentCheck) => unknown} check
+ */
 async function checkJourneyMoments(sizes, check) {
 	for (const { width, height } of sizes) {
 		await atWindowSize(width, height, async () => {
@@ -1866,6 +1993,10 @@ test("after each journey step change every highlighted card lies inside the canv
 
 // The geometry of the step's cards `nodeIds` as the fit puts them on the whole canvas: it hides the dock, clicks the
 // dot of the current step `step` to fit again, and shows the dock.
+/**
+ * @param {number} step
+ * @param {string[]} nodeIds
+ */
 async function geometryWithDockHidden(step, nodeIds) {
 	await evaluate(`document.getElementById("journeyDock").classList.remove("visible")`);
 	await evaluate(`document.querySelectorAll("#stepDots .step-dot")[${step}].click()`);
@@ -1874,6 +2005,10 @@ async function geometryWithDockHidden(step, nodeIds) {
 	return geometry;
 }
 
+/**
+ * @param {Box} a
+ * @param {Box} b
+ */
 function overlap(a, b) {
 	return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 }
@@ -1899,7 +2034,7 @@ test("where the window leaves no room beside the dock, a journey step change fit
 		checkJourneyMoments([{ width: 480, height: 493 }], async ({ journey, step, description, geometry }) => {
 			const whole = await geometryWithDockHidden(step, pageData.JOURNEYS[journey].steps[step].nodes);
 			for (const [id, card] of Object.entries(geometry.cards)) {
-				for (const side of ["left", "top", "right", "bottom"]) {
+				for (const side of /** @type {Side[]} */ (["left", "top", "right", "bottom"])) {
 					assert.ok(
 						Math.abs(card[side] - whole.cards[id][side]) < 0.5,
 						`${description}: the ${side} of card ${id} is ${card[side]}, not ${whole.cards[id][side]}`,
@@ -1956,6 +2091,10 @@ test("opening the Journey Walkthrough tab fits the cards of the current step as 
 // journeyGeometry() result and `nodes` the step's cards with their map position and size. The fit is `scale` and the
 // `area` it centers the cards in: the whole canvas, or the larger-scale one of the rectangles right of and below the
 // dock when a card of the whole-canvas fit meets the dock, and a tie goes to the right.
+/**
+ * @param {JourneyGeometry} geometry
+ * @param {Node[]} nodes
+ */
 function expectedJourneyFit({ canvas, dock, viewBox }, nodes) {
 	const { FIT_MARGIN, FIT_MAX_SCALE } = pageData;
 	// The map is letterboxed in the canvas, so one map pixel shows as `pixel` screen px.
@@ -1964,7 +2103,7 @@ function expectedJourneyFit({ canvas, dock, viewBox }, nodes) {
 	const maxX = Math.max(...nodes.map((n) => n.x + n.w));
 	const minY = Math.min(...nodes.map((n) => n.y));
 	const maxY = Math.max(...nodes.map((n) => n.y + n.h));
-	const fitIn = (area) => {
+	const fitIn = (/** @type {Box} */ area) => {
 		const width = area.right - area.left - 2 * FIT_MARGIN;
 		const height = area.bottom - area.top - 2 * FIT_MARGIN;
 		if (width <= 0 || height <= 0) return null;
@@ -2025,11 +2164,14 @@ test("a journey step change fits the cards in the larger of the rectangles right
 // Chromium resets ScriptDuration, in seconds, on each navigation, so after each load it holds that load's script time.
 test("the median page-script time over 7 reloads is at most 500 ms", async () => {
 	await devtools.send("Performance.enable");
+	/** @type {number[]} */
 	const times = [];
 	for (let k = 0; k < 7; k++) {
 		await loadPage(PAGE_URL.href);
 		const { metrics } = await devtools.send("Performance.getMetrics");
-		times.push(metrics.find((m) => m.name === "ScriptDuration").value * 1000);
+		times.push(
+			metrics.find((/** @type {{ name: string, value: number }} */ m) => m.name === "ScriptDuration").value * 1000,
+		);
 	}
 	await devtools.send("Performance.disable");
 	const median = times.sort((a, b) => a - b)[3];

@@ -57,6 +57,11 @@ test("an edge highlight clears when the pointer leaves the edge or its label, on
 	const highlightedOrDimmed = `document.querySelectorAll("#graphSvg .edge-group.highlighted, #graphSvg .node-group.dimmed").length`;
 	// Moves the pointer onto the edge, then through its label when `throughLabel` is set, to empty canvas, and returns
 	// false when the highlight or the dimmed cards stay after the grace time.
+	/**
+	 * @param {string} id
+	 * @param {{ x: number, y: number }} edge A point of the edge's hit path.
+	 * @param {boolean} throughLabel
+	 */
 	async function hoverAndLeave(id, edge, throughLabel) {
 		await mouse("mouseMoved", edge);
 		const highlighted = `document.querySelector('#edgesLayer .edge-group[data-id="${id}"]').classList.contains("highlighted")`;
