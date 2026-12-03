@@ -1927,12 +1927,28 @@ test("the Focus button returns the cards of a journey step to where the step cha
 	await showGraphWithNothingSelected();
 });
 
-test("opening the Journey Walkthrough tab leaves the view where it was", async () => {
-	await showGraphWithNothingSelected();
-	await click("#zoomInBtn");
-	const transform = await evaluate(`document.getElementById("viewport").getAttribute("transform")`);
-	await click(`.nav-tab[data-view="journey"]`);
-	assert.equal(await evaluate(`document.getElementById("viewport").getAttribute("transform")`), transform);
+test("opening the Journey Walkthrough tab fits the cards of the current step as a step change does", async () => {
+	for (const { width, height } of JOURNEY_WINDOW_SIZES) {
+		await atWindowSize(width, height, async () => {
+			await openJourneyTabOnSettledCanvas();
+			for (const [journey, { steps }] of pageData.JOURNEYS.entries()) {
+				for (const [step, { nodes }] of steps.entries()) {
+					await click(`#journeyTabs .journey-pill:nth-child(${journey + 1})`);
+					await click(`#stepDots .step-dot:nth-child(${step + 1})`);
+					const fitted = await journeyGeometry(nodes);
+					await click(`.nav-tab[data-view="graph"]`);
+					await click("#zoomInBtn");
+					assert.notDeepEqual((await journeyGeometry(nodes)).cards, fitted.cards, "the zoom button moved no card");
+					await click(`.nav-tab[data-view="journey"]`);
+					assert.deepEqual(
+						(await journeyGeometry(nodes)).cards,
+						fitted.cards,
+						`journey ${journey}, step ${step + 1} at ${width} x ${height}`,
+					);
+				}
+			}
+		});
+	}
 	await showGraphWithNothingSelected();
 });
 

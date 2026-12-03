@@ -6082,7 +6082,7 @@
 						btn.addEventListener("click", () => {
 							state.journeyIdx = idx;
 							state.stepIdx = 0;
-							renderJourney(true);
+							renderJourney();
 						});
 						journeyTabs.appendChild(btn);
 					});
@@ -6122,7 +6122,7 @@
 					applyTransform();
 				}
 
-				function renderJourney(fit = false) {
+				function renderJourney() {
 					const j = JOURNEYS[state.journeyIdx];
 					const step = j.steps[state.stepIdx];
 
@@ -6147,26 +6147,26 @@
 						dot.title = `Step ${i + 1}`;
 						dot.addEventListener("click", () => {
 							state.stepIdx = i;
-							renderJourney(true);
+							renderJourney();
 						});
 						stepDots.appendChild(dot);
 					});
 
-					if (fit) fitJourneyStep();
+					fitJourneyStep();
 					updateGraphStyles();
 				}
 
 				prevStepBtn.addEventListener("click", () => {
 					if (state.stepIdx > 0) {
 						state.stepIdx--;
-						renderJourney(true);
+						renderJourney();
 					}
 				});
 
 				nextStepBtn.addEventListener("click", () => {
 					const j = JOURNEYS[state.journeyIdx];
 					state.stepIdx = (state.stepIdx + 1) % j.steps.length;
-					renderJourney(true);
+					renderJourney();
 				});
 
 				focusStepBtn.addEventListener("click", fitJourneyStep);
