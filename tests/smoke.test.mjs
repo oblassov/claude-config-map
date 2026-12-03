@@ -2308,3 +2308,30 @@ test("the median page-script time over 7 reloads is at most 500 ms", async () =>
 		`median ${median.toFixed(0)} ms over the reloads ${times.map((t) => t.toFixed(0)).join(", ")} ms`,
 	);
 });
+
+// The time of a step change is measured inside the page, from a step dot's click until it returns: the fit and
+// updateGraphStyles(), without paint.
+test("the median journey step change over all steps takes at most 20 ms", async () => {
+	await loadPage(PAGE_URL.href);
+	await openJourneyTabOnSettledCanvas();
+	/** @type {number[]} */
+	const times = [];
+	for (const [journey, { steps }] of pageData.JOURNEYS.entries()) {
+		await evaluate(`document.querySelectorAll("#journeyTabs .journey-pill")[${journey}].click()`);
+		times.push(
+			...(await evaluate(`(() => {
+				const dots = document.querySelectorAll("#stepDots .step-dot");
+				return Array.from({ length: ${steps.length} }, (_, step) => {
+					const start = performance.now();
+					dots[step].click();
+					return performance.now() - start;
+				});
+			})()`)),
+		);
+	}
+	const median = [...times].sort((a, b) => a - b)[Math.floor(times.length / 2)];
+	assert.ok(
+		median <= 20,
+		`median ${median.toFixed(1)} ms over ${times.length} steps: ${times.map((t) => t.toFixed(1)).join(", ")} ms`,
+	);
+});

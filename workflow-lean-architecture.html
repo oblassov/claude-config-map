@@ -5061,6 +5061,10 @@
 				// canvas, and the lines of each zone's title and subtitle.
 				let layout = null;
 
+				// The drawn route of each edge that has one, as layOutPage() returns it, set by init(). The journey fit samples
+				// each route's pointAt() instead of reading the drawn path.
+				let drawnRoutes = null;
+
 				// Routes every edge on the map, chooses the lanes, and sets the pixel position and size of every card. It returns
 				// the drawn route of each edge, with the rounded path, the corners of the route in line indices and the lane
 				// of each straight run of the route, and the errors that the routing found.
@@ -6299,8 +6303,8 @@
 				}
 
 				// The highlighted items of `step` in map px, each a rectangle with the corners (x0, y0) and (x1, y1): its cards,
-				// the labels of its edges and the points of its edge lines, one every 2 map px. An edge with no route has no
-				// line or label to fit, and init() reports it.
+				// the labels of its edges and the points of its edge lines, one every 2 map px along the route model of each
+				// line. An edge with no route has no line or label to fit, and init() reports it.
 				function journeyStepItems(step) {
 					const items = step.nodes
 						.map((id) => nodeMap.get(id))
@@ -6311,10 +6315,9 @@
 						if (!label) continue;
 						const { x, y, width, height } = label.getBBox();
 						items.push({ x0: x, y0: y, x1: x + width, y1: y + height });
-						const path = edgesLayer.querySelector(`.edge-group[data-id="${id}"] .edge-path`);
-						const length = path.getTotalLength();
+						const { length, pointAt } = drawnRoutes.get(id);
 						for (let at = 0; at <= length; at += 2) {
-							const point = path.getPointAtLength(at);
+							const point = pointAt(at);
 							items.push({ x0: point.x, y0: point.y, x1: point.x, y1: point.y });
 						}
 					}
@@ -6747,6 +6750,7 @@
 					reportDataErrors();
 					// Routing runs after the data checks, because an edge whose card is missing makes it throw.
 					const { routes, errors } = layOutPage();
+					drawnRoutes = routes;
 					for (const message of errors) console.error(message);
 					setCanvasSize();
 					drawZones();
