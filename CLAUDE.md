@@ -15,7 +15,8 @@ the tinted backgrounds.
 
 There is no build step. The `Makefile` has two targets:
 
-- `make test`: the smoke tests in `tests/smoke.test.mjs`, run with `node --test`. They start headless Chromium and
+- `make test`: the smoke tests in `tests/smoke.test.mjs` and `tests/edge-hover.test.mjs`, run with `node --test`. Each
+  file runs in its own process, in parallel. They start headless Chromium and
   drive the page through its tabs and buttons over the Chrome DevTools Protocol, with no npm packages. The harness
   that starts Chromium, connects to it and drives the page is in `tests/browser.mjs`, which a test file imports. Its
   name has no `.test.`, so `node --test` does not run it as a test. Chromium needs sockets that the sandbox blocks,
