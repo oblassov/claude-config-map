@@ -2,118 +2,24 @@
 // DevTools Protocol. Chromium needs sockets that the Claude Code sandbox blocks, so run these outside it.
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { pathToFileURL } from "node:url";
+import {
+	PAGE_URL,
+	click,
+	devtools,
+	evaluate,
+	loadPage,
+	loadPageCopy,
+	mouse,
+	pageData,
+	pageErrors,
+	showGraphWithNothingSelected,
+	startBrowser,
+	stopBrowser,
+	valueAfterSettling,
+} from "./browser.mjs";
 
-const PAGE_URL = new URL("../workflow-lean-architecture.html", import.meta.url);
-
-let chromium;
-let profileDir;
-let devtools;
-const pageErrors = [];
-// The page's NODES, EDGES, ZONES and JOURNEYS, read once before the tests.
-let pageData;
-
-function launchChromium(userDataDir) {
-	const proc = spawn(
-		"chromium",
-		[
-			"--headless=new",
-			"--disable-gpu",
-			"--no-first-run",
-			"--remote-debugging-port=0",
-			`--user-data-dir=${userDataDir}`,
-			"about:blank",
-		],
-		{ stdio: ["ignore", "ignore", "pipe"] },
-	);
-	return new Promise((resolve, reject) => {
-		let stderr = "";
-		proc.stderr.on("data", (chunk) => {
-			stderr += chunk;
-			const match = stderr.match(/DevTools listening on (ws:\/\/\S+)/);
-			if (match) resolve({ proc, browserUrl: match[1] });
-		});
-		proc.on("error", (err) => reject(new Error(`cannot start chromium: ${err.message}`)));
-		proc.on("exit", (code) =>
-			reject(new Error(`chromium exited with code ${code} before DevTools started:\n${stderr.slice(-2000)}`)),
-		);
-	});
-}
-
-async function connectToPage(browserUrl) {
-	const { host } = new URL(browserUrl);
-	const targets = await (await fetch(`http://${host}/json/list`)).json();
-	const page = targets.find((t) => t.type === "page");
-	if (!page) throw new Error(`chromium at ${host} has no page target`);
-
-	const ws = new WebSocket(page.webSocketDebuggerUrl);
-	await new Promise((resolve, reject) => {
-		ws.addEventListener("open", resolve);
-		ws.addEventListener("error", () => reject(new Error(`cannot connect to ${page.webSocketDebuggerUrl}`)));
-	});
-
-	let nextId = 1;
-	const pending = new Map();
-	const listeners = [];
-	ws.addEventListener("message", (event) => {
-		const msg = JSON.parse(event.data);
-		if (msg.id === undefined) {
-			for (const listener of listeners) listener(msg);
-			return;
-		}
-		const call = pending.get(msg.id);
-		pending.delete(msg.id);
-		if (msg.error) call.reject(new Error(`${call.method}: ${msg.error.message}`));
-		else call.resolve(msg.result);
-	});
-
-	return {
-		send(method, params = {}) {
-			const id = nextId++;
-			ws.send(JSON.stringify({ id, method, params }));
-			return new Promise((resolve, reject) => pending.set(id, { resolve, reject, method }));
-		},
-		// Returns a function that removes the listener again.
-		on(listener) {
-			listeners.push(listener);
-			return () => listeners.splice(listeners.indexOf(listener), 1);
-		},
-		close() {
-			ws.close();
-		},
-	};
-}
-
-function recordPageErrors(msg) {
-	if (msg.method === "Runtime.exceptionThrown") {
-		const details = msg.params.exceptionDetails;
-		pageErrors.push(details.exception?.description ?? details.text);
-	} else if (msg.method === "Runtime.consoleAPICalled" && msg.params.type === "error") {
-		pageErrors.push(msg.params.args.map((arg) => arg.value ?? arg.description).join(" "));
-	} else if (msg.method === "Log.entryAdded" && msg.params.entry.level === "error") {
-		pageErrors.push(msg.params.entry.text);
-	}
-}
-
-async function evaluate(expression) {
-	const { result, exceptionDetails } = await devtools.send("Runtime.evaluate", {
-		expression,
-		returnByValue: true,
-		awaitPromise: true,
-	});
-	if (exceptionDetails) {
-		throw new Error(`${expression}\nthrew: ${exceptionDetails.exception?.description ?? exceptionDetails.text}`);
-	}
-	return result.value;
-}
-
-function click(selector) {
-	return evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
-}
+before(startBrowser);
+after(stopBrowser);
 
 // SVG elements have no click() method, so the canvas nodes get a dispatched click instead.
 function dispatchClick(selector) {
@@ -138,73 +44,11 @@ async function assertNoErrorsDuring(action) {
 	assert.deepEqual(pageErrors.slice(start), [], "the page reported errors");
 }
 
-before(async () => {
-	profileDir = await mkdtemp(join(tmpdir(), "smoke-chromium-"));
-	const launched = await launchChromium(profileDir);
-	chromium = launched.proc;
-	devtools = await connectToPage(launched.browserUrl);
-	devtools.on(recordPageErrors);
-	await devtools.send("Runtime.enable");
-	await devtools.send("Log.enable");
-	await devtools.send("Page.enable");
-	await loadPage(PAGE_URL.href);
-	// The data lives inside the page script's function, so a copy of the page hands it out on window.
-	({ value: pageData } = await loadPageCopy(
-		"window.pageData = { NODE_COLORS, EDGE_CATEGORIES, NODES, EDGES, ZONES, JOURNEYS, MERMAID_IDS, REROUTE_ROUNDS, LANE, MIN_PORT_RUN, EDGE_HOVER_GRACE_MS, FIT_MARGIN, FIT_MAX_SCALE };",
-		"window.pageData",
-	));
-});
-
-async function loadPage(url) {
-	/** @type {() => void} */
-	let stopListening;
-	const loaded = new Promise((resolve) => {
-		stopListening = devtools.on((msg) => msg.method === "Page.loadEventFired" && resolve());
-	});
-	await devtools.send("Page.navigate", { url });
-	await loaded;
-	stopListening();
-}
-
-// Loads a copy of the page that runs the JavaScript statements `edit` on the data just before init(), and returns the
-// errors the copy reported and the value of the expression `read` on the copy. It then loads the real page again, and
-// the copy's errors leave pageErrors.
-async function loadPageCopy(edit, read) {
-	const page = await readFile(PAGE_URL, "utf8");
-	const marker = "\n\t\t\t\tinit();\n";
-	assert.ok(page.includes(marker), "the page has no init() call to insert the edit before");
-	const copy = join(profileDir, "page-with-data.html");
-	await writeFile(
-		copy,
-		page.replace(marker, () => `\n${edit}\n${marker.slice(1)}`),
-	);
-	const start = pageErrors.length;
-	try {
-		await loadPage(pathToFileURL(copy).href);
-		const value = await evaluate(read);
-		return { errors: pageErrors.splice(start), value };
-	} finally {
-		await loadPage(PAGE_URL.href);
-	}
-}
-
 // Loads a copy of the page that runs the JavaScript statements `edit` on the data just before init(), and returns the
 // errors the copy reported.
 async function loadPageWithData(edit) {
 	return (await loadPageCopy(edit, "undefined")).errors;
 }
-
-after(async () => {
-	devtools?.close();
-	if (chromium && chromium.exitCode === null) {
-		// Chromium keeps writing to its profile until it exits, so the profile can only be removed afterwards.
-		const exited = new Promise((resolve) => chromium.once("exit", resolve));
-		chromium.kill();
-		await exited;
-	}
-	// Chromium's child processes may still write to the profile for a moment after it exits.
-	if (profileDir) await rm(profileDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
-});
 
 test("page loads without errors", () => {
 	assert.deepEqual(pageErrors, [], "the page reported errors while loading");
@@ -381,24 +225,6 @@ test("a matrix node button opens the full graph with that node selected", async 
 	assert.equal(await evaluate(`document.querySelector(".nav-tab.active").dataset.view`), "graph");
 	assert.equal(await text("#inspTitle"), nodeTitle);
 });
-
-// A matrix node button zooms the canvas onto its node, so the view is fitted to the whole canvas again.
-async function showGraphWithNothingSelected() {
-	await click(`.nav-tab[data-view="graph"]`);
-	await click("#fitBtn");
-	await evaluate(`document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
-}
-
-// Polls until the page's value of `expression` equals `expected`, or 2 s pass, and returns the last value read. The
-// page fades labels over 0.16 s and ends an edge hover after a short delay, so the new state is not instant.
-async function valueAfterSettling(expression, expected) {
-	let value = await evaluate(expression);
-	for (let waited = 0; value !== expected && waited < 2000; waited += 25) {
-		await new Promise((resolve) => setTimeout(resolve, 25));
-		value = await evaluate(expression);
-	}
-	return value;
-}
 
 // Counts the edge labels the user can see: rendered (no display:none on the label or an ancestor) and fully opaque.
 function visibleEdgeLabelCount(expected) {
@@ -1079,17 +905,6 @@ test("each label has a label triangle on each of the two sides its edge passes t
 	}
 	assert.deepEqual(faults, []);
 });
-
-function mouse(type, { x, y }) {
-	const pressing = type !== "mouseMoved";
-	return devtools.send("Input.dispatchMouseEvent", {
-		type,
-		x,
-		y,
-		button: pressing ? "left" : "none",
-		clickCount: pressing ? 1 : 0,
-	});
-}
 
 // The first edge label whose center the mouse can reach: inside the window, not covered by anything else. The
 // inspector slides in and out over the canvas, so it waits until no transition is running.

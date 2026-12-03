@@ -16,9 +16,11 @@ the tinted backgrounds.
 There is no build step. The `Makefile` has two targets:
 
 - `make test`: the smoke tests in `tests/smoke.test.mjs`, run with `node --test`. They start headless Chromium and
-  drive the page through its tabs and buttons over the Chrome DevTools Protocol, with no npm packages. Chromium
-  needs sockets that the sandbox blocks, so run `make test` outside the sandbox. Write probe and screenshot files to
-  `.scratch/probe/`, because a command run outside the sandbox sees a different `$TMPDIR`.
+  drive the page through its tabs and buttons over the Chrome DevTools Protocol, with no npm packages. The harness
+  that starts Chromium, connects to it and drives the page is in `tests/browser.mjs`, which a test file imports. Its
+  name has no `.test.`, so `node --test` does not run it as a test. Chromium needs sockets that the sandbox blocks,
+  so run `make test` outside the sandbox. Write probe and screenshot files to `.scratch/probe/`, because a command
+  run outside the sandbox sees a different `$TMPDIR`.
 - `make lint`: a Node syntax check of the inline script, then the system Prettier (`/usr/bin/prettier`) in check
   mode on the paths in the Makefile's `PRETTIER_PATHS`, with options from `.prettierrc`. When the Prettier check
   fails, run `prettier --write` on the same paths.
