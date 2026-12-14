@@ -1,4 +1,4 @@
-.PHONY: all help test lint
+.PHONY: all help test lint clean
 
 # Prettier gets explicit paths because the sandbox masks protected files at the repository root. Add new source
 # paths here.
@@ -18,3 +18,6 @@ lint: ## Check the inline script's syntax and the Prettier formatting
 	test -s "$(SCRIPT)"
 	node --check "$(SCRIPT)"
 	prettier --check $(PRETTIER_PATHS)
+
+clean: ## Delete the inline script that make lint extracts
+	rm -f "$(SCRIPT)"

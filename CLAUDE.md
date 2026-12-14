@@ -14,7 +14,8 @@ the tinted backgrounds.
 ## Commands
 
 There is no build step. A plain `make` runs `make all`, which runs `make lint` and then `make test`. `make help`
-lists the targets. The `Makefile` has two check targets:
+lists the targets, and `make clean` deletes the inline script that `make lint` extracts. The `Makefile` has two check
+targets:
 
 - `make test`: the smoke tests in `tests/smoke.test.mjs` and `tests/edge-hover.test.mjs`, run with `node --test`. Each
   file runs in its own process, in parallel. They start headless Chromium and
