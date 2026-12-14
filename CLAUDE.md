@@ -37,7 +37,7 @@ writes one for each edge whose label finds no spot on a straight run of its edge
 errors" test fails on each of them. To test a check, call `loadPageWithData(edit)` in the smoke tests. It loads a copy
 of the page that runs the statements `edit` on the data before `init()`, and returns the errors.
 
-`plugins/html-lsp` is a local Claude Code plugin, listed in `.claude-plugin/marketplace.json`. It runs
+The `html-lsp` Claude Code plugin, from the `html-lsp` marketplace in the separate `html-lsp` repository, runs
 `vscode-html-language-server` on `.html` files. After each edit it reports syntax errors in the inline CSS and
 JavaScript. It does not report undefined names, because it checks the script without type checking.
 

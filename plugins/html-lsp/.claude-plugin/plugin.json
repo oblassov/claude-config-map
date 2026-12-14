@@ -1,5 +1,0 @@
-{
-	"name": "html-lsp",
-	"version": "0.1.0",
-	"description": "HTML language server with checks of inline CSS and JavaScript"
-}
