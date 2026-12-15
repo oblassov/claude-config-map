@@ -1721,7 +1721,7 @@
 					{
 						id: "z5",
 						title: "ZONE 5 // SAFETY SETTINGS, HOOK & SANDBOX",
-						sub: "Secret scan before commits + ask prompts + Read denies + OS sandbox denyRead",
+						sub: "Secret scan before commits + ask prompts + Read denies + OS sandbox + auto-mode environment",
 					},
 					{
 						id: "z6",
@@ -1748,7 +1748,7 @@
 							"POSIX shell file that the user sources from the shell startup file, as in `. /path/to/claude-config/shell/claude-aliases.sh`. It defines two commands for a repository the user does not trust.",
 						rules: [
 							"Sourced from the shell startup file, not copied by <code>install.sh</code>.",
-							"Checked by <code>make lint</code>: <code>sh -n</code>, <code>shellcheck -s sh -x</code> and <code>shfmt -d</code>.",
+							"Checked by <code>make lint</code>: <code>sh -n</code>, <code>shellcheck -s sh -x</code> and <code>shfmt -d</code>. <code>tests/aliases.test.sh</code> (18 assertions) checks the flags and the environment that both aliases pass to <code>claude</code>.",
 							"Defines <code>claude-ro</code> as an alias, and <code>claude-sandbox</code> as an alias of the function <code>_claude_sandbox()</code>, which runs <code>exec claude</code> in a subshell.",
 						],
 					},
@@ -1767,7 +1767,9 @@
 							"The everyday command for a trusted repository. Bash commands run in the OS sandbox, and in auto mode a safety classifier approves benign tool calls while the ask rules still stop for a prompt (claude-config README, Safety).",
 						rules: [
 							'<code>defaultMode: "auto"</code> reduces routine prompts while explicit <code>ask</code> rules still enforce hard stops.',
-							"<code>sandbox.allowUnsandboxedCommands: true</code> lets a command the sandbox blocks retry unsandboxed once the auto-mode classifier or a prompt approves it.",
+							"<code>sandbox.allowUnsandboxedCommands: true</code> lets a command the sandbox blocks retry unsandboxed once the user approves the <code>Bash(dangerouslyDisableSandbox:true)</code> ask prompt.",
+							"The auto-mode classifier judges each call against the three <code>autoMode.environment</code> lines of the settings snippet.",
+							"<code>CLAUDE_CODE_SHELL</code> runs the model's shell commands in <code>/bin/bash</code>, which reads <code>~/.bashrc</code>.",
 							"Loads global <code>CLAUDE.md</code> (55 lines) plus project <code>CLAUDE.md</code> and <code>.claude/rules/</code>.",
 						],
 					},
@@ -1796,16 +1798,17 @@
 						type: "safety",
 						badge: "LAUNCH ALIAS · SANDBOXED",
 						title: "claude-sandbox",
-						subtitle: "Runs commands in the sandbox with user settings only and no retry",
-						meta: "--setting-sources user · allowUnsandboxedCommands: false",
+						subtitle: "Runs commands in the sandbox in manual mode, with user settings only and no retry",
+						meta: "--setting-sources user · --permission-mode manual",
 						path: "shell/claude-aliases.sh",
 						col: 4,
 						row: 0,
 						summary:
-							"The command for a repository the user does not trust when commands must run. They run in the OS sandbox with no unsandboxed retry.",
+							"The command for a repository the user does not trust when commands must run. They run in the OS sandbox with no unsandboxed retry, and the session asks before every edit and every command that is neither read-only nor allowed by the user settings.",
 						rules: [
 							"<code>--setting-sources user --strict-mcp-config</code> loads the user settings only and no MCP server.",
-							"Its inline <code>--settings</code> JSON sets <code>sandbox.enabled</code>, <code>sandbox.failIfUnavailable</code>, <code>sandbox.allowUnsandboxedCommands: false</code> and <code>disableSkillShellExecution: true</code>.",
+							"<code>--permission-mode manual</code> starts the session in manual mode.",
+							"Its inline <code>--settings</code> JSON sets <code>sandbox.enabled</code>, <code>sandbox.failIfUnavailable</code>, <code>sandbox.allowUnsandboxedCommands: false</code>, <code>sandbox.autoAllowBashIfSandboxed: false</code> and <code>disableSkillShellExecution: true</code>.",
 							"Sets <code>CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1</code> and unsets <code>GH_TOKEN</code> and <code>GITHUB_TOKEN</code>.",
 						],
 					},
@@ -1863,7 +1866,8 @@
 						summary:
 							"Turns a request into an agreed spec in .scratch/spec.md: what the change does, what it leaves out, and why. It settles the what and leaves the how to /advance.",
 						rules: [
-							"Reads the code the request touches, <code>GLOSSARY.md</code>, <code>docs/adr/</code> and <code>.scratch/deferred.md</code>. When <code>.scratch/spec.md</code> exists, also reads <code>.scratch/ticket.md</code> and <code>git status</code>, keeps the decisions and scope items that still hold, and asks which of the others to drop and which to defer. When <code>git log</code> holds the commit that built the ticket, first ends each scope item it built with <code>(built in &lt;hash&gt;)</code> and deletes the ticket.",
+							"Loads <code>align</code> first, then reads the code the request touches, <code>GLOSSARY.md</code> and <code>docs/adr/</code>.",
+							"When <code>.scratch/spec.md</code> has unbuilt scope items, reframes: keeps the decisions and scope items that still hold, and asks which of the others to drop and which to defer. Otherwise writes a new spec.",
 							"Loads <code>wargaming</code> and <code>domain-modeling</code>, asks about behaviour, edge cases, failure handling, scope and names, and offers each deferred entry that fits as a scope question.",
 							"Shows the spec (Goal, Decisions, Scope, Out of scope) and writes nothing until the user approves.",
 							"Then writes <code>.scratch/spec.md</code> and the approved glossary entries and decision records, deletes the deferred entries the spec takes up, and appends the items it rules out to <code>.scratch/deferred.md</code>. Commits the glossary entries and decision records it wrote.",
@@ -1876,18 +1880,20 @@
 						type: "workflow",
 						badge: "SKILL · USER-INVOKED",
 						title: "/advance",
-						subtitle: "Marks the spec with the commit, then cuts the next ticket",
-						meta: "User-invoked · loads wargaming & domain-modeling",
+						subtitle: "Aligns the spec with the commits, then cuts the next ticket",
+						meta: "User-invoked · loads align, wargaming & domain-modeling",
 						path: "skills/advance/SKILL.md",
 						col: 1,
 						row: 2,
 						summary:
-							"Marks the scope items that the ticket's commit built and deletes the ticket, then settles the seam and the refactors and cuts the next ticket, with the riskiest decision first. Runs in the /inspect session, in the /implement session after the user's own review, or after /frame for the first ticket.",
+							"Loads align, which marks the scope items that commits built and deletes a fully built ticket, then settles the seam and the refactors and cuts the next ticket, with the riskiest decision first. Runs in the /inspect session, in the /implement session after the user's own review, or after /frame for the first ticket.",
 						rules: [
-							"When <code>.scratch/ticket.md</code> exists and <code>git log</code> holds its commit, ends each scope item it built with <code>(built in &lt;hash&gt;)</code> and deletes the ticket. Otherwise asks whether to commit the change first or to rewrite the ticket.",
+							"Loads <code>align</code> first, to bring the spec, the ticket and the deferred list in line with the commits and the working tree.",
 							"Reads <code>.scratch/spec.md</code>, <code>.scratch/deferred.md</code>, the code and the tests the spec touches, <code>GLOSSARY.md</code> and <code>docs/adr/</code>. Stops when there is no spec, and recommends <code>/frame</code> when every scope item is built.",
 							"Loads <code>wargaming</code> and <code>domain-modeling</code>, asks about the seam, the refactors and each deferred entry that fits the spec, and cuts one ticket: a refactor first when it makes the change easier, and for a new spec the decision most likely to fail.",
-							"Shows the ticket and writes nothing until the user approves, then writes <code>.scratch/ticket.md</code>, moves each deferred entry the user took up into the spec, and asks for <code>/clear</code>, then <code>/model</code> with the ticket's model, then <code>/implement</code>.",
+							"When <code>align</code> kept the ticket, checks it and its uncommitted work against the spec, asks what to keep, change or revert, and rewrites the ticket from the answers.",
+							"Names each behaviour to prove as the code's callers observe it, and leaves the design of each test to <code>/implement</code>.",
+							"Shows the ticket and writes nothing until the user approves, then writes <code>.scratch/ticket.md</code>, moves each deferred entry the user took up into the spec, and asks for <code>/clear</code>, then <code>/implement</code>.",
 						],
 					},
 					{
@@ -1906,7 +1912,7 @@
 						rules: [
 							"Git and three files under <code>.scratch/</code> are the only state that survives <code>/clear</code> (claude-config README).",
 							"The settings snippet sets <code>autoCompactEnabled: false</code>, <code>autoMemoryEnabled: false</code> and <code>idleCompaction: true</code>.",
-							"The README pipeline runs it in both terminals, followed by <code>/model</code> as the ticket says.",
+							"The README pipeline runs it after <code>/advance</code>, and after a review in both terminals, before <code>/implement</code> builds the next ticket.",
 						],
 					},
 					{
@@ -1924,11 +1930,11 @@
 							"Builds the one ticket in .scratch/ticket.md, one behaviour at a time, and commits once the user or a review session approves it.",
 						rules: [
 							"Reads only <code>.scratch/ticket.md</code> and the code it names. Says so and stops when the ticket is missing, and asks for <code>/advance</code> when its &ldquo;Done when&rdquo; already holds.",
-							"Shows the brief (goal, files, approach, what not to abstract yet, the seam, the test cases in order) and waits for approval.",
+							"Shows the brief (goal, files, approach, what not to abstract yet, the seam, and the test cases that prove each behaviour of the ticket, in order) and waits for approval.",
 							"Loads <code>tdd</code> and builds the test cases in order.",
 							"Appends work the ticket does not ask for to <code>.scratch/deferred.md</code> as a <code>found in</code> line, without opening the list.",
 							"Ends with <code>make test</code> and <code>make lint</code>, reports a failure outside the ticket and stops, leaves the tree uncommitted and asks the user to review the change or run <code>/inspect</code> in a second terminal.",
-							"Applies the fixes from the user or <code>/inspect</code>, reruns both targets and reports back to the sender. Commits when either asks, and reports the hash or the failure back.",
+							"Applies the fixes from the user or <code>/inspect</code>, reruns both targets and commits when asked. Reports the changed files, the result of each target and the commit hash or the failure to the sender: the user in this session, or the <code>/inspect</code> session with <code>SendMessage</code>.",
 						],
 					},
 					{
@@ -1950,7 +1956,8 @@
 							"Reads <code>git diff HEAD</code> and every untracked file, runs <code>make test</code> and <code>make lint</code>, and checks the change against the spec, the ticket, the 7 Code shape criteria and each <code>CLAUDE.md</code> rule. A new test that stays green with one guarded condition inverted is a finding.",
 							"Loads <code>wargaming</code> and puts each finding, and each <code>found in</code> line of the deferred list, to the user with a destination: this ticket, the spec, the deferred list or dismissed.",
 							"Sends the accepted fixes to the building session in one <code>SendMessage</code> and reviews its changes again, until the user asks for no further change.",
-							"Edits the spec as the user decided and rewrites or deletes each sorted <code>found in</code> line. Asks the building session to commit, saying so when its last <code>make test</code> and <code>make lint</code> passed after that session's last edit, and once it gets the hash recommends <code>/advance</code> in this session or <code>/frame</code>.",
+							"Edits the spec as the user decided and rewrites or deletes each sorted <code>found in</code> line.",
+							"Recommends <code>/frame</code> in this session when the spec's goal or scope boundary must change. Otherwise asks the building session to commit, saying so when its last <code>make test</code> and <code>make lint</code> passed after that session's last edit, and once the commit is reported recommends <code>/advance</code> in this session.",
 						],
 					},
 					{
@@ -2094,6 +2101,27 @@
 							"Tests behaviour through the seam against an independent expected value, one test at a time. A change to documentation, configuration or static content gets no test, and the brief says so.",
 						],
 					},
+					{
+						id: "align",
+						zone: "z3",
+						type: "utility",
+						badge: "SKILL · MODEL-INVOKED",
+						title: "align",
+						subtitle: "Brings the spec, the ticket and the deferred list in line with git",
+						meta: "Its description lists triggers only",
+						path: "skills/align/SKILL.md",
+						col: 1,
+						row: 6,
+						summary:
+							"Aligns git, the spec and the ticket with each other, so that its caller starts from a clean state. /frame and /advance load it as their first step. It writes only facts and leaves every decision about what to build or how to the user or the caller.",
+						rules: [
+							"Triggers: <code>/frame</code> or <code>/advance</code> starting, and the spec, the ticket or the deferred list disagreeing with the commits or the working tree, such as after a failed build, an interrupted skill or a commit made outside the pipeline.",
+							"Reads <code>git status</code>, <code>git diff HEAD</code>, the <code>git log</code> since the newest commit the spec marks (or since the branch left the default branch), and the three <code>.scratch/</code> files.",
+							"Ends each scope item a commit built with <code>(built in &lt;hash&gt;)</code>, deletes the ticket only when commits built all of it, and deletes each deferred entry the spec already holds.",
+							"Asks the user about every other disagreement, such as a partly built ticket or a broken commit mark, and waits for uncommitted changes outside the ticket to be committed or set aside.",
+							"Hands off the ticket's uncommitted work: the building session commits it as it is and the caller stops, or it stays for the caller, where <code>/frame</code> reframes first and <code>/advance</code> decides what to keep, change or revert.",
+						],
+					},
 
 					// --- ZONE 4: Project Layer & State Artifacts ---
 					{
@@ -2103,14 +2131,14 @@
 						badge: "WORKING FILE",
 						title: ".scratch/spec.md",
 						subtitle: "The agreed goal, decisions, scope items and what is out of scope",
-						meta: "Written by /frame · edited by /inspect & /advance",
+						meta: "Written by /frame · edited by /inspect & /advance · marked by align",
 						path: ".scratch/spec.md",
 						col: 2,
 						row: 3,
 						summary:
 							"The spec written by /frame: the goal, the numbered decisions, the numbered scope items and what is out of scope (claude-config GLOSSARY.md, Spec).",
 						rules: [
-							"Written by <code>/frame</code>, which rewrites it on a reframe. <code>/inspect</code> edits it on the user's answers, and <code>/advance</code> or <code>/frame</code> ends each scope item a commit built with <code>(built in &lt;hash&gt;)</code>.",
+							"Written by <code>/frame</code>, which rewrites it on a reframe. <code>/inspect</code> edits it on the user's answers, <code>/advance</code> moves the deferred entries the user took up into its scope, and <code>align</code> ends each scope item a commit built with <code>(built in &lt;hash&gt;)</code>.",
 							"Read by <code>/advance</code> to cut the next ticket and by <code>/inspect</code> to review the change. <code>/implement</code> does not read it.",
 							"Git's global ignore file keeps <code>.scratch/</code> out of every commit.",
 						],
@@ -2122,16 +2150,16 @@
 						badge: "WORKING FILE",
 						title: ".scratch/ticket.md",
 						subtitle: "The one ticket being built, worded to stand without the spec",
-						meta: "Written by /advance · deleted by /advance or /frame once its commit lands",
+						meta: "Written by /advance · deleted by align once commits built all of it",
 						path: ".scratch/ticket.md",
 						col: 3,
 						row: 3,
 						summary:
 							"The one change being built, worded to stand without the spec, in the layout of step 4 of /advance. One ticket exists at a time (claude-config GLOSSARY.md, Ticket).",
 						rules: [
-							"<code>/advance</code> writes it once the user approves it: the goal, one text with the behaviour, how to tell it holds, the files and the context, then the seam, the &ldquo;Done when&rdquo; and the line &ldquo;Model: Sonnet or Opus for /implement, and why&rdquo;.",
-							"<code>/implement</code> builds it from the ticket and the code alone, and commits it when the user or <code>/inspect</code> asks.",
-							"<code>/advance</code> or <code>/frame</code> deletes it once its commit lands.",
+							"<code>/advance</code> writes it once the user approves it: the goal, one text with the behaviour, the files and the context, then the seam with each behaviour to prove, one per line, and the &ldquo;Done when&rdquo;.",
+							"<code>/implement</code> builds it from the ticket and the code alone, designs the test of each behaviour, and commits it when the user or <code>/inspect</code> asks.",
+							"<code>align</code> deletes it only when commits built all of it. When <code>align</code> keeps it, <code>/advance</code> rewrites it from the user's answers.",
 						],
 					},
 					{
@@ -2149,7 +2177,7 @@
 						rules: [
 							"<code>/frame</code>, <code>/inspect</code> and <code>/retro</code> append entries, one line per item: <code>- &lt;date&gt; &lt;what&gt;, &lt;where&gt;, &lt;why it waits&gt;</code>.",
 							"<code>/implement</code> appends a <code>- &lt;date&gt; found in &quot;&lt;ticket goal&gt;&quot;: &lt;what&gt;, &lt;where&gt;</code> line without reading the list, and <code>/inspect</code> sorts those lines into the spec, the list or out.",
-							"<code>/frame</code> and <code>/advance</code> take entries up into the spec.",
+							"<code>/frame</code> and <code>/advance</code> take entries up into the spec, and <code>align</code> deletes each entry the spec already holds.",
 							"Not to be confused with the spec's scope items, which the current change builds.",
 						],
 					},
@@ -2160,7 +2188,7 @@
 						badge: "PROJECT FILE",
 						title: "Makefile",
 						subtitle: "make test runs the test suite, make lint the static checks",
-						meta: "Defines what passing means · Edit(Makefile) asks",
+						meta: "Defines what passing means · file-tool edits ask",
 						path: "Makefile",
 						col: 3,
 						row: 4,
@@ -2169,7 +2197,8 @@
 						rules: [
 							"The global <code>CLAUDE.md</code> Commands section names <code>make test</code> and <code>make lint</code>. The files <code>install.sh</code> ships name no other project command and no stack-specific tool (claude-config <code>CLAUDE.md</code>).",
 							"For a repository that lacks a Makefile, the README says to ask the model to write one.",
-							"Guarded globally by <code>Edit(Makefile)</code> in <code>permissions.ask</code> because it defines what passing means.",
+							"Guarded globally by <code>Edit(Makefile)</code>, <code>Edit(makefile)</code> and <code>Edit(GNUmakefile)</code> in <code>permissions.ask</code> because it defines what passing means.",
+							"The ask rules cover the file tools only. A shell command can still write the Makefile, unless the repository lists it in <code>sandbox.filesystem.denyWrite</code> in its <code>.claude/settings.json</code> (claude-config README, The Makefile).",
 						],
 					},
 					{
@@ -2225,6 +2254,7 @@
 						rules: [
 							"The claude-config <code>CLAUDE.md</code> orders: never touch the live configuration directory, source <code>tests/lib.sh</code> first, call only <code>git</code> and <code>jq</code> (plus <code>gitleaks</code>) from the shipped scripts, reread shipped files for tool names, and edit <code>ask</code>-guarded files through the file tools only.",
 							"The sandbox denies the session's writes to <code>.claude/settings.json</code>, so the agent shows the user the exact edit (claude-config <code>CLAUDE.md</code>). <code>claude-sandbox</code> loads no project settings.",
+							"The claude-config <code>.claude/settings.json</code> lists the files its <code>ask</code> rules guard, plus the <code>Makefile</code>, in <code>sandbox.filesystem.denyWrite</code>, because ask rules do not reach shell commands in the sandbox.",
 						],
 					},
 					{
@@ -2242,6 +2272,8 @@
 							"Repository working tree, staging index, and commit history. Together with the .scratch/ files, carries state across /clear.",
 						rules: [
 							"Staged with <code>git add -- &lt;path&gt;</code>, never with <code>-A</code>, <code>.</code>, <code>-a</code> or a glob.",
+							"Committed with <code>git commit --no-gpg-sign</code>, so that the commit runs inside the sandbox, which hides the signing key.",
+							"Read by <code>align</code>, which compares <code>git status</code>, <code>git diff HEAD</code> and <code>git log</code> with the spec and the ticket.",
 							"<code>git bisect run</code> finds regressions in <code>diagnose</code>.",
 							"<code>git push</code> always triggers <code>permissions.ask</code>.",
 						],
@@ -2291,15 +2323,16 @@
 						type: "safety",
 						badge: "SETTINGS KEY · ASK RULES",
 						title: "permissions.ask",
-						subtitle: "Prompts the user before git commit, git push and a Makefile edit",
-						meta: "git commit · git push · Edit(Makefile)",
+						subtitle: "Prompts before git commit, git push, an unsandboxed retry and a Makefile edit",
+						meta: "git commit · git push · dangerouslyDisableSandbox · Edit(Makefile)",
 						path: "settings.snippet.json · .claude/settings.json",
 						col: 5,
 						row: 2,
 						summary: "Permission prompts that Claude Code shows even in auto mode (claude-config README, Safety).",
 						rules: [
-							"Global asks: <code>Bash(git commit *)</code>, <code>Bash(git push *)</code>, <code>Edit(Makefile)</code>.",
-							"Repo-local <code>.claude/settings.json</code> adds Edit asks for <code>.shellcheckrc</code>, <code>.editorconfig</code>, <code>hooks/**</code>, <code>shell/**</code>, <code>tests/**</code>, <code>settings.snippet.json</code>, <code>install.sh</code>.",
+							"Global asks: <code>Bash(git commit *)</code>, <code>Bash(git push *)</code>, <code>Bash(dangerouslyDisableSandbox:true)</code>, <code>Edit(Makefile)</code>, <code>Edit(makefile)</code>, <code>Edit(GNUmakefile)</code>.",
+							"<code>Bash(dangerouslyDisableSandbox:true)</code> makes every unsandboxed retry ask, in auto mode too.",
+							"Repo-local <code>.claude/settings.json</code> adds Edit asks for <code>.shellcheckrc</code>, <code>.editorconfig</code>, <code>hooks/**</code>, <code>shell/**</code>, <code>tests/**</code>, <code>settings.snippet.json</code>, <code>install.sh</code>, and denies shell writes to the same files plus the <code>Makefile</code>.",
 							"<code>CLAUDE.md</code> forbids shell writes to guarded files, so that the user approves each edit at the permission prompt (claude-config CLAUDE.md).",
 						],
 					},
@@ -2310,16 +2343,17 @@
 						badge: "SETTINGS KEY · DENY RULES",
 						title: "permissions.deny (Built-in Read)",
 						subtitle: "Denies the Read tool credential stores, env files and private keys",
-						meta: "21 Read(...) rules, 4 of them !.env carve-outs",
+						meta: "25 Read(...) rules, 4 of them !.env carve-outs",
 						path: "settings.snippet.json § permissions.deny",
 						col: 6,
 						row: 2,
 						summary:
 							"Denies the built-in Read tool the machine-wide credential stores and the project's env and private-key files (claude-config README, Safety).",
 						rules: [
-							"Machine credentials: <code>~/.ssh/**</code>, <code>~/.gnupg/**</code>, <code>~/.aws/**</code>, <code>~/.azure/**</code>, <code>~/.config/gcloud/**</code>, <code>~/.kube/**</code>, <code>~/.config/gh/**</code>, <code>~/.docker/config.json</code>, <code>~/.netrc</code>, <code>~/.git-credentials</code>.",
+							"Machine credentials: <code>~/.ssh/**</code>, <code>~/.gnupg/**</code>, <code>~/.aws/**</code>, <code>~/.azure/**</code>, <code>~/.config/gcloud/**</code>, <code>~/.kube/**</code>, <code>~/.config/gh/**</code>, <code>~/.docker/config.json</code>, <code>~/.netrc</code>, <code>~/.git-credentials</code>, <code>~/.oci/**</code>, <code>~/.npmrc</code>, <code>~/.pypirc</code>, <code>~/.claude/.credentials.json</code>.",
 							"Project secrets: <code>.env</code>, <code>.env.*</code>, <code>.envrc</code>, <code>*.pem</code>, <code>*.key</code>, <code>*.p12</code>, <code>*.pfx</code>.",
 							"Carve-outs allow reading <code>!.env.example</code>, <code>!.env.sample</code>, <code>!.env.template</code>, <code>!.env.dist</code>.",
+							"The OS sandbox takes these paths for Bash too, but not the <code>!</code> carve-outs (claude-config commit 40c8309).",
 						],
 					},
 					{
@@ -2327,18 +2361,39 @@
 						zone: "z5",
 						type: "safety",
 						badge: "SETTINGS KEY · OS SANDBOX",
-						title: "sandbox.filesystem.denyRead (OS Sandbox)",
-						subtitle: "Hides 10 credential paths from Bash and its subprocesses",
-						meta: "enabled: true · failIfUnavailable: true · 10 paths",
+						title: "sandbox (OS Sandbox)",
+						subtitle: "Runs Bash and its subprocesses with the Read deny paths hidden",
+						meta: "enabled · failIfUnavailable · allowRead: 4 env templates",
 						path: "settings.snippet.json § sandbox",
 						col: 5,
 						row: 1,
 						summary:
-							"The OS sandbox for Bash and its subprocesses. Its denyRead lists 10 concrete credential paths without globs, and a session does not start without the sandbox.",
+							"The OS sandbox for Bash and its subprocesses. The Read deny rules feed their paths into it, so the snippet keeps no denyRead list of its own, and a session does not start without the sandbox (claude-config commit 40c8309).",
 						rules: [
-							"Masks <code>~/.ssh</code>, <code>~/.gnupg</code>, <code>~/.aws</code>, <code>~/.azure</code>, <code>~/.config/gcloud</code>, <code>~/.kube</code>, <code>~/.config/gh</code>, <code>~/.docker/config.json</code>, <code>~/.netrc</code>, <code>~/.git-credentials</code>.",
-							"The sandbox denies the session's writes to <code>.claude/settings.json</code> (claude-config <code>CLAUDE.md</code>). Of the <code>filesystem</code> keys, the snippet sets only <code>denyRead</code>.",
-							"<code>failIfUnavailable: true</code> stops a session from starting without the sandbox, and <code>claude-sandbox</code> sets <code>allowUnsandboxedCommands: false</code>.",
+							"Hides the paths of the <code>permissions.deny</code> Read rules, but not their <code>!</code> carve-outs, so <code>filesystem.allowRead</code> reopens <code>~/**/.env.example</code>, <code>~/**/.env.sample</code>, <code>~/**/.env.template</code> and <code>~/**/.env.dist</code>. Of the <code>filesystem</code> keys, the snippet sets only <code>allowRead</code>.",
+							"Hides the signing key, so the global <code>CLAUDE.md</code> has the model commit with <code>git commit --no-gpg-sign</code> inside the sandbox.",
+							"The sandbox denies the session's writes to <code>.claude/settings.json</code> (claude-config <code>CLAUDE.md</code>), and a repository's own <code>sandbox.filesystem.denyWrite</code> blocks shell writes to the files it lists.",
+							"<code>failIfUnavailable: true</code> stops a session from starting without the sandbox. <code>allowUnsandboxedCommands: true</code> allows a retry outside it once the user approves the ask prompt, and <code>claude-sandbox</code> sets it to <code>false</code>.",
+						],
+					},
+					{
+						id: "automode",
+						zone: "z5",
+						type: "safety",
+						badge: "SETTINGS KEY · AUTO-MODE CLASSIFIER",
+						title: "autoMode.environment",
+						subtitle: "The facts the auto-mode classifier judges each call against",
+						meta: "3 lines · public remotes · default branch · routine targets",
+						path: "settings.snippet.json § autoMode",
+						col: 6,
+						row: 1,
+						summary:
+							"Three lines that join autoMode.environment, the facts the auto-mode classifier judges each tool call against. The user's other lines stay (claude-config README, Safety).",
+						rules: [
+							"Every repository with a remote counts as public, whatever its hosting settings say. A repository with no remote publishes nothing.",
+							"Committing on the default branch, merging into it, or moving it with <code>git update-ref</code>, <code>git reset</code>, <code>git branch -f</code> or <code>git push</code> needs the user's explicit request, and work happens on a separate branch.",
+							"<code>make test</code>, <code>make lint</code> and temporary files under <code>.scratch/</code> are routine in the working directory.",
+							"The snippet ships no other line, because <code>install.sh</code> appends every snippet line a list lacks, and a placeholder would contradict a line the user wrote (claude-config commit 29b27b4).",
 						],
 					},
 
@@ -2349,17 +2404,18 @@
 						type: "config",
 						badge: "SOURCE REPOSITORY",
 						title: "claude-config Repo",
-						subtitle: "Holds CLAUDE.global.md, 11 skills, commit-scan and the settings snippet",
-						meta: "55-line global doc · commit-scan & install tests",
+						subtitle: "Holds CLAUDE.global.md, 12 skills, commit-scan and the settings snippet",
+						meta: "55-line global doc · commit-scan, install & aliases tests",
 						path: "~/claude-projects/claude-config",
 						col: 5,
 						row: 5,
 						summary:
 							"The version-controlled source of the global layer, with its own Makefile and POSIX shell tests. The same global layer also governs it as a project (claude-config CLAUDE.md).",
 						rules: [
-							"Ships: <code>CLAUDE.global.md</code> (55 lines), 11 single-file skills, <code>hooks/commit-scan</code>, <code>settings.snippet.json</code>, and the <code>.scratch/</code> line for git's global ignore file.",
+							"Ships: <code>CLAUDE.global.md</code> (55 lines), 12 single-file skills, <code>hooks/commit-scan</code>, <code>settings.snippet.json</code>, and the <code>.scratch/</code> line for git's global ignore file.",
 							"<code>install.sh</code> and <code>hooks/commit-scan</code> call only <code>git</code> and <code>jq</code>, plus <code>gitleaks</code> in <code>commit-scan</code>, and the agent asks before adding another. <code>shellcheck -s sh</code> and <code>shfmt -d</code> run in <code>make lint</code>.",
-							"Every test sources <code>tests/lib.sh</code> first to isolate <code>HOME</code>, <code>CLAUDE_CONFIG_DIR</code>, <code>XDG_CONFIG_HOME</code> and <code>TMPDIR</code>. <code>tests/commit-scan.test.sh</code> and <code>tests/install.test.sh</code> run through <code>tests/run.sh</code>.",
+							"Every test sources <code>tests/lib.sh</code> first to isolate <code>HOME</code>, <code>CLAUDE_CONFIG_DIR</code>, <code>XDG_CONFIG_HOME</code> and <code>TMPDIR</code>. <code>tests/aliases.test.sh</code>, <code>tests/commit-scan.test.sh</code> and <code>tests/install.test.sh</code> run through <code>tests/run.sh</code>.",
+							"Its own <code>.claude/settings.json</code> asks before file-tool edits to the shipped scripts, the tests and the snippet, and its <code>sandbox.filesystem.denyWrite</code> blocks shell writes to them and to the <code>Makefile</code>.",
 						],
 					},
 					{
@@ -2397,7 +2453,7 @@
 							"The live configuration directory that every Claude Code session reads, the same for every repository. The install keeps the user's own skills and extra settings keys.",
 						rules: [
 							"<code>CLAUDE.md</code> (55 lines): the precedence paragraph first, then Steering, Commands (<code>make test</code> and <code>make lint</code>), Tests, the 7 Code shape criteria, Project knowledge, Git and the 11 Communication rules.",
-							"Merged <code>settings.json</code>: the privacy <code>env</code>, empty commit and PR <code>attribution</code>, <code>defaultMode: auto</code>, the deny and ask rules, the OS sandbox, the <code>commit-scan</code> hook, <code>disableClaudeAiConnectors: true</code>, <code>enableArtifact: false</code>, <code>enabledPlugins</code>, <code>skillOverrides</code>, <code>idleCompaction: true</code>, and <code>false</code> for <code>autoMemoryEnabled</code>, <code>autoCompactEnabled</code>, <code>awaySummaryEnabled</code>, <code>switchModelsOnFlag</code> and <code>autoContinueAtUsageLimit</code>.",
+							"Merged <code>settings.json</code>: the <code>env</code> (<code>CLAUDE_CODE_SHELL=/bin/bash</code>, <code>NVIM_LOG_FILE=/dev/null</code> and the privacy switches), empty commit and PR <code>attribution</code>, <code>defaultMode: auto</code>, the deny and ask rules, the OS sandbox, the <code>commit-scan</code> hook, the three <code>autoMode.environment</code> lines, <code>disableClaudeAiConnectors: true</code>, <code>enableArtifact: false</code>, <code>enabledPlugins</code>, <code>skillOverrides</code>, <code>idleCompaction: true</code>, and <code>false</code> for <code>autoMemoryEnabled</code>, <code>autoCompactEnabled</code>, <code>awaySummaryEnabled</code>, <code>switchModelsOnFlag</code> and <code>autoContinueAtUsageLimit</code>.",
 							"Never edited, installed into or tested against from inside a session, because settings and hooks reload while a session runs.",
 						],
 					},
@@ -2441,7 +2497,7 @@
 						cat: "flow",
 						label: "defines _claude_sandbox",
 						detail:
-							"Defines claude-sandbox subshell function with scrubbed env, unset GH tokens, and strict sandbox JSON. (claude-config shell/claude-aliases.sh, _claude_sandbox)",
+							"Defines claude-sandbox as a subshell function that unsets GH_TOKEN and GITHUB_TOKEN, scrubs the subprocess environment and starts claude in manual mode with strict sandbox JSON. (claude-config shell/claude-aliases.sh, _claude_sandbox)",
 					},
 					{
 						id: "user-to-trusted",
@@ -2477,7 +2533,7 @@
 						cat: "flow",
 						label: "then /implement",
 						detail:
-							"After /clear the user runs /model as the ticket says, then /implement, which builds the ticket test-first from the ticket and the code alone and leaves it uncommitted. (claude-config README.md, The pipeline)",
+							"After /clear the user runs /implement, which builds the ticket test-first from the ticket and the code alone and leaves it uncommitted. (claude-config README.md, The pipeline)",
 					},
 					{
 						id: "user-to-adhoc",
@@ -2650,7 +2706,7 @@
 						cat: "flow",
 						label: "then /clear",
 						detail:
-							"Once the ticket is written, asks the user to run /clear, then /model with the ticket's model, then /implement. (claude-config skills/advance/SKILL.md, 5. Write)",
+							"Once the ticket is written, asks the user to run /clear and then /implement. (claude-config skills/advance/SKILL.md, 5. Write)",
 					},
 					{
 						id: "advance-to-frame",
@@ -2704,7 +2760,34 @@
 						cat: "flow",
 						label: "recommends /advance in this session",
 						detail:
-							"Once the building session replies with the hash, recommends /advance in this session, or /frame when the spec's goal or scope boundary must change. (claude-config skills/inspect/SKILL.md, 5. Write the decisions and hand over)",
+							"Asks the building session to commit, and once it reports the commit, recommends /advance in this session. (claude-config skills/inspect/SKILL.md, 5. Write the decisions and hand over)",
+					},
+					{
+						id: "inspect-to-frame",
+						from: "inspect",
+						to: "frame",
+						cat: "flow",
+						label: "recommends /frame when scope changes",
+						detail:
+							"When the spec's goal or scope boundary must change, recommends /frame in this session instead of asking for a commit. (claude-config skills/inspect/SKILL.md, 5. Write the decisions and hand over)",
+					},
+					{
+						id: "frame-to-align",
+						from: "frame",
+						to: "align",
+						cat: "flow",
+						label: "loads align first",
+						detail:
+							"Loads align and follows it before it reads the code, GLOSSARY.md and docs/adr/, so it frames from a spec and a ticket that match git. (claude-config skills/frame/SKILL.md, 1. Read before asking)",
+					},
+					{
+						id: "advance-to-align",
+						from: "advance",
+						to: "align",
+						cat: "flow",
+						label: "loads align first",
+						detail:
+							"Loads align and follows it as its first step, so the ticket it cuts starts from a spec marked with every commit. (claude-config skills/advance/SKILL.md, 1. Align the state)",
 					},
 
 					// --- READS / WRITES ---
@@ -2742,7 +2825,7 @@
 						cat: "io",
 						label: "stages by path, commits when asked",
 						detail:
-							"Git: stages with git add -- <path>, never with git add -A, git add ., git commit -a or a glob; commits on the branch made for the work; stages and commits in separate Bash calls; commits only if make test and make lint pass, or the user says to commit despite a failure. (claude-config CLAUDE.global.md, Git)",
+							"Git: stages with git add -- <path>, never with git add -A, git add ., git commit -a or a glob; commits on the branch made for the work; stages and commits in separate Bash calls; commits with git commit --no-gpg-sign so the commit runs inside the sandbox; commits only if make test and make lint pass, or the user says to commit despite a failure. (claude-config CLAUDE.global.md, Git)",
 					},
 					{
 						id: "saywhat-to-glossary",
@@ -2761,25 +2844,25 @@
 						cat: "io",
 						label: "writes the spec",
 						detail:
-							"When a spec exists, reframes it, first ending each scope item a commit built with (built in <hash>); writes or rewrites .scratch/spec.md once the user approves. (claude-config skills/frame/SKILL.md, 1. Read before asking; 4. Write)",
+							"Reframes a spec that has unbuilt scope items, or else writes a new one; writes .scratch/spec.md once the user approves. (claude-config skills/frame/SKILL.md, 1. Read before asking; 4. Write)",
 					},
 					{
 						id: "frame-to-deferred",
 						from: "frame",
 						to: "deferred",
 						cat: "io",
-						label: "reads, takes up, appends",
+						label: "offers, takes up, appends",
 						detail:
-							"Reads .scratch/deferred.md when it starts, deletes the entries the spec takes up, and appends the items the spec rules out. (claude-config skills/frame/SKILL.md, 4. Write)",
+							'Offers each deferred entry that fits the request as a scope question, deletes the entries the spec takes up, and appends the items the spec rules out. (claude-config skills/frame/SKILL.md, 2. Wargame the "what"; 4. Write)',
 					},
 					{
 						id: "frame-to-ticket",
 						from: "frame",
 						to: "ticket",
 						cat: "io",
-						label: "reads; flags a stale ticket",
+						label: "flags a stale ticket",
 						detail:
-							"When a spec exists, reads .scratch/ticket.md while it reframes, deletes it when git log holds its commit, and says so when the new spec changes what the ticket builds. (claude-config skills/frame/SKILL.md, 1. Read before asking)",
+							"When .scratch/ticket.md exists and the new spec changes what it builds, says so before it asks for /advance. (claude-config skills/frame/SKILL.md, 4. Write)",
 					},
 					{
 						id: "implement-to-ticket",
@@ -2859,18 +2942,18 @@
 						from: "advance",
 						to: "ticket",
 						cat: "io",
-						label: "writes; deletes once committed",
+						label: "writes or rewrites the ticket",
 						detail:
-							"Deletes .scratch/ticket.md once git log holds its commit, and writes the next one once the user approves it. (claude-config skills/advance/SKILL.md, 1. Mark what the commit built; 5. Write)",
+							"Rewrites a ticket that align kept from the user's answers on what to keep, change or revert, or writes the next ticket once the user approves it. (claude-config skills/advance/SKILL.md, 3. Wargame the next ticket; 5. Write)",
 					},
 					{
 						id: "advance-to-spec",
 						from: "advance",
 						to: "spec",
 						cat: "io",
-						label: "marks scope items built",
+						label: "adds taken-up deferred entries",
 						detail:
-							"Ends each scope item the ticket's commit built with (built in <hash>). (claude-config skills/advance/SKILL.md, 1. Mark what the commit built)",
+							"Reads the spec to cut the next ticket, and moves each deferred entry the user took up into the spec's scope. (claude-config skills/advance/SKILL.md, 2. Read the state; 5. Write)",
 					},
 					{
 						id: "advance-to-deferred",
@@ -2888,7 +2971,43 @@
 						cat: "io",
 						label: "stages by path, commits when asked",
 						detail:
-							"Commits when the user or the /inspect session asks, and reports the commit hash or the failure back to the sender. (claude-config skills/implement/SKILL.md, 5. Apply the fixes and commit)",
+							"Commits when the user or the /inspect session asks, and reports the commit hash or the failure to the sender: the user in this session, or the /inspect session with SendMessage. (claude-config skills/implement/SKILL.md, 5. Apply the fixes and commit)",
+					},
+					{
+						id: "align-to-spec",
+						from: "align",
+						to: "spec",
+						cat: "io",
+						label: "marks scope items built",
+						detail:
+							"Ends each scope item that a commit built with (built in <hash>), and reports a broken commit mark or a spec that names files or symbols the code no longer has. (claude-config skills/align/SKILL.md, Align the spec and the ticket with git)",
+					},
+					{
+						id: "align-to-ticket",
+						from: "align",
+						to: "ticket",
+						cat: "io",
+						label: "deletes it once fully built",
+						detail:
+							"Deletes .scratch/ticket.md only when commits built all of it; a partly built ticket or a ticket without a spec goes to the user as a question. (claude-config skills/align/SKILL.md, Align the spec and the ticket with git)",
+					},
+					{
+						id: "align-to-deferred",
+						from: "align",
+						to: "deferred",
+						cat: "io",
+						label: "drops entries the spec holds",
+						detail:
+							"Deletes each deferred entry that the spec already holds. (claude-config skills/align/SKILL.md, Align the spec and the ticket with git)",
+					},
+					{
+						id: "align-to-git",
+						from: "align",
+						to: "git",
+						cat: "io",
+						label: "reads status, diff and log",
+						detail:
+							"Reads git status, git diff HEAD and the git log since the newest commit the spec marks, or since the current branch left the default branch when the spec has no marks. (claude-config skills/align/SKILL.md, Align the spec and the ticket with git)",
 					},
 					{
 						id: "frame-to-git",
@@ -2983,7 +3102,7 @@
 						cat: "gate",
 						label: "waits for brief & commit approval",
 						detail:
-							"Shows the brief (the goal, the files, the approach, what not to abstract yet, the seam and the test cases in order) and builds only once the user approves it; commits only when the user or the /inspect session asks. (claude-config skills/implement/SKILL.md, 3. Build; 5. Apply the fixes and commit)",
+							"Shows the brief (the goal, the files, the approach, what not to abstract yet, the seam and the test cases that prove each behaviour of the ticket, in order) and builds only once the user approves it; commits only when the user or the /inspect session asks. (claude-config skills/implement/SKILL.md, 3. Build; 5. Apply the fixes and commit)",
 					},
 					{
 						id: "adhoc-to-user",
@@ -3010,7 +3129,7 @@
 						cat: "gate",
 						label: "prompts for approval",
 						detail:
-							"Mechanical permission prompt for git commit, git push, Edit(Makefile), and repo-local guarded files, enforced even in auto mode. (claude-config README.md, Safety)",
+							"Mechanical permission prompt for git commit, git push, an unsandboxed retry, file-tool edits to a Makefile, makefile or GNUmakefile, and repo-local guarded files, enforced even in auto mode. (claude-config README.md, Safety)",
 					},
 					{
 						id: "makefile-to-perm-ask",
@@ -3019,7 +3138,7 @@
 						cat: "gate",
 						label: "is guarded by Edit(Makefile)",
 						detail:
-							"Every edit to a Makefile prompts the user because the Makefile defines what passing means. (claude-config README.md, The Makefile)",
+							"An edit to a Makefile through the model's file tools prompts the user, because the Makefile defines what passing means. A shell command can still write it, unless the repository lists it in sandbox.filesystem.denyWrite. (claude-config README.md, The Makefile)",
 					},
 
 					{
@@ -3039,7 +3158,16 @@
 						cat: "gate",
 						label: "asks to approve the ticket",
 						detail:
-							"Shows the next ticket and writes it only once the user approves; when no commit built the ticket, asks whether to commit first or rewrite it. (claude-config skills/advance/SKILL.md, 4. Show the ticket and wait)",
+							"Asks what of a ticket that align kept to keep, change or revert, then shows the next ticket and writes it only once the user approves. (claude-config skills/advance/SKILL.md, 3. Wargame the next ticket; 4. Show the ticket and wait)",
+					},
+					{
+						id: "align-to-user",
+						from: "align",
+						to: "user",
+						cat: "gate",
+						label: "asks about each disagreement",
+						detail:
+							"Reports every disagreement it cannot fix as a fact and asks the user; waits for uncommitted changes outside the ticket to be committed or set aside; asks whether the building session commits the ticket's uncommitted work as it is, in which case the caller stops. (claude-config skills/align/SKILL.md, Align the spec and the ticket with git)",
 					},
 					{
 						id: "inspect-to-user",
@@ -3086,7 +3214,7 @@
 						cat: "safety",
 						label: "runs Bash in it, retry allowed",
 						detail:
-							"Runs Bash in the OS sandbox. allowUnsandboxedCommands: true allows a retry outside it only once the auto-mode classifier or a prompt approves it. (claude-config README.md, Safety)",
+							"Runs Bash in the OS sandbox. allowUnsandboxedCommands: true allows a retry outside it only once the user approves the Bash(dangerouslyDisableSandbox:true) prompt. (claude-config README.md, Safety)",
 					},
 					{
 						id: "trusted-to-perm-deny",
@@ -3095,7 +3223,7 @@
 						cat: "safety",
 						label: "applies the Read denies",
 						detail:
-							"Applies the 21 Read(...) deny rules, with the !.env.example, !.env.sample, !.env.template and !.env.dist carve-outs, to the built-in file tools. (claude-config settings.snippet.json, permissions.deny)",
+							"Applies the 25 Read(...) deny rules, with the !.env.example, !.env.sample, !.env.template and !.env.dist carve-outs, to the built-in file tools. (claude-config settings.snippet.json, permissions.deny)",
 					},
 					{
 						id: "sandbox-to-sandbox-bwrap",
@@ -3104,7 +3232,7 @@
 						cat: "safety",
 						label: "runs Bash in it, no retry",
 						detail:
-							"Sets allowUnsandboxedCommands: false and disableSkillShellExecution: true, sets CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1, and unsets GH_TOKEN and GITHUB_TOKEN. (claude-config shell/claude-aliases.sh, _claude_sandbox)",
+							"Sets allowUnsandboxedCommands: false, autoAllowBashIfSandboxed: false and disableSkillShellExecution: true, starts in manual mode, sets CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1, and unsets GH_TOKEN and GITHUB_TOKEN. (claude-config shell/claude-aliases.sh, _claude_sandbox)",
 					},
 					{
 						id: "sandbox-to-projrules",
@@ -3131,7 +3259,16 @@
 						cat: "safety",
 						label: "denies settings.json write",
 						detail:
-							"The sandbox denies the session's writes to .claude/settings.json, so the agent shows the user the exact edit to apply. (claude-config CLAUDE.md, Constraints)",
+							"The sandbox denies the session's writes to .claude/settings.json, so the agent shows the user the exact edit to apply. A project's sandbox.filesystem.denyWrite adds the files that shell commands may not write. (claude-config CLAUDE.md, Constraints; README.md, The Makefile)",
+					},
+					{
+						id: "trusted-to-automode",
+						from: "trusted",
+						to: "automode",
+						cat: "safety",
+						label: "classifier judges calls against it",
+						detail:
+							"In auto mode the safety classifier judges each tool call against autoMode.environment: remotes count as public, the default branch needs an explicit request, and make test, make lint and .scratch/ are routine. (claude-config README.md, Safety)",
 					},
 
 					{
@@ -3197,7 +3334,7 @@
 						cat: "install",
 						label: "ships global layer",
 						detail:
-							"Feeds CLAUDE.global.md (55 lines), 11 skills, hooks/commit-scan, and settings.snippet.json into install.sh. (claude-config README.md, Install)",
+							"Feeds CLAUDE.global.md (55 lines), 12 skills, hooks/commit-scan, and settings.snippet.json into install.sh. (claude-config README.md, Install)",
 					},
 					{
 						id: "install-to-global-layer",
@@ -3224,7 +3361,7 @@
 						cat: "install",
 						label: "supplies the global layer",
 						detail:
-							"Supplies the 55-line CLAUDE.md, the 11 skills, the commit-scan hook, auto mode, the privacy settings and skillOverrides. (claude-config GLOSSARY.md, Global layer)",
+							"Supplies the 55-line CLAUDE.md, the 12 skills, the commit-scan hook, auto mode with its environment lines, the bash shell, the privacy settings and skillOverrides. (claude-config GLOSSARY.md, Global layer)",
 					},
 					{
 						id: "global-layer-to-sandbox",
@@ -3260,16 +3397,16 @@
 						cat: "install",
 						label: "installs the deny rules",
 						detail:
-							"Installs 21 credential and secret-file Read(...) deny rules into settings.json. (claude-config settings.snippet.json, permissions.deny)",
+							"Installs 25 credential and secret-file Read(...) deny rules into settings.json. (claude-config settings.snippet.json, permissions.deny)",
 					},
 					{
 						id: "global-layer-to-sandbox-bwrap",
 						from: "global-layer",
 						to: "sandbox-bwrap",
 						cat: "install",
-						label: "installs denyRead",
+						label: "installs the sandbox settings",
 						detail:
-							"Installs 10 concrete OS sandbox filesystem.denyRead paths into settings.json. (claude-config settings.snippet.json, sandbox.filesystem.denyRead)",
+							"Installs sandbox.enabled, failIfUnavailable, allowUnsandboxedCommands and the four filesystem.allowRead env templates into settings.json. (claude-config settings.snippet.json, sandbox)",
 					},
 					{
 						id: "global-layer-to-perm-ask",
@@ -3278,7 +3415,16 @@
 						cat: "install",
 						label: "installs the ask rules",
 						detail:
-							"Installs global commit, push, and Makefile-edit ask prompts into settings.json. (claude-config settings.snippet.json, permissions.ask)",
+							"Installs the global commit, push, unsandboxed-retry and Makefile-edit ask prompts into settings.json. (claude-config settings.snippet.json, permissions.ask)",
+					},
+					{
+						id: "global-layer-to-automode",
+						from: "global-layer",
+						to: "automode",
+						cat: "install",
+						label: "installs 3 environment lines",
+						detail:
+							"Appends the three autoMode.environment lines a user's list lacks, and keeps the user's other lines. (claude-config settings.snippet.json, autoMode.environment; README.md, Safety)",
 					},
 					{
 						id: "global-layer-to-inspect",
@@ -3302,11 +3448,12 @@
 							{
 								tag: "FRAME",
 								title: "/frame agrees what the change does",
-								desc: "The user runs /frame <change>. It reads the code the request touches, GLOSSARY.md, docs/adr/ and .scratch/deferred.md, and when a spec exists also .scratch/ticket.md, then wargames behaviour, edge cases, failure handling, scope and names. After approval it writes .scratch/spec.md, deletes the deferred entries the spec takes up and appends the items it rules out. It commits the glossary terms and decision records it wrote.",
+								desc: "The user runs /frame <change>. It loads align, which marks the scope items commits built, deletes a fully built ticket and asks about every other disagreement with git. Then /frame reads the code the request touches, GLOSSARY.md and docs/adr/, and wargames behaviour, edge cases, failure handling, scope and names. After approval it writes .scratch/spec.md, deletes the deferred entries the spec takes up and appends the items it rules out. It commits the glossary terms and decision records it wrote.",
 								guardrail: "Guardrail: /frame settles the what only and writes no code or test.",
 								nodes: [
 									"user",
 									"frame",
+									"align",
 									"wargaming",
 									"domainmodeling",
 									"spec",
@@ -3321,6 +3468,12 @@
 								],
 								edges: [
 									"user-to-frame",
+									"frame-to-align",
+									"align-to-git",
+									"align-to-spec",
+									"align-to-ticket",
+									"align-to-deferred",
+									"align-to-user",
 									"frame-to-user",
 									"frame-to-spec",
 									"frame-to-deferred",
@@ -3342,12 +3495,13 @@
 							{
 								tag: "ADVANCE",
 								title: "/advance cuts the first ticket",
-								desc: "In the same session, /advance finds no ticket to mark and reads the spec, the deferred list, GLOSSARY.md and docs/adr/. It loads wargaming and domain-modeling and asks about the seam, the refactors and each deferred entry that fits, and takes the decision most likely to fail as the first ticket. After approval it writes .scratch/ticket.md and moves the deferred entries the user took up into the spec.",
+								desc: "In the same session, /advance loads align, which finds nothing to mark, then reads the spec, the deferred list, GLOSSARY.md and docs/adr/. It loads wargaming and domain-modeling and asks about the seam, the refactors and each deferred entry that fits, and takes the decision most likely to fail as the first ticket. The ticket names each behaviour to prove and leaves the design of each test to /implement. After approval it writes .scratch/ticket.md and moves the deferred entries the user took up into the spec.",
 								guardrail:
 									"Guardrail: The ticket is worded to stand without the spec, for an /implement that reads only the ticket and the code.",
 								nodes: [
 									"frame",
 									"advance",
+									"align",
 									"wargaming",
 									"domainmodeling",
 									"spec",
@@ -3359,6 +3513,7 @@
 								],
 								edges: [
 									"frame-to-advance",
+									"advance-to-align",
 									"advance-to-wargaming",
 									"advance-to-domainmodeling",
 									"advance-to-spec",
@@ -3370,7 +3525,7 @@
 							{
 								tag: "CLEAR",
 								title: "/clear empties the conversation before the build",
-								desc: "/advance asks the user to run /clear, then /model with the ticket's model, then /implement. /clear empties the conversation, so /implement starts from the ticket and the code alone. The settings snippet sets autoCompactEnabled: false, autoMemoryEnabled: false and idleCompaction: true.",
+								desc: "/advance asks the user to run /clear and then /implement. The user picks the model for each session. /clear empties the conversation, so /implement starts from the ticket and the code alone. The settings snippet sets autoCompactEnabled: false, autoMemoryEnabled: false and idleCompaction: true.",
 								guardrail: "Guardrail: Only git and the three .scratch/ files carry state across /clear.",
 								nodes: ["advance", "clear", "implement", "spec", "ticket", "deferred", "git"],
 								edges: ["advance-to-clear", "clear-to-implement"],
@@ -3378,7 +3533,7 @@
 							{
 								tag: "IMPLEMENT",
 								title: "/implement builds the ticket test-first",
-								desc: "/implement reads only .scratch/ticket.md and the code, shows the brief and waits, then loads tdd and builds the test cases in order. It appends work the ticket does not ask for to .scratch/deferred.md without opening the list, finishes with make test and make lint, and leaves the tree uncommitted.",
+								desc: "/implement reads only .scratch/ticket.md and the code, shows the brief with the test cases that prove each behaviour of the ticket and waits, then loads tdd and builds the test cases in order. It appends work the ticket does not ask for to .scratch/deferred.md without opening the list, finishes with make test and make lint, and leaves the tree uncommitted.",
 								guardrail:
 									"Guardrail: Never weaken a failing test; a failure outside the ticket is reported and stops the run.",
 								nodes: ["implement", "ticket", "tdd", "user", "deferred", "makefile"],
@@ -3424,11 +3579,12 @@
 							{
 								tag: "COMMIT",
 								title: "/implement commits on request",
-								desc: '/inspect asks the building session to commit. The global CLAUDE.md has it run make test and make lint before each commit "unless the request says they passed since the last edit", stage each path by name and commit in a separate Bash call. hooks/commit-scan runs redacted gitleaks on the staged changes and permissions.ask prompts the user.',
+								desc: '/inspect asks the building session to commit, unless the spec\'s goal or scope boundary must change: then it recommends /frame instead. The global CLAUDE.md has /implement run make test and make lint before each commit "unless the request says they passed since the last edit", stage each path by name and commit with git commit --no-gpg-sign in a separate Bash call. hooks/commit-scan runs redacted gitleaks on the staged changes and permissions.ask prompts the user. /implement reports the commit to /inspect with SendMessage.',
 								guardrail:
 									"Guardrail: /implement commits only when the user or the /inspect session asks, and only if both make targets pass or the user says to commit despite a failure.",
-								nodes: ["inspect", "implement", "git", "commitscan", "gitleaks", "perm-ask", "user"],
+								nodes: ["inspect", "implement", "git", "commitscan", "gitleaks", "perm-ask", "user", "frame"],
 								edges: [
+									"inspect-to-frame",
 									"inspect-to-implement",
 									"implement-to-git",
 									"implement-to-commitscan",
@@ -3442,12 +3598,14 @@
 							{
 								tag: "ADVANCE",
 								title: "/advance marks the spec and cuts the next ticket",
-								desc: "In the /inspect session, once the building session replies with the hash, /advance ends each scope item the commit built with (built in <hash>) and deletes the ticket, then loads wargaming and domain-modeling, cuts the next ticket and asks for /clear, or recommends /frame when the spec is done. The following /clear runs in both terminals, then /model as the ticket says and /implement.",
+								desc: "In the /inspect session, once the building session reports the commit, /advance loads align, which ends each scope item the commit built with (built in <hash>) and deletes the ticket once commits built all of it. /advance then loads wargaming and domain-modeling, cuts the next ticket and asks for /clear, or recommends /frame when the spec is done. The following /clear runs in both terminals, then /implement.",
 								guardrail:
-									"Guardrail: When no commit built the ticket, /advance asks whether to commit first or rewrite it.",
+									"Guardrail: align asks the user about a partly built ticket, and /advance asks what of the ticket's uncommitted work to keep, change or revert.",
 								nodes: [
 									"inspect",
 									"advance",
+									"align",
+									"git",
 									"spec",
 									"ticket",
 									"deferred",
@@ -3459,6 +3617,11 @@
 								],
 								edges: [
 									"inspect-to-advance",
+									"advance-to-align",
+									"align-to-git",
+									"align-to-spec",
+									"align-to-ticket",
+									"align-to-user",
 									"advance-to-spec",
 									"advance-to-ticket",
 									"advance-to-deferred",
@@ -3515,7 +3678,7 @@
 							{
 								tag: "COMMIT",
 								title: "The user reads the diff and asks for the commit",
-								desc: 'The user reads the diff in their own diff tool, then asks the model to commit it. The global CLAUDE.md Git section has the model run make test and make lint before the commit "unless the request says they passed since the last edit", and commit only if both pass or the user says to commit despite a failure. It stages each path by name and commits in a separate Bash call, and the secret scan and the Bash(git commit *) prompt fire.',
+								desc: 'The user reads the diff in their own diff tool, then asks the model to commit it. The global CLAUDE.md Git section has the model run make test and make lint before the commit "unless the request says they passed since the last edit", and commit only if both pass or the user says to commit despite a failure. It stages each path by name and commits with git commit --no-gpg-sign in a separate Bash call, and the secret scan and the Bash(git commit *) prompt fire.',
 								guardrail:
 									"Guardrail: A commit the user makes in their own terminal passes neither the secret scan nor the ask prompt.",
 								nodes: ["adhoc", "user", "git", "commitscan", "gitleaks", "perm-ask"],
@@ -3537,7 +3700,7 @@
 							{
 								tag: "AUTO-INVOKE",
 								title: "Model loads diagnose on trigger only",
-								desc: "diagnose is one of five model-invoked skills, and no other skill names it. Its description lists triggers only: a bug with an unknown cause, a test or build that fails only sometimes, something that stopped working, a fix without a reproduction, or a function about to gain one more special case.",
+								desc: "diagnose is one of six model-invoked skills, and no other skill names it. Its description lists triggers only: a bug with an unknown cause, a test or build that fails only sometimes, something that stopped working, a fix without a reproduction, or a function about to gain one more special case.",
 								guardrail:
 									"Guardrail: The description holds no method summary, so the model reads the whole procedure.",
 								nodes: ["adhoc", "diagnose"],
@@ -3602,7 +3765,7 @@
 							{
 								tag: "TIER 2: STRICT SANDBOX",
 								title: "claude-sandbox isolates settings, env & skills",
-								desc: "Runs with --setting-sources user --strict-mcp-config, so only the user settings load and no MCP server. Its --settings JSON sets allowUnsandboxedCommands: false and disableSkillShellExecution: true, and it sets CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1 and unsets GH_TOKEN and GITHUB_TOKEN.",
+								desc: "Runs with --setting-sources user --strict-mcp-config --permission-mode manual, so only the user settings load, no MCP server, and the session asks before every edit and every command that is neither read-only nor allowed by the user settings. Its --settings JSON sets allowUnsandboxedCommands: false, autoAllowBashIfSandboxed: false and disableSkillShellExecution: true, and it sets CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1 and unsets GH_TOKEN and GITHUB_TOKEN.",
 								guardrail: "Guardrail: Skills cannot run shell commands, and the repository's settings do not load.",
 								nodes: ["sandbox", "global-layer", "projrules", "sandbox-bwrap"],
 								edges: ["global-layer-to-sandbox", "sandbox-to-projrules", "sandbox-to-sandbox-bwrap"],
@@ -3610,7 +3773,7 @@
 							{
 								tag: "DEFENSE IN DEPTH",
 								title: "Dual credential protection (Read denies + OS sandbox)",
-								desc: "permissions.deny guards the built-in Read tool with 21 rules, 4 of them carve-outs for .env example files, while sandbox.filesystem.denyRead hides 10 concrete credential paths from Bash. The sandbox also denies the session's writes to .claude/settings.json.",
+								desc: "permissions.deny guards the built-in Read tool with 25 rules, 4 of them carve-outs for .env example files. The OS sandbox hides the same paths from Bash, and sandbox.filesystem.allowRead reopens the 4 .env templates, because the sandbox does not take the carve-outs. The sandbox also denies the session's writes to .claude/settings.json, and an unsandboxed retry always asks the user.",
 								guardrail: "Guardrail: failIfUnavailable: true stops a session from starting without the OS sandbox.",
 								nodes: ["global-layer", "perm-deny", "sandbox-bwrap", "trusted", "sandbox", "projrules"],
 								edges: [
@@ -3631,7 +3794,7 @@
 							{
 								tag: "SOURCE TREE",
 								title: "Lean claude-config repository",
-								desc: "Holds CLAUDE.global.md (55 lines), 11 single-file skills, hooks/commit-scan, settings.snippet.json, shell/claude-aliases.sh, and isolated POSIX shell tests (tests/run.sh, tests/lib.sh, tests/commit-scan.test.sh, tests/install.test.sh).",
+								desc: "Holds CLAUDE.global.md (55 lines), 12 single-file skills, hooks/commit-scan, settings.snippet.json, shell/claude-aliases.sh, and isolated POSIX shell tests (tests/run.sh, tests/lib.sh, tests/aliases.test.sh, tests/commit-scan.test.sh, tests/install.test.sh).",
 								guardrail:
 									"Guardrail: install.sh and hooks/commit-scan call only git and jq, plus gitleaks in commit-scan, and shipped files name no stack-specific tool.",
 								nodes: ["repo", "install"],
@@ -3666,16 +3829,18 @@
 							{
 								tag: "GLOBAL ACTIVATION",
 								title: "~/.claude/ wires hooks, denies, asks & defaults",
-								desc: "Live ~/.claude/ activates 55-line CLAUDE.md (7 Code shape criteria), defaultMode: auto, commit-scan hook, permissions.deny/ask, OS sandbox denyRead, privacy env, attribution strip, skillOverrides, and idleCompaction.",
+								desc: "Live ~/.claude/ activates the 55-line CLAUDE.md (7 Code shape criteria), defaultMode: auto with the three autoMode.environment lines, the commit-scan hook, permissions.deny and permissions.ask, the OS sandbox with its allowRead env templates, the bash shell, the privacy env, the attribution strip, skillOverrides and idleCompaction.",
 								guardrail:
 									"Guardrail: Global layer stays 100% stack-agnostic and names only make test and make lint as project commands.",
-								nodes: ["global-layer", "trusted", "commitscan", "perm-deny", "sandbox-bwrap", "perm-ask"],
+								nodes: ["global-layer", "trusted", "commitscan", "perm-deny", "sandbox-bwrap", "perm-ask", "automode"],
 								edges: [
 									"global-layer-to-trusted",
 									"global-layer-to-commitscan",
 									"global-layer-to-perm-deny",
 									"global-layer-to-sandbox-bwrap",
 									"global-layer-to-perm-ask",
+									"global-layer-to-automode",
+									"trusted-to-automode",
 								],
 							},
 							{
@@ -5686,7 +5851,7 @@
 					setInspectorHeader(
 						"LEAN ARCHITECTURE",
 						nodeColor("workflow"),
-						"claude-config: workflow and configuration, at commit 29afff1",
+						"claude-config: workflow and configuration, at commit 68c1fcc",
 						`${NODES.length} components · ${EDGES.length} explicit relations · 6 zones`,
 					);
 
@@ -5712,7 +5877,7 @@
           <div class="insp-section">
             <p class="insp-summary">
               Stack-agnostic, user-steered Claude Code configuration: a 55-line <code>CLAUDE.global.md</code>
-              (precedence first, 7 Code shape criteria, 11 Communication rules), 11 single-file skills, one
+              (precedence first, 7 Code shape criteria, 11 Communication rules), 12 single-file skills, one
               <code>gitleaks</code> staged commit hook, three <code>.scratch/</code> working files, and OS sandbox isolation.
             </p>
           </div>
@@ -5724,9 +5889,9 @@
             <h3 class="insp-section-title">Design Guarantees</h3>
             <ul class="rule-list">
               <li>Zero stack-specific tool names in shipped files; zero <code>model</code>/<code>effort</code> frontmatter; no load-time skill commands.</li>
-              <li>Five model-invoked skills (<code>wargaming</code>, <code>domain-modeling</code>, <code>tdd</code>, <code>diagnose</code>, <code>agent-writing</code>) with trigger-only descriptions; every other skill sets <code>disable-model-invocation: true</code>.</li>
-              <li>Only <code>git</code> and the three <code>.scratch/</code> files survive <code>/clear</code>; <code>/advance</code> or <code>/frame</code> deletes the ticket once its commit lands.</li>
-              <li>Dual secret containment: <code>permissions.deny</code> for Read + 10 concrete OS sandbox <code>denyRead</code> paths for Bash.</li>
+              <li>Six model-invoked skills (<code>wargaming</code>, <code>domain-modeling</code>, <code>align</code>, <code>tdd</code>, <code>diagnose</code>, <code>agent-writing</code>) with trigger-only descriptions; every other skill sets <code>disable-model-invocation: true</code>.</li>
+              <li>Only <code>git</code> and the three <code>.scratch/</code> files survive <code>/clear</code>; <code>align</code> deletes the ticket once commits built all of it.</li>
+              <li>Dual secret containment: <code>permissions.deny</code> for Read, and the OS sandbox hides the same paths from Bash.</li>
             </ul>
           </div>
         `;
@@ -6251,6 +6416,7 @@
 					wargaming: "war",
 					domainmodeling: "dm",
 					tdd: "tdd",
+					align: "align",
 					spec: "spec",
 					ticket: "tix",
 					deferred: "dfr",
@@ -6264,6 +6430,7 @@
 					"perm-ask": "ask",
 					"perm-deny": "deny",
 					"sandbox-bwrap": "bwrap",
+					automode: "auto",
 					repo: "repo",
 					install: "inst",
 					"global-layer": "global",
@@ -6296,7 +6463,7 @@
 						"Stack-agnostic, user-steered Claude Code configuration: 55-line `CLAUDE.global.md` (7 Code shape criteria,",
 					);
 					lines.push(
-						"precedence first), 11 single-file skills, 1 staged-only `gitleaks` hook (`hooks/commit-scan`), three `.scratch/`",
+						"precedence first), 12 single-file skills, 1 staged-only `gitleaks` hook (`hooks/commit-scan`), three `.scratch/`",
 					);
 					lines.push("working files, and OS sandbox isolation.");
 					lines.push("");
@@ -6313,7 +6480,7 @@
 					lines.push('    aliases["shell/claude-aliases.sh<br/>Defines claude-ro and claude-sandbox"]');
 					lines.push('    ro["claude-ro<br/>--restricted --strict-mcp-config --permission-mode plan"]');
 					lines.push(
-						'    sbx["claude-sandbox<br/>--setting-sources user · allowUnsandboxedCommands: false<br/>disableSkillShellExecution: true · CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1"]',
+						'    sbx["claude-sandbox<br/>--setting-sources user · --permission-mode manual · allowUnsandboxedCommands: false<br/>disableSkillShellExecution: true · CLAUDE_CODE_SUBPROCESS_ENV_SCRUB=1"]',
 					);
 					lines.push("  end");
 					lines.push("");
@@ -6326,7 +6493,7 @@
 					lines.push(
 						'    frame["/frame<br/>Agrees what the change does and leaves out, then writes .scratch/spec.md"]',
 					);
-					lines.push('    adv["/advance<br/>Marks the spec with the commit, then cuts the next ticket"]');
+					lines.push('    adv["/advance<br/>Aligns the spec with the commits, then cuts the next ticket"]');
 					lines.push('    clr["/clear<br/>Empties the conversation between /advance and /implement"]');
 					lines.push('    imp["/implement<br/>Builds the ticket test-first after a brief, commits once reviewed"]');
 					lines.push('    insp["/inspect<br/>Reviews the change from a second terminal, then asks for the commit"]');
@@ -6355,6 +6522,9 @@
 					lines.push(
 						'    tdd["tdd (model-invoked)<br/>Builds one behaviour at a time: red, green, refactor at a seam"]',
 					);
+					lines.push(
+						'    align["align (model-invoked)<br/>Brings the spec, the ticket and the deferred list in line with git"]',
+					);
 					lines.push("  end");
 					lines.push("");
 					lines.push("  %% Zone 4: Project Layer & Working Files");
@@ -6375,16 +6545,19 @@
 					lines.push('  subgraph Z5["5. Safety Settings, Hook & Sandbox"]');
 					lines.push('    cscan["hooks/commit-scan<br/>PreToolUse Bash(git commit *) · onFailure: block"]');
 					lines.push('    gitleaks["gitleaks<br/>--pre-commit --staged --redact · exit 2 blocks"]');
-					lines.push('    ask{"permissions.ask<br/>git commit · git push · Edit(Makefile)"}');
-					lines.push('    deny["permissions.deny (Read Tool)<br/>21 Read(...) rules, 4 of them !.env carve-outs"]');
 					lines.push(
-						'    bwrap["sandbox.filesystem.denyRead (OS Sandbox)<br/>10 concrete credential paths · failIfUnavailable: true"]',
+						'    ask{"permissions.ask<br/>git commit · git push · dangerouslyDisableSandbox · Edit(Makefile)"}',
 					);
+					lines.push('    deny["permissions.deny (Read Tool)<br/>25 Read(...) rules, 4 of them !.env carve-outs"]');
+					lines.push(
+						'    bwrap["sandbox (OS Sandbox)<br/>hides the Read deny paths · allowRead: 4 env templates · failIfUnavailable: true"]',
+					);
+					lines.push('    auto["autoMode.environment<br/>public remotes · default branch · routine targets"]');
 					lines.push("  end");
 					lines.push("");
 					lines.push("  %% Zone 6: Source Repository & Install");
 					lines.push('  subgraph Z6["6. Source Repository & Install"]');
-					lines.push('    repo["claude-config Repo<br/>55-line CLAUDE.global.md · 11 skills · commit-scan · snippet"]');
+					lines.push('    repo["claude-config Repo<br/>55-line CLAUDE.global.md · 12 skills · commit-scan · snippet"]');
 					lines.push('    inst["install.sh<br/>Copies the global layer and merges the settings snippet with jq"]');
 					lines.push(
 						'    global["~/.claude/ (Live Global Layer)<br/>Settings and hooks reload mid-session · never edited from a session"]',

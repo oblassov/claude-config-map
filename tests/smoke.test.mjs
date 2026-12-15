@@ -238,7 +238,7 @@ test("Escape restores the overview inspector", async () => {
 	await assertNoErrorsDuring(() =>
 		evaluate(`document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`),
 	);
-	assert.equal(await text("#inspTitle"), "claude-config: workflow and configuration, at commit 29afff1");
+	assert.equal(await text("#inspTitle"), "claude-config: workflow and configuration, at commit 68c1fcc");
 });
 
 // The stylesheet's @media rule that positions `.inspector` over the canvas gives the breakpoint, so the test pins both
@@ -255,7 +255,7 @@ test("Escape closes the inspector at the stylesheet's breakpoint width and not 1
 	})()`);
 	assert.ok(breakpoint > 0, "no media rule with .inspector gives a max-width");
 	const height = await evaluate(`innerHeight`);
-	const overviewTitle = "claude-config: workflow and configuration, at commit 29afff1";
+	const overviewTitle = "claude-config: workflow and configuration, at commit 68c1fcc";
 	for (const [width, inspectorCloses] of [
 		[breakpoint, true],
 		[breakpoint + 1, false],
@@ -1113,7 +1113,7 @@ test("the Labels button shows a label for each visible edge and none for a hidde
 
 test("the overview inspector's title names claude-config and its commit", async () => {
 	await showGraphWithNothingSelected();
-	assert.equal(await text("#inspTitle"), "claude-config: workflow and configuration, at commit 29afff1");
+	assert.equal(await text("#inspTitle"), "claude-config: workflow and configuration, at commit 68c1fcc");
 });
 
 // The .legend-row elements of the overview inspector section with this title.
