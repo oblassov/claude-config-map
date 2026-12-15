@@ -1845,23 +1845,3 @@ test("the theme switch ends the top bar with the tabs just before it, and a clic
 	}
 	await reloadWithStorageCleared();
 });
-
-// Chromium resets ScriptDuration, in seconds, on each navigation, so after each load it holds that load's script time.
-test("the median page-script time over 7 reloads is at most 500 ms", async () => {
-	await devtools.send("Performance.enable");
-	/** @type {number[]} */
-	const times = [];
-	for (let k = 0; k < 7; k++) {
-		await loadPage(PAGE_URL.href);
-		const { metrics } = await devtools.send("Performance.getMetrics");
-		times.push(
-			metrics.find((/** @type {{ name: string, value: number }} */ m) => m.name === "ScriptDuration").value * 1000,
-		);
-	}
-	await devtools.send("Performance.disable");
-	const median = times.sort((a, b) => a - b)[3];
-	assert.ok(
-		median <= 500,
-		`median ${median.toFixed(0)} ms over the reloads ${times.map((t) => t.toFixed(0)).join(", ")} ms`,
-	);
-});

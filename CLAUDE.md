@@ -19,7 +19,8 @@ targets:
 
 - `make test`: the smoke tests in `tests/smoke.test.mjs`, `tests/edge-hover-first-half.test.mjs`,
   `tests/edge-hover-second-half.test.mjs` and `tests/journey-fit.test.mjs`, run with `node --test`. Each
-  file runs in its own process, in parallel. They start headless Chromium and
+  file runs in its own process, in parallel. Then `tests/serial/timing.test.mjs` runs alone, so that its two timing
+  tests share the machine with no other Chromium. They start headless Chromium and
   drive the page through its tabs and buttons over the Chrome DevTools Protocol, with no npm packages. The harness
   that starts Chromium, connects to it and drives the page is in `tests/browser.mjs`, and the edge-hover check that
   the two edge-hover files share is in `tests/edge-hover.mjs`. A test file imports each of them. Their

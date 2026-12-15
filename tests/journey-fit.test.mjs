@@ -6,12 +6,11 @@ import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 /** @import { Box, Node, Point, Side, Step, WindowSize } from "./browser.mjs" */
 import {
-	PAGE_URL,
 	assertNoErrorsDuring,
 	atWindowSize,
 	click,
 	evaluate,
-	loadPage,
+	openJourneyTabOnSettledCanvas,
 	pageData,
 	sampleEdgePaths,
 	showGraphWithNothingSelected,
@@ -115,24 +114,6 @@ async function journeyGeometry(step, sampledLines) {
 		}));
 	}
 	return { ...geometry, lines };
-}
-
-// Opens the Journey Walkthrough tab and waits until the canvas stops changing size. The inspector drawer changes its
-// width over 0.2 s after the window resizes, and the canvas follows it.
-async function openJourneyTabOnSettledCanvas() {
-	await click(`.nav-tab[data-view="journey"]`);
-	const canvasSize = () =>
-		evaluate(
-			`(() => { const { width, height } = document.getElementById("graphSvg").getBoundingClientRect(); return width + "x" + height; })()`,
-		);
-	let size = await canvasSize();
-	for (let settled = 0; settled < 100; settled += 5) {
-		await new Promise((resolve) => setTimeout(resolve, 50));
-		const next = await canvasSize();
-		if (next === size) return;
-		size = next;
-	}
-	assert.fail(`the canvas kept changing size, now ${size}`);
 }
 
 // Runs every journey's moments at each of the window `sizes`, and calls `check` after each with the
@@ -461,31 +442,4 @@ test("a journey step change fits the cards, lines and labels in the larger of th
 		"no step has a line whose box meets the dock while its points do not, with a whole-canvas fit",
 	);
 	await showGraphWithNothingSelected();
-});
-
-// The time of a step change is measured inside the page, from a step dot's click until it returns: the fit and
-// updateGraphStyles(), without paint.
-test("the median journey step change over all steps takes at most 20 ms", async () => {
-	await loadPage(PAGE_URL.href);
-	await openJourneyTabOnSettledCanvas();
-	/** @type {number[]} */
-	const times = [];
-	for (const [journey, { steps }] of pageData.JOURNEYS.entries()) {
-		await evaluate(`document.querySelectorAll("#journeyTabs .journey-pill")[${journey}].click()`);
-		times.push(
-			...(await evaluate(`(() => {
-				const dots = document.querySelectorAll("#stepDots .step-dot");
-				return Array.from({ length: ${steps.length} }, (_, step) => {
-					const start = performance.now();
-					dots[step].click();
-					return performance.now() - start;
-				});
-			})()`)),
-		);
-	}
-	const median = [...times].sort((a, b) => a - b)[Math.floor(times.length / 2)];
-	assert.ok(
-		median <= 20,
-		`median ${median.toFixed(1)} ms over ${times.length} steps: ${times.map((t) => t.toFixed(1)).join(", ")} ms`,
-	);
 });

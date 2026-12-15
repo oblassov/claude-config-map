@@ -303,6 +303,24 @@ export async function showGraphWithNothingSelected() {
 	await evaluate(`document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }))`);
 }
 
+// Opens the Journey Walkthrough tab and waits until the canvas stops changing size. The inspector drawer changes its
+// width over 0.2 s after the window resizes, and the canvas follows it.
+export async function openJourneyTabOnSettledCanvas() {
+	await click(`.nav-tab[data-view="journey"]`);
+	const canvasSize = () =>
+		evaluate(
+			`(() => { const { width, height } = document.getElementById("graphSvg").getBoundingClientRect(); return width + "x" + height; })()`,
+		);
+	let size = await canvasSize();
+	for (let settled = 0; settled < 100; settled += 5) {
+		await new Promise((resolve) => setTimeout(resolve, 50));
+		const next = await canvasSize();
+		if (next === size) return;
+		size = next;
+	}
+	assert.fail(`the canvas kept changing size, now ${size}`);
+}
+
 // Polls until the page's value of `expression` equals `expected`, or 2 s pass, and returns the last value read. The
 // page fades labels over 0.16 s and ends an edge hover after a short delay, so the new state is not instant.
 /**
