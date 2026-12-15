@@ -4769,21 +4769,25 @@
 						street.forEach((_, u) => {
 							for (const v of apart[u]) if (group[v] !== group[u]) groupApart.get(group[u]).add(group[v]);
 						});
-						const start = (g) => Math.min(...members(g).map((u) => street[u].lo));
+						// The groups no longer change, so their members and starts are listed once.
+						const groupMembers = new Map(groups.map((g) => [g, members(g)]));
+						const start = new Map(groups.map((g) => [g, Math.min(...groupMembers.get(g).map((u) => street[u].lo))]));
 						const lane = new Map();
 						while (lane.size < groups.length) {
 							const open = groups.filter((g) => !lane.has(g));
 							const waiting = (g) => [...groupBelow.get(g)].filter((k) => !lane.has(k)).length;
 							const ready = open.filter((g) => waiting(g) === 0);
 							let next =
-								ready.length > 0 ? ready.reduce((first, g) => (start(g) < start(first) ? g : first)) : undefined;
+								ready.length > 0
+									? ready.reduce((first, g) => (start.get(g) < start.get(first) ? g : first))
+									: undefined;
 							if (next === undefined) {
 								next = open.reduce((best, g) => (waiting(g) < waiting(best) ? g : best));
 								for (const k of [...groupBelow.get(next)].filter((k) => !lane.has(k))) {
 									groupBelow.get(next).delete(k);
 									groupBelow.get(k).add(next);
-									for (const u of members(next)) {
-										for (const v of members(k)) {
+									for (const u of groupMembers.get(next)) {
+										for (const v of groupMembers.get(k)) {
 											if (!below[u].has(v)) continue;
 											street[u].turnedWith.push(street[v].edge);
 											street[v].turnedWith.push(street[u].edge);
@@ -4812,20 +4816,17 @@
 							const ranks = new Map(inStretch.map((i) => [i, rank.get(street[i].lane)]));
 							// A new order of the lanes keeps the lanes apart. It must keep every run above the runs that it
 							// must lie above, and it is better the fewer runs lie on the wrong side of a run that the routes
-							// call for them to pass on the other side of, which makes the crossings of their routes.
-							const valid = (order) =>
-								inStretch.every((i) => [...below[i]].every((k) => order[ranks.get(k)] < order[ranks.get(i)]));
+							// call for them to pass on the other side of, which makes the crossings of their routes. The search
+							// tries many orders, so the rank pairs both checks compare are listed once.
+							const mustLieBelow = inStretch.flatMap((i) => [...below[i]].map((k) => [ranks.get(k), ranks.get(i)]));
+							const preferences = inStretch.flatMap((i) =>
+								[...preferLower[i]].map(([k, lowerWanted]) => [ranks.get(i), ranks.get(k), lowerWanted]),
+							);
+							const valid = (order) => mustLieBelow.every(([low, high]) => order[low] < order[high]);
 							const wrong = (order) =>
-								inStretch.reduce(
-									(sum, i) =>
-										sum +
-										[...preferLower[i]].filter(([k, lowerWanted]) =>
-											lowerWanted
-												? order[ranks.get(i)] > order[ranks.get(k)]
-												: order[ranks.get(i)] < order[ranks.get(k)],
-										).length,
-									0,
-								);
+								preferences.filter(([own, other, lowerWanted]) =>
+									lowerWanted ? order[own] > order[other] : order[own] < order[other],
+								).length;
 							let order = [...rank.keys()].map((_, r) => r);
 							let best = wrong(order);
 							for (let improved = true; improved; ) {
