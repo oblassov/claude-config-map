@@ -948,11 +948,20 @@ test("each label has a label triangle on each of the two sides its edge passes t
 		const { x, y, width, height } = label.querySelector(".edge-label-bg").getBBox();
 		const box = { left: x, right: x + width, top: y, bottom: y + height };
 		const path = document.querySelector('#edgesLayer .edge-group[data-id="' + label.dataset.id + '"] .edge-path');
+		const near = (point, margin) =>
+			point.x > box.left - margin && point.x < box.right + margin && point.y > box.top - margin && point.y < box.bottom + margin;
+		// Each point of the path lies within 8 px along it of a point of an 8 px pass, so a point within 5 px of the box
+		// has a pass point within 13 px of the box, and the 1 px samples need only cover 8 px each side of those.
+		const length = path.getTotalLength();
 		const samples = [];
-		for (let at = 0; at <= path.getTotalLength(); at += 1) {
-			const point = path.getPointAtLength(at);
-			const near = point.x > box.left - 5 && point.x < box.right + 5 && point.y > box.top - 5 && point.y < box.bottom + 5;
-			if (near) samples.push({ x: point.x, y: point.y });
+		let next = 0;
+		for (let pass = 0; pass <= length; pass += 8) {
+			if (!near(path.getPointAtLength(pass), 13)) continue;
+			for (let at = Math.max(next, pass - 8); at <= Math.min(length, pass + 8); at += 1) {
+				const point = path.getPointAtLength(at);
+				if (near(point, 5)) samples.push({ x: point.x, y: point.y });
+				next = at + 1;
+			}
 		}
 		const triangles = [...label.querySelectorAll(".edge-label-triangle")].map((polygon) =>
 			[...polygon.points].map((corner) => ({ x: corner.x, y: corner.y })),
