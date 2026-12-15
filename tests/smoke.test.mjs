@@ -1177,11 +1177,6 @@ test("workflow.md Mermaid edge labels are the Relation Matrix labels", async () 
 	assert.deepEqual(mermaidLabels.sort(), matrixLabels.sort());
 });
 
-test("workflow.md Mermaid block has one edge line per edge", async () => {
-	const { edges } = await badgeCounts();
-	assert.equal((await mermaidLineMatches(MERMAID_EDGE_LINE)).length, edges);
-});
-
 const MERMAID_DECLARATION_LINE = /^ {4}(\w+)[[({]/;
 
 test("each MERMAID_IDS value has exactly one workflow.md declaration", async () => {

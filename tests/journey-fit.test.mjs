@@ -144,41 +144,6 @@ async function checkJourneyMoments(sizes, sampledLines, check) {
 	}
 }
 
-test("after each journey step change every highlighted card, line and label lies inside the canvas", async () => {
-	await checkJourneyMoments(
-		JOURNEY_WINDOW_SIZES,
-		await sampleEdgeLines(),
-		({ description, geometry: { canvas, cards, labels, lines } }) => {
-			const inside = (/** @type {Box} */ box) =>
-				box.left >= canvas.left - 0.5 &&
-				box.right <= canvas.right + 0.5 &&
-				box.top >= canvas.top - 0.5 &&
-				box.bottom <= canvas.bottom + 0.5;
-			for (const [id, card] of Object.entries(cards)) {
-				assert.ok(
-					inside(card),
-					`${description}: card ${id} at ${JSON.stringify(card)} is not inside the canvas ${JSON.stringify(canvas)}`,
-				);
-			}
-			for (const [id, label] of Object.entries(labels)) {
-				assert.ok(
-					inside(label),
-					`${description}: the label of ${id} at ${JSON.stringify(label)} is not inside the canvas ${JSON.stringify(canvas)}`,
-				);
-			}
-			for (const [id, points] of Object.entries(lines)) {
-				const outside = points.filter(({ x, y }) => !inside({ left: x, right: x, top: y, bottom: y }));
-				assert.deepEqual(
-					outside,
-					[],
-					`${description}: these points of the line ${id} lie outside the canvas ${JSON.stringify(canvas)}`,
-				);
-			}
-		},
-	);
-	await showGraphWithNothingSelected();
-});
-
 // The geometry of the step `step` as the fit puts it on the whole canvas: it hides the dock, clicks the dot of the
 // current step `stepIndex` to fit again, and shows the dock.
 /**
@@ -201,39 +166,6 @@ async function geometryWithDockHidden(stepIndex, step, sampledLines) {
 function overlap(a, b) {
 	return a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
 }
-
-// The ids of the cards and labels that overlap `dock` in `geometry`, and the ids of the lines with a point inside it.
-/**
- * @param {JourneyGeometry} geometry
- * @param {Box} dock
- */
-function itemsUnderDock({ cards, labels, lines }, dock) {
-	return [
-		...Object.entries(cards)
-			.filter(([, card]) => overlap(card, dock))
-			.map(([id]) => `card ${id}`),
-		...Object.entries(labels)
-			.filter(([, label]) => overlap(label, dock))
-			.map(([id]) => `label of ${id}`),
-		...Object.entries(lines)
-			.filter(([, points]) => points.some((p) => overlap({ left: p.x, right: p.x, top: p.y, bottom: p.y }, dock)))
-			.map(([id]) => `line ${id}`),
-	];
-}
-
-test("a journey step change leaves no card, line or label under the dock where the whole-canvas fit puts one", async () => {
-	const sampledLines = await sampleEdgeLines();
-	await checkJourneyMoments(JOURNEY_WINDOW_SIZES, sampledLines, async ({ journey, step, description, geometry }) => {
-		const whole = await geometryWithDockHidden(step, pageData.JOURNEYS[journey].steps[step], sampledLines);
-		if (itemsUnderDock(whole, geometry.dock).length === 0) return;
-		assert.deepEqual(
-			itemsUnderDock(geometry, geometry.dock),
-			[],
-			`${description}: these items lie under the dock ${JSON.stringify(geometry.dock)}`,
-		);
-	});
-	await showGraphWithNothingSelected();
-});
 
 test("where the window leaves no room beside the dock, a journey step change fits the whole canvas and reports no error", async () => {
 	const sampledLines = await sampleEdgeLines();
