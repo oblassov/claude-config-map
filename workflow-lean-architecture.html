@@ -1673,7 +1673,7 @@
 					io: {
 						label: "Reads / Writes",
 						color: nodeColor("artifact"),
-						desc: "A skill or request reads, writes or deletes a .scratch/ file, GLOSSARY.md, a docs/adr/ record or the git repository",
+						desc: "A skill or request reads, writes or deletes a .scratch/ file, GLOSSARY.md, a docs/adr/ record, the project CLAUDE.md or the git repository",
 					},
 					make: {
 						label: "Make Targets",
@@ -2901,6 +2901,15 @@
 							"Appends each proposal the user defers to .scratch/deferred.md. (claude-config skills/retro/SKILL.md, 3. Propose and wait)",
 					},
 					{
+						id: "retro-to-projrules",
+						from: "retro",
+						to: "projrules",
+						cat: "io",
+						label: "writes approved rules",
+						detail:
+							"Turns a judgement call into a rule in the project's CLAUDE.md, where /inspect and /code-review read it, and writes it only once the user approves. (claude-config skills/retro/SKILL.md, 2. Find the candidates; 3. Propose and wait)",
+					},
+					{
 						id: "frame-to-glossary",
 						from: "frame",
 						to: "glossary",
@@ -2963,6 +2972,24 @@
 						label: "reads; moves taken-up entries",
 						detail:
 							"Reads .scratch/deferred.md, asks about each entry that fits the spec, and moves each entry the user takes up into the spec's scope. (claude-config skills/advance/SKILL.md, 5. Write)",
+					},
+					{
+						id: "advance-to-glossary",
+						from: "advance",
+						to: "glossary",
+						cat: "io",
+						label: "reads terms",
+						detail:
+							"Reads GLOSSARY.md with the spec and the deferred list, so the ticket uses the project's terms in their defined sense. (claude-config skills/advance/SKILL.md, 2. Read the state)",
+					},
+					{
+						id: "advance-to-adr",
+						from: "advance",
+						to: "adr",
+						cat: "io",
+						label: "reads records",
+						detail:
+							"Reads docs/adr/ with the spec and the deferred list, so the ticket does not reopen a recorded decision unasked. (claude-config skills/advance/SKILL.md, 2. Read the state)",
 					},
 					{
 						id: "implement-to-git",
@@ -3520,6 +3547,8 @@
 									"advance-to-deferred",
 									"advance-to-ticket",
 									"advance-to-user",
+									"advance-to-glossary",
+									"advance-to-adr",
 								],
 							},
 							{
@@ -3637,13 +3666,14 @@
 								title: "/retro reviews the session and its commits",
 								desc: "The user runs /retro. It reads the session and git log -p over the branch, finds the costliest moments and their cause in the environment, and proposes a check for make lint, a project rule, a global edit or a deletion.",
 								guardrail: "Guardrail: /retro writes only the proposals the user approves.",
-								nodes: ["user", "retro", "agentwriting", "wargaming", "git", "deferred"],
+								nodes: ["user", "retro", "agentwriting", "wargaming", "git", "deferred", "projrules"],
 								edges: [
 									"user-to-retro",
 									"retro-to-git",
 									"retro-to-agentwriting",
 									"retro-to-wargaming",
 									"retro-to-deferred",
+									"retro-to-projrules",
 								],
 							},
 						],
@@ -3664,8 +3694,9 @@
 							{
 								tag: "MAKE TARGETS",
 								title: "Build with make test and make lint",
-								desc: "The global CLAUDE.md Commands section names make test for the test suite and make lint for the static checks. The Makefile defines what passing means, so every edit to it raises the Edit(Makefile) permission prompt.",
-								guardrail: "Guardrail: Every edit to a Makefile triggers a mechanical permission prompt.",
+								desc: "The global CLAUDE.md Commands section names make test for the test suite and make lint for the static checks. The Makefile defines what passing means, so an edit to it through the file tools raises the Edit(Makefile) permission prompt.",
+								guardrail:
+									"Guardrail: A file-tool edit to a Makefile always prompts; a shell command can still write it unless the repository lists it in sandbox.filesystem.denyWrite.",
 								nodes: ["adhoc", "makefile", "perm-ask", "user", "glossary", "adr"],
 								edges: [
 									"adhoc-to-makefile",
