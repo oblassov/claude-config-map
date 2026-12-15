@@ -54,6 +54,15 @@ async function badgeCounts() {
 	return { nodes, edges };
 }
 
+/** @type {Promise<SampledEdge[]> | undefined} */
+let sampledEdges;
+// The sampleEdgePaths() result, sampled once for the whole file. The page always lays out the same data, and
+// loadPageCopy() reloads the page itself after each copy, so the samples stay valid in every test.
+function edgeSamples() {
+	sampledEdges ??= sampleEdgePaths();
+	return sampledEdges;
+}
+
 // Loads a copy of the page that runs the JavaScript statements `edit` on the data just before init(), and returns the
 // errors the copy reported.
 /** @param {string} edit */
@@ -501,7 +510,7 @@ test("an edge between two cards of one zone stays inside that zone's outline", a
 	const zoneOf = new Map((await cardBoxes()).map((card) => [card.id, card.zone]));
 	const outlines = new Map((await zoneBoxes()).map((zone) => [zone.id, zone]));
 	const outside = [];
-	for (const { id, from, to, points } of await sampleEdgePaths()) {
+	for (const { id, from, to, points } of await edgeSamples()) {
 		const zone = zoneOf.get(from);
 		if (zone === zoneOf.get(to) && points.some((point) => !strictlyInside(point, outlines.get(zone)))) outside.push(id);
 	}
@@ -513,7 +522,7 @@ test("no edge passes through a zone other than its cards' zones", async () => {
 	const zoneOf = new Map((await cardBoxes()).map((card) => [card.id, card.zone]));
 	const zones = await zoneBoxes();
 	const through = [];
-	for (const { id, from, to, points } of await sampleEdgePaths()) {
+	for (const { id, from, to, points } of await edgeSamples()) {
 		for (const zone of zones) {
 			if (zone.id === zoneOf.get(from) || zone.id === zoneOf.get(to)) continue;
 			if (points.some((point) => strictlyInside(point, zone))) through.push(`${id} through ${zone.id}`);
@@ -543,7 +552,7 @@ test("no edge label overlaps a node card", async () => {
 test("no edge passes under a card other than its own two", async () => {
 	await click(`.nav-tab[data-view="graph"]`);
 	const cards = await cardBoxes();
-	const edges = await sampleEdgePaths();
+	const edges = await edgeSamples();
 	const crossings = new Set();
 	for (const { id, from, to, points } of edges) {
 		for (const card of cards) {
@@ -750,7 +759,7 @@ test("no edge passes over a zone's title or subtitle", async () => {
 		const { x, y, width, height } = text.getBBox();
 		return { id: text.closest(".zone-group").dataset.id + " " + text.getAttribute("class"), left: x, top: y, right: x + width, bottom: y + height };
 	})`);
-	const edges = await sampleEdgePaths();
+	const edges = await edgeSamples();
 	const over = new Set();
 	for (const { id, points } of edges) {
 		for (const text of texts) {
@@ -890,7 +899,7 @@ test("two edges in opposite directions between cards that sit, or can sit, side 
 // that lie strictly inside that box. Edges with no sample inside are left out.
 /** @returns {Promise<(LabelGeometry & { under: { id: string, points: Point[] }[] })[]>} */
 async function samplesUnderLabels() {
-	const [labels, edges] = await Promise.all([evaluate(EDGE_LABELS), sampleEdgePaths()]);
+	const [labels, edges] = await Promise.all([evaluate(EDGE_LABELS), edgeSamples()]);
 	return labels.map((/** @type {LabelGeometry} */ label) => {
 		const box = {
 			left: label.center.x - label.width / 2,
