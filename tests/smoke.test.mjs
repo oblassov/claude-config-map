@@ -1858,3 +1858,100 @@ test("the theme switch ends the top bar with the tabs just before it, and a clic
 	}
 	await reloadWithStorageCleared();
 });
+
+// The contrast faults on the view now shown: text below 4.5:1, and an edge, a card outline or a control's border below
+// 3:1, the WCAG AA minimums. Dimmed cards and edges and disabled buttons are left out, because they are faded on purpose.
+/** @returns {Promise<string[]>} */
+function contrastFaults() {
+	return evaluate(`(() => {
+		const parse = (color) => {
+			const n = color.match(/-?[\\d.]+(?:e-?\\d+)?/g).map(Number);
+			const scale = color.startsWith("color(") ? 255 : 1;
+			return { rgb: n.slice(0, 3).map((v) => v * scale), a: n[3] ?? 1 };
+		};
+		const over = ({ rgb, a }, under, opacity = 1) => rgb.map((v, i) => v * a * opacity + under[i] * (1 - a * opacity));
+		const luminance = (rgb) => {
+			const [r, g, b] = rgb.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4));
+			return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+		};
+		const ratio = (a, b) => {
+			const [high, low] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+			return (high + 0.05) / (low + 0.05);
+		};
+		const canvas = parse(getComputedStyle(document.body).backgroundColor).rgb;
+		const zone = over(parse(getComputedStyle(document.querySelector(".zone-rect")).fill), canvas);
+		const chain = (el) => (el ? [...chain(el.parentElement), el] : []);
+		const opacity = (el) => chain(el).reduce((product, e) => product * Number(getComputedStyle(e).opacity), 1);
+		const behind = (el) => chain(el).reduce((under, e) => over(parse(getComputedStyle(e).backgroundColor), under), canvas);
+		const shown = (el) => el.getClientRects().length > 0 && opacity(el) > 0 && !el.closest(".dimmed, :disabled, .offscreen");
+		const faults = new Set();
+		const check = (el, color, backgrounds, minimum) => {
+			for (const background of backgrounds) {
+				const value = ratio(over(parse(color), background, opacity(el)), background);
+				if (value < minimum) faults.add((el.getAttribute("class") || el.tagName) + " " + value.toFixed(2) + " < " + minimum);
+			}
+		};
+		for (const el of document.querySelectorAll("body *")) {
+			const hasText = [...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim());
+			if (!hasText || !shown(el) || el.closest("script, style")) continue;
+			const style = getComputedStyle(el);
+			if (!el.closest("svg")) {
+				check(el, style.color, [behind(el)], 4.5);
+				continue;
+			}
+			let backgrounds = [canvas, zone];
+			const card = el.closest(".node-group")?.querySelector(".node-card");
+			if (card) {
+				backgrounds = [over(parse(getComputedStyle(card).fill), zone)];
+				if (el.closest(".node-badge-text")) {
+					const badge = getComputedStyle(el.closest(".node-group").querySelector(".node-badge-bg"));
+					backgrounds = [over(parse(badge.fill), backgrounds[0], Number(badge.opacity))];
+				}
+			}
+			check(el, style.fill, backgrounds, 4.5);
+		}
+		for (const el of document.querySelectorAll(".edge-path, .node-card"))
+			if (shown(el)) check(el, getComputedStyle(el).stroke, [canvas, zone], 3);
+		for (const el of document.querySelectorAll(".btn, .pill, .search-input, .journey-pill, .rel-chip, .nav-tab.active, .theme-option.active"))
+			if (shown(el)) check(el, getComputedStyle(el).borderTopColor, [behind(el.parentElement)], 3);
+		for (const el of document.querySelectorAll(".step-dot"))
+			if (shown(el)) check(el, getComputedStyle(el).backgroundColor, [behind(el.parentElement)], 3);
+		for (const el of document.querySelectorAll(".search-input"))
+			if (shown(el)) check(el, getComputedStyle(el, "::placeholder").color, [behind(el)], 4.5);
+		return [...faults];
+	})()`);
+}
+
+for (const scheme of /** @type {Theme[]} */ (["dark", "light"])) {
+	test(`in the ${scheme} theme, text has a contrast of at least 4.5:1, and edges, cards and control borders 3:1`, async () => {
+		await withColorScheme(scheme, async () => {
+			await loadPage(PAGE_URL.href);
+			await evaluate(`(() => {
+				const style = document.createElement("style");
+				style.textContent = "* { transition: none !important; }";
+				document.head.append(style);
+			})()`);
+			/** @type {Record<string, string[]>} */
+			const found = {};
+			await showGraphWithNothingSelected();
+			await click("#toggleLabelsBtn");
+			found.graph = await contrastFaults();
+			await click("#toggleLabelsBtn");
+			await click(".pill");
+			found.hiddenLayer = await contrastFaults();
+			await click(".pill");
+			for (const type of Object.keys(pageData.NODE_COLORS)) {
+				const { id } = pageData.NODES.find((node) => node.type === type);
+				await dispatchClick(`#nodesLayer .node-group[data-id="${id}"]`);
+				found[type] = await contrastFaults();
+			}
+			for (const view of ["journey", "matrix", "markdown"]) {
+				await click(`.nav-tab[data-view="${view}"]`);
+				found[view] = await contrastFaults();
+			}
+			const faults = Object.entries(found).flatMap(([view, list]) => list.map((fault) => `${view}: ${fault}`));
+			assert.deepEqual(faults, []);
+		});
+		await loadPage(PAGE_URL.href);
+	});
+}

@@ -13,11 +13,11 @@
 				--bg-surface: #161b22;
 				--bg-elevated: #1c2128;
 				--bg-hover: #21262d;
-				--border: #30363d;
-				--border-strong: #484f58;
+				--border: #3d444d;
+				--border-strong: #767e89;
 				--text-primary: #e6edf3;
-				--text-secondary: #8b949e;
-				--text-muted: #6e7681;
+				--text-secondary: #b1bac4;
+				--text-muted: #9ea7b3;
 				--text-code: #d0d7de;
 
 				--bg-toolbar: #11161d;
@@ -28,7 +28,7 @@
 				--bg-chip-cat: rgba(255, 255, 255, 0.06);
 				--canvas-dot: rgba(139, 148, 158, 0.18);
 				--zone-fill: rgba(22, 27, 34, 0.52);
-				--zone-border: #262c36;
+				--zone-border: #3d444d;
 				--card-hover: #1c222b;
 				--card-selected: #1d2531;
 				--card-journey: #1c2430;
@@ -51,17 +51,19 @@
 			}
 
 			/* The light theme: each token takes the Primer light value of its Primer dark role, except the canvas and the
-			   primary text, which come from the Ghostty theme tokyonight-day-crisp. */
+			   primary text, which come from the Ghostty theme tokyonight-day-crisp, and the borders and the secondary and muted
+			   text, which are darker for contrast. In both themes, --border-strong outlines cards and controls at 3:1 or more,
+			   and --border only separates areas. */
 			:root[data-theme="light"] {
 				--bg-canvas: #fafafb;
 				--bg-surface: #ffffff;
 				--bg-elevated: #f6f8fa;
 				--bg-hover: #eaeef2;
-				--border: #d0d7de;
-				--border-strong: #8c959f;
+				--border: #b7bfc8;
+				--border-strong: #7a828e;
 				--text-primary: #2c3659;
-				--text-secondary: #57606a;
-				--text-muted: #6e7781;
+				--text-secondary: #424a53;
+				--text-muted: #4e5761;
 				--text-code: #424a53;
 
 				--bg-toolbar: #f6f8fa;
@@ -72,7 +74,7 @@
 				--bg-chip-cat: rgba(31, 35, 40, 0.06);
 				--canvas-dot: rgba(87, 96, 106, 0.18);
 				--zone-fill: rgba(255, 255, 255, 0.52);
-				--zone-border: #d8dee4;
+				--zone-border: #b7bfc8;
 				--card-hover: #f6f8fa;
 				--card-selected: #fafafb;
 				--card-journey: #fafafb;
@@ -285,7 +287,7 @@
 				gap: 6px;
 				padding: 4px 10px;
 				border-radius: 999px;
-				border: 1px solid var(--border);
+				border: 1px solid var(--border-strong);
 				background: var(--bg-surface);
 				color: var(--text-secondary);
 				font-family: var(--font-mono);
@@ -310,12 +312,11 @@
 				box-shadow: var(--shadow-pill-inset);
 			}
 
-			.pill:not(.active) {
-				opacity: 0.45;
+			.pill:not(.active) .swatch {
+				opacity: 0.35;
 			}
 
 			.pill:hover {
-				opacity: 1;
 				border-color: var(--pill-color, var(--border-strong));
 			}
 
@@ -336,7 +337,7 @@
 				width: 220px;
 				max-width: 100%;
 				background: var(--bg-canvas);
-				border: 1px solid var(--border);
+				border: 1px solid var(--border-strong);
 				border-radius: var(--radius-sm);
 				color: var(--text-primary);
 				font-family: var(--font-mono);
@@ -344,6 +345,10 @@
 				padding: 5px 26px 5px 10px;
 				outline: none;
 				transition: border-color 0.15s;
+			}
+
+			.search-input::placeholder {
+				color: var(--text-muted);
 			}
 
 			.search-input:focus {
@@ -375,7 +380,7 @@
 				gap: 5px;
 				padding: 5px 10px;
 				border-radius: var(--radius-sm);
-				border: 1px solid var(--border);
+				border: 1px solid var(--border-strong);
 				background: var(--bg-surface);
 				color: var(--text-primary);
 				font-family: var(--font-mono);
@@ -389,7 +394,7 @@
 
 			.btn:hover:where(:not(:disabled)) {
 				background: var(--bg-hover);
-				border-color: var(--border-strong);
+				border-color: var(--text-muted);
 			}
 
 			.btn:disabled {
@@ -414,7 +419,7 @@
 			}
 
 			.btn-primary:hover {
-				background: color-mix(in srgb, var(--c-workflow) 24%, transparent);
+				background: color-mix(in srgb, var(--c-workflow) 20%, transparent);
 			}
 
 			/* =========================================================================
@@ -499,7 +504,7 @@
 			.edge-path {
 				fill: none;
 				stroke-width: 1.65;
-				opacity: 0.44;
+				opacity: 0.7;
 				transition:
 					opacity 0.18s ease,
 					stroke-width 0.18s ease;
@@ -586,7 +591,7 @@
 
 			.node-card {
 				fill: var(--bg-surface);
-				stroke: var(--border);
+				stroke: var(--border-strong);
 				stroke-width: 1.25;
 				rx: 8;
 				ry: 8;
@@ -753,7 +758,7 @@
 
 			.journey-pill {
 				appearance: none;
-				border: 1px solid var(--border);
+				border: 1px solid var(--border-strong);
 				background: var(--bg-canvas);
 				color: var(--text-secondary);
 				font-family: var(--font-mono);
@@ -1006,7 +1011,7 @@
 				text-align: left;
 				background: var(--bg-canvas);
 				color: inherit;
-				border: 1px solid var(--border);
+				border: 1px solid var(--border-strong);
 				border-left: 3px solid var(--chip-color, var(--border-strong));
 				border-radius: var(--radius-sm);
 				padding: 8px 10px;
@@ -1565,7 +1570,7 @@
 					utility: { dark: "#58a6ff", light: "#0550ae" },
 					gate: { dark: "#d29922", light: "#7d4e00" },
 					artifact: { dark: "#bc8cff", light: "#6639ba" },
-					safety: { dark: "#f85149", light: "#a40e26" },
+					safety: { dark: "#ff7b72", light: "#a40e26" },
 					config: { dark: "#79c0ff", light: "#033d8b" },
 				};
 
