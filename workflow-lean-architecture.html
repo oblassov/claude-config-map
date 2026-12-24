@@ -1896,7 +1896,7 @@
 							"Loads <code>wargaming</code>, asks which seam the ticket's tests call, and offers each candidate of the spec as a scope item.",
 							"Cuts one ticket with one goal, as large as one review can judge. The first ticket of a spec takes the decision most likely to fail, as a tracer bullet, and each ticket leaves <code>make test</code> passing.",
 							"When <code>align</code> kept the ticket, asks what of it and its uncommitted work to keep, change or revert, with its <code>## Stopped</code> line beside the question, and puts each <code>## Found</code> line to the user as a candidate, a deferred entry or a deletion.",
-							"Shows the ticket in the same round as the decisions it rests on. Once the user approves, writes <code>.scratch/ticket.md</code>, moves the candidates taken up into the spec's scope, appends the deferred entries without reading the list, and asks for <code>/clear</code>, then <code>/implement</code>.",
+							"Shows the ticket after the rounds and waits. Once the user approves, writes <code>.scratch/ticket.md</code>, moves the candidates taken up into the spec's scope, appends the deferred entries without reading the list, and asks for <code>/clear</code>, then <code>/implement</code>.",
 						],
 					},
 					{
@@ -1924,19 +1924,20 @@
 						type: "workflow",
 						badge: "SKILL · USER-INVOKED",
 						title: "/implement",
-						subtitle: "Builds the approved ticket test-first, commits once reviewed",
+						subtitle: "Builds the approved ticket test-first, commits when asked",
 						meta: "disable-model-invocation: true · loads tdd",
 						path: "skills/implement/SKILL.md",
 						col: 3,
 						row: 2,
 						summary:
-							"Builds the one ticket in .scratch/ticket.md without reading the spec, and commits it once the user or a review session approves it. The approved ticket is the brief, so the build starts without a second approval.",
+							"Builds the ticket in .scratch/ticket.md without reading the spec, makes the fixes after the review, and commits when the user asks. The approved ticket is the brief, so the build starts without a second approval.",
 						rules: [
 							"Reads only <code>.scratch/ticket.md</code>, the code, <code>GLOSSARY.md</code> and the <code>docs/adr/</code> records the change touches. Says so and stops when the ticket is missing, and asks for <code>/advance</code> when its &ldquo;Done when&rdquo; already holds.",
 							"Loads <code>tdd</code> and stays inside the ticket's &ldquo;Keep&rdquo; and &ldquo;Budget&rdquo; lines.",
 							"Adds work the ticket does not ask for as one line to the ticket's <code>## Found</code> section and leaves the work alone.",
-							"Ends with <code>make test</code> and <code>make lint</code>, leaves the tree uncommitted, reports what showed each &ldquo;Done when&rdquo; result, and asks the user to review the change or run <code>/inspect</code> in a second terminal.",
-							"Applies the fixes from the user or <code>/inspect</code>, reruns both targets and commits when asked. Reports the changed files, the result of each target and the commit hash or the failure to the sender: the user in this session, or the <code>/inspect</code> session with <code>SendMessage</code>.",
+							"Ends with <code>make test</code> and <code>make lint</code>, leaves the tree uncommitted and reports what showed each &ldquo;Done when&rdquo; result. Sends the report to the <code>/inspect</code> session with <code>SendMessage</code> if it waits for the build to finish. Otherwise gives it to the user, and asks them to review the change or run <code>/inspect</code> in a separate session.",
+							"Makes the fixes the user or <code>/inspect</code> lists, and reports the changed files and the result of each target to the sender: the user in this session, or the <code>/inspect</code> session with <code>SendMessage</code>.",
+							"Commits when the user asks, and sends the hash to the <code>/inspect</code> session when there is one.",
 							"Stops when the ticket's goal, &ldquo;Keep&rdquo; or &ldquo;Done when&rdquo; turns out wrong, the budget is spent or a failure lies outside the ticket. Discusses it with the user and, on a yes, records the reason and the uncommitted files in the ticket's <code>## Stopped</code> section.",
 						],
 					},
@@ -1946,22 +1947,22 @@
 						type: "workflow",
 						badge: "SKILL · USER-INVOKED",
 						title: "/inspect",
-						subtitle: "Reviews the change from a second terminal, then asks for the commit",
+						subtitle: "Reviews the change from a second terminal, then commits it",
 						meta: "disable-model-invocation: true · loads wargaming",
 						path: "skills/inspect/SKILL.md",
 						col: 4,
 						row: 2,
 						summary:
-							"Reviews the change in a second session against the spec and the project's rules, sends the plain fixes to the building session, wargames the other findings, and removes what the commit built from the spec. /code-review and /simplify review against the same 7 Code shape criteria (CLAUDE.global.md).",
+							"Reviews the change in a second session against the spec and the project's rules, sends the plain fixes to the /implement session, wargames the other findings, commits the change, and removes what the commit built from the spec. /code-review and /simplify review against the same 7 Code shape criteria (CLAUDE.global.md).",
 						rules: [
-							"Runs in a terminal of its own beside the building session, on the same working tree, and never saw the build. Leaves every edit outside <code>.scratch/</code> to the building session.",
+							"Runs in a terminal of its own beside the <code>/implement</code> session, on the same working tree, and never saw the build. Leaves every edit outside <code>.scratch/</code> to the <code>/implement</code> session.",
 							"Reads <code>.scratch/spec.md</code> and <code>.scratch/ticket.md</code>, and writes the intent of the change before it opens the diff.",
-							"Reads <code>git diff HEAD</code> and every untracked file, runs <code>make test</code> and <code>make lint</code>, and checks the change against the spec, the ticket and each <code>CLAUDE.md</code> rule.",
+							"Asks the <code>/implement</code> session with <code>SendMessage</code> to report when the build is finished, and waits for that report. Then reads <code>git diff HEAD</code> and every untracked file, runs <code>make test</code> and <code>make lint</code>, and checks the change against the spec, the ticket and each <code>CLAUDE.md</code> rule.",
 							"Inverts one condition each new test guards, in a copy of the project under <code>$TMPDIR</code>, then turns off each other condition the change adds, one at a time. Tests that stay green are a finding, unless the condition is redundant or cannot fail.",
-							"Sends a finding that breaks a quoted line and has one plain fix to the building session without a question. Loads <code>wargaming</code> and puts each other finding, and each <code>## Found</code> line of the ticket, to the user with a destination: this ticket, the spec, the deferred list or dismissed.",
-							"Sends the fixes in one <code>SendMessage</code> and reviews the changes again. Stops when a review finds nothing or after the second one, and puts what is left to the user.",
+							"Sends a finding that breaks a quoted line and has one plain fix to the <code>/implement</code> session without a question. Loads <code>wargaming</code> and puts each other finding, and each <code>## Found</code> line of the ticket, to the user with a destination: this ticket, the spec, the deferred list or dismissed.",
+							"Sends the fixes in one <code>SendMessage</code> and reviews the changes again. Stops when a review finds nothing and the user has no further requests.",
 							"Edits the spec as the user decided, and appends each deferred line to <code>.scratch/deferred.md</code> without reading the list.",
-							"Recommends <code>/frame</code> when a finding changes the spec's goal or needs something its Out of scope section excludes, and ends without a commit when the build stopped. Otherwise asks the building session to commit, then deletes the built scope items and the ticket and recommends <code>/advance</code> in this session.",
+							"Recommends <code>/frame</code> when a finding changes the spec's goal or needs something its Out of scope section excludes. Otherwise commits the change, unless the <code>/implement</code> session already did. Once the commit lands, deletes the built scope items and the ticket and recommends <code>/advance</code> in this session.",
 						],
 					},
 					{
@@ -2133,7 +2134,7 @@
 							"Reads <code>git status</code>, <code>git diff HEAD</code>, the <code>git log</code> of the commits the default branch lacks, <code>.scratch/spec.md</code> and <code>.scratch/ticket.md</code>.",
 							"Deletes each scope item a commit built, rewrites each one built in part to name only what is left, and deletes the ticket only when commits built all of it, after it hands the ticket's <code>## Found</code> and <code>## Stopped</code> lines to the caller.",
 							"Asks the user about every other disagreement, such as a partly built ticket or built work that neither the spec nor the ticket lists, and waits for uncommitted changes outside the ticket to be committed or set aside.",
-							"Hands off the ticket's uncommitted work: the building session commits it as it is and the caller stops, or it stays for the caller, where <code>/frame</code> reframes first and <code>/advance</code> decides what to keep, change or revert. Quotes the ticket's <code>## Stopped</code> line in that question.",
+							"Hands off the ticket's uncommitted work: the <code>/implement</code> session commits it as it is and the caller stops, or it stays for the caller, where <code>/frame</code> reframes first and <code>/advance</code> decides what to keep, change or revert. Quotes the ticket's <code>## Stopped</code> line in that question.",
 						],
 					},
 
@@ -2173,7 +2174,7 @@
 							"The one change being built, worded to stand without the spec, in the layout of step 4 of /advance, plus the lines /implement adds under Found and Stopped. One ticket exists at a time (claude-config GLOSSARY.md, Ticket).",
 						rules: [
 							"<code>/advance</code> writes it once the user approves it: the goal, one paragraph with the behaviour, the files and the context, then the seam with each behaviour to prove, &ldquo;Keep&rdquo;, &ldquo;Done when&rdquo; and, when the user gave one, &ldquo;Budget&rdquo;.",
-							"The approved ticket is the brief of <code>/implement</code>, which designs the test of each behaviour and commits the change when the user or <code>/inspect</code> asks.",
+							"The approved ticket is the brief of <code>/implement</code>, which designs the test of each behaviour. <code>/inspect</code> commits the change, or <code>/implement</code> does when the user asks.",
 							"<code>/implement</code> lists the work it noticed outside the ticket under <code>## Found</code>, and the reason a build stopped under <code>## Stopped</code> when the user asks for it.",
 							"<code>/inspect</code> deletes it once its commit lands, or <code>align</code> does when no <code>/inspect</code> reviewed it. When <code>align</code> keeps it, <code>/advance</code> rewrites it from the user's answers.",
 						],
@@ -2750,9 +2751,9 @@
 						from: "implement",
 						to: "inspect",
 						cat: "flow",
-						label: "hands over to /inspect",
+						label: "reports the finished build",
 						detail:
-							"After make test and make lint, reports the change, leaves it uncommitted and asks the user to review the change or run /inspect in a second terminal. (claude-config skills/implement/SKILL.md, 3. Finish)",
+							"Sends its report to the /inspect session with SendMessage if that session waits for the build to finish. Otherwise gives it to the user, and asks them to review the change or run /inspect in a separate session. After the fixes, reports the changed files and the result of make test and make lint, and when the user has it commit, sends the hash. (claude-config skills/implement/SKILL.md, 3. Finish; 4. Apply the fixes and commit)",
 					},
 					{
 						id: "inspect-to-wargaming",
@@ -2768,9 +2769,9 @@
 						from: "inspect",
 						to: "implement",
 						cat: "flow",
-						label: "sends fixes, then asks to commit",
+						label: "asks for the report, sends fixes",
 						detail:
-							"Finds the building session with ListAgents and sends it the plain fixes and those the user accepted in one SendMessage, each with its file, its line, the change and the quoted spec or ticket line; /implement makes them, runs make test and make lint, and replies. Once the review ends, it asks the building session to commit, and says so in that message when its last make test and make lint passed after the building session's last edit. (claude-config skills/inspect/SKILL.md, 4. Send the fixes and review again; 5. Write the decisions and hand over)",
+							"Asks the /implement session with SendMessage to report when the build is finished, and waits for the report. After the review, sends it the plain fixes and those the user accepted in one message, each with its file, its line, the change and the quoted spec or ticket line; /implement makes them and reports back. (claude-config skills/inspect/SKILL.md, 2. Review the change; 4. Send the fixes and review again)",
 					},
 					{
 						id: "implement-to-advance",
@@ -2788,7 +2789,7 @@
 						cat: "flow",
 						label: "recommends /advance in this session",
 						detail:
-							"Asks the building session to commit, and once it reports the commit, deletes the built scope items and the ticket and recommends /advance in this session. (claude-config skills/inspect/SKILL.md, 5. Write the decisions and hand over)",
+							"Once the commit lands, deletes the built scope items and the ticket and recommends /advance in this session. (claude-config skills/inspect/SKILL.md, 5. Write the decisions and hand over)",
 					},
 					{
 						id: "inspect-to-frame",
@@ -3035,7 +3036,7 @@
 						cat: "io",
 						label: "stages by path, commits when asked",
 						detail:
-							"Commits when the user or the /inspect session asks, and reports the commit hash or the failure to the sender: the user in this session, or the /inspect session with SendMessage. (claude-config skills/implement/SKILL.md, 4. Apply the fixes and commit)",
+							"Commits when the user asks, and sends the hash to the /inspect session when there is one. (claude-config skills/implement/SKILL.md, 4. Apply the fixes and commit)",
 					},
 					{
 						id: "align-to-spec",
@@ -3080,7 +3081,7 @@
 						cat: "io",
 						label: "reads the intent, deletes it once built",
 						detail:
-							"Reads .scratch/ticket.md with the spec, and writes what the change does and why before it opens the diff. Deletes the ticket once the building session reports the commit. (claude-config skills/inspect/SKILL.md, 1. State the intent; 5. Write the decisions and hand over)",
+							"Reads .scratch/ticket.md with the spec, and writes what the change does and why before it opens the diff. Deletes the ticket once the commit lands. (claude-config skills/inspect/SKILL.md, 1. State the intent; 5. Write the decisions and hand over)",
 					},
 					{
 						id: "inspect-to-spec",
@@ -3105,9 +3106,9 @@
 						from: "inspect",
 						to: "git",
 						cat: "io",
-						label: "reads git diff HEAD",
+						label: "reads the diff, commits the change",
 						detail:
-							"Reads git diff HEAD and every untracked file that git status --short lists, once the building session has reported done or a stop. (claude-config skills/inspect/SKILL.md, 2. Review the change)",
+							"Reads git diff HEAD and every untracked file that git status --short lists, once the /implement session has reported the finished build. After the review, commits the change, unless the /implement session already did. (claude-config skills/inspect/SKILL.md, 2. Review the change; 5. Write the decisions and hand over)",
 					},
 
 					// --- MAKE TARGETS ---
@@ -3157,7 +3158,7 @@
 						cat: "gate",
 						label: "waits for review & commit request",
 						detail:
-							"Builds the approved ticket without a second approval, then leaves it uncommitted and commits only when the user or the /inspect session asks. Stops and discusses it with the user when the goal, Keep or Done when turns out wrong, the budget is spent or a failure lies outside the ticket. (claude-config skills/implement/SKILL.md, 4. Apply the fixes and commit; When the build stops)",
+							"Builds the approved ticket without a second approval, then leaves it uncommitted and commits only when the user asks. Stops and discusses it with the user when the goal, Keep or Done when turns out wrong, the budget is spent or a failure lies outside the ticket. (claude-config skills/implement/SKILL.md, 4. Apply the fixes and commit; When the build stops)",
 					},
 					{
 						id: "adhoc-to-user",
@@ -3213,7 +3214,7 @@
 						cat: "gate",
 						label: "asks to approve the ticket",
 						detail:
-							"Asks what of a ticket that align kept to keep, change or revert, and shows the next ticket in the same round as the decisions it rests on, so that one reply settles both. (claude-config skills/advance/SKILL.md, 3. Wargame the next ticket; 4. Show the ticket and wait)",
+							"Asks what of a ticket that align kept to keep, change or revert, then shows the next ticket after the rounds and waits for the user's approval. (claude-config skills/advance/SKILL.md, 3. Wargame the next ticket; 4. Show the ticket and wait)",
 					},
 					{
 						id: "align-to-user",
@@ -3222,7 +3223,7 @@
 						cat: "gate",
 						label: "asks about each disagreement",
 						detail:
-							"Reports every disagreement it cannot fix as a fact and asks the user; waits for uncommitted changes outside the ticket to be committed or set aside; asks whether the building session commits the ticket's uncommitted work as it is, in which case the caller stops. (claude-config skills/align/SKILL.md, Align the spec and the ticket with git)",
+							"Reports every disagreement it cannot fix as a fact and asks the user; waits for uncommitted changes outside the ticket to be committed or set aside; asks whether the /implement session commits the ticket's uncommitted work as it is, in which case the caller stops. (claude-config skills/align/SKILL.md, Align the spec and the ticket with git)",
 					},
 					{
 						id: "inspect-to-user",
@@ -3347,6 +3348,15 @@
 					{
 						id: "implement-to-perm-ask",
 						from: "implement",
+						to: "perm-ask",
+						cat: "safety",
+						label: "commit raises Bash(*git commit*)",
+						detail:
+							"The commit command raises the ask prompt in any form. (claude-config settings.snippet.json, permissions.ask)",
+					},
+					{
+						id: "inspect-to-perm-ask",
+						from: "inspect",
 						to: "perm-ask",
 						cat: "safety",
 						label: "commit raises Bash(*git commit*)",
@@ -3541,7 +3551,7 @@
 							{
 								tag: "ADVANCE",
 								title: "/advance cuts the first ticket",
-								desc: "In the same session, /advance finds no ticket and no uncommitted changes, so it does not load align. It reads the spec, the code and the tests its scope items and candidates touch, GLOSSARY.md and docs/adr/. It loads wargaming, asks which seam the tests call, offers each candidate of the spec as a scope item, and takes the decision most likely to fail as the first ticket, a tracer bullet. It shows the ticket in the same round as those decisions. After approval it writes .scratch/ticket.md, moves the candidates the user took up into the spec's scope and appends the entries the user deferred.",
+								desc: "In the same session, /advance finds no ticket and no uncommitted changes, so it does not load align. It reads the spec, the code and the tests its scope items and candidates touch, GLOSSARY.md and docs/adr/. It loads wargaming, asks which seam the tests call, offers each candidate of the spec as a scope item, and takes the decision most likely to fail as the first ticket, a tracer bullet. After the rounds it shows the ticket and waits. After approval it writes .scratch/ticket.md, moves the candidates the user took up into the spec's scope and appends the entries the user deferred.",
 								guardrail:
 									"Guardrail: The ticket is worded to stand without the spec, and leaves the approach and the design of each test to /implement.",
 								nodes: ["frame", "advance", "wargaming", "spec", "deferred", "ticket", "user", "glossary", "adr"],
@@ -3583,9 +3593,9 @@
 							{
 								tag: "INSPECT",
 								title: "/inspect reviews the change in a second terminal",
-								desc: "/inspect reads the spec and the ticket and writes the intent, then reads git diff HEAD and runs make test and make lint. It checks the change against the spec, the ticket and each CLAUDE.md rule, and turns off each condition the change adds to find an untested one. It sends each finding with one plain fix to /implement without a question, and loads wargaming to put each other finding and each Found line to the user with a destination. /implement makes the fixes and replies.",
+								desc: "/inspect may start while /implement still builds. It reads the spec and the ticket and writes the intent, then asks the /implement session for its report and waits until the build is finished. Then it reads git diff HEAD and runs make test and make lint. It checks the change against the spec, the ticket and each CLAUDE.md rule, and turns off each condition the change adds to find an untested one. It sends each finding with one plain fix to /implement without a question, and loads wargaming to put each other finding and each Found line to the user with a destination. /implement makes the fixes and reports back.",
 								guardrail:
-									"Guardrail: /inspect edits nothing outside .scratch/, and stops when a review finds nothing or after the second one.",
+									"Guardrail: /inspect edits nothing outside .scratch/, and reviews again until a review finds nothing and the user has no further requests.",
 								nodes: [
 									"implement",
 									"inspect",
@@ -3613,10 +3623,10 @@
 							},
 							{
 								tag: "COMMIT",
-								title: "/implement commits on request",
-								desc: '/inspect asks the building session to commit, unless a finding changes the spec\'s goal or needs something out of scope: then it recommends /frame. The global CLAUDE.md has /implement run make test and make lint before each commit "unless the request says they passed since the last edit", stage each file by path and commit with git commit --no-gpg-sign. permissions.ask prompts the user, and git runs hooks/commit-scan, which has gitleaks scan the exact changes the commit records. /implement reports the commit with SendMessage, and /inspect deletes the built scope items and the ticket.',
+								title: "/inspect commits the reviewed change",
+								desc: '/inspect commits the change once the review ends, unless a finding changes the spec\'s goal or needs something out of scope: then it recommends /frame. The global CLAUDE.md has it run make test and make lint before each commit "unless the request says they passed since the last edit", stage each file by path and commit with git commit --no-gpg-sign. permissions.ask prompts the user, and git runs hooks/commit-scan, which has gitleaks scan the exact changes the commit records. Once the commit lands, /inspect deletes the built scope items and the ticket. When the user asks /implement to commit instead, it sends the hash to /inspect.',
 								guardrail:
-									"Guardrail: /implement commits only when the user or the /inspect session asks, and only if both make targets pass or the user says to commit despite a failure.",
+									"Guardrail: A session commits only if both make targets pass or the user says to commit despite a failure, and /implement only when the user asks.",
 								nodes: [
 									"inspect",
 									"implement",
@@ -3631,14 +3641,16 @@
 								],
 								edges: [
 									"inspect-to-frame",
-									"inspect-to-implement",
-									"implement-to-git",
+									"inspect-to-git",
 									"git-to-commitscan",
 									"commitscan-to-gitleaks",
 									"gitleaks-to-git",
-									"implement-to-perm-ask",
+									"inspect-to-perm-ask",
 									"perm-ask-to-user",
 									"implement-to-user",
+									"implement-to-git",
+									"implement-to-perm-ask",
+									"implement-to-inspect",
 									"inspect-to-spec",
 									"inspect-to-ticket",
 								],
@@ -5905,7 +5917,7 @@
 					setInspectorHeader(
 						"LEAN ARCHITECTURE",
 						nodeColor("workflow"),
-						"claude-config: workflow and configuration, at commit 8703da2",
+						"claude-config: workflow and configuration, at commit 6c2d236",
 						`${NODES.length} components · ${EDGES.length} explicit relations · 6 zones`,
 					);
 
@@ -6582,8 +6594,8 @@
 					);
 					lines.push('    adv["/advance<br/>Cuts the next ticket from the spec, riskiest decision first"]');
 					lines.push('    clr["/clear<br/>Empties the conversation between /advance and /implement"]');
-					lines.push('    imp["/implement<br/>Builds the approved ticket test-first, commits once reviewed"]');
-					lines.push('    insp["/inspect<br/>Reviews the change from a second terminal, then asks for the commit"]');
+					lines.push('    imp["/implement<br/>Builds the approved ticket test-first, commits when asked"]');
+					lines.push('    insp["/inspect<br/>Reviews the change from a second terminal, then commits it"]');
 					lines.push(
 						'    adhoc["Ad-hoc Request<br/>A question or an edit in plain words, under the global CLAUDE.md"]',
 					);
